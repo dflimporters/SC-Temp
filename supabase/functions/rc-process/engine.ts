@@ -7,7 +7,7 @@
 //  - Every write step checks the result by reading it back; a step that does not take effect stops the run.
 //  - Dry run (live=false) reads only and reports what it would do.
 //  - `upTo` stops after a named step (used for the first careful tests).
-//  - A credit larger than `maxTotal` is refused.
+//  - A credit larger than `maxTotal` is refused (maxTotal can be Infinity = no limit).
 //  - Approve steps use the custom endpoint when it exists; otherwise the run stops at "waiting for approval".
 
 export type R = { status: number; ok: boolean; data: any };

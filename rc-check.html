@@ -271,7 +271,7 @@ async function initProc(c) {
     const est = c.result && c.result.totals ? c.result.totals.credit_estimate : null;
     const notes = [];
     if (!st.live_enabled) notes.push('Live processing is <b>switched off</b>: you can preview, but nothing will be changed in Acumatica.');
-    else notes.push(`Live processing is on, limited to credits up to ${money(st.max_total)}.`);
+    else notes.push(st.max_total == null ? 'Live processing is on, with no limit on the credit amount.' : `Live processing is on, limited to credits up to ${money(st.max_total)}.`);
     if (!st.approve_endpoint) notes.push('Approve is not set up for the API yet, so a run stops at "waiting for approval" and you approve in Acumatica.');
     const last = st.last_run;
     box.innerHTML = `<p class="muted">${notes.join(' ')}</p>
