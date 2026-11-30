@@ -1,11 +1,18 @@
-// rc-process (Phase 2, step 1: READ-ONLY setup check)
-// Asks Acumatica what the API supports (actions and field names for Sales Orders, Shipments, Invoices and Payments),
-// how fast it answers, and saves the findings to public.rc_probe so the processing steps can be built against facts.
-// This version cannot write to Acumatica: the client below can only GET (plus sign-in/sign-out).
+// rc-process (Phase 2)
+// Takes a CONFIRMED rc-check through Acumatica (receipt -> shipment -> credit memo -> released -> applied) using engine.ts.
+//
+// Safety:
+//  - Live writes happen only when the secret RC_PROCESS_LIVE = 'on'. Otherwise `run` only previews (reads, no changes).
+//  - Credits above RC_PROCESS_MAX_TOTAL (default J$10,000) are refused.
+//  - The connection can only make the exact writes on the allowlist in engine.ts (writeAllowed); anything else is blocked in code.
+//  - Approve uses the custom endpoint named in RC_APPROVE_ENDPOINT (e.g. "DFL/24.200.001") once it exists; until then
+//    a run stops at "waiting for approval".
+//  - One run per check at a time (process_lock_at); every run is logged in rc_runs.
 //
 // Who can call it: a signed-in user whose email is in public.rc_access.
-// Actions (POST JSON): discover
+// Actions (POST JSON): discover | status | preview | run
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { runProcess, STEPS, writeAllowed, type Acu, type Ctx, type Opts, type Outcome, type R, type StepKey } from './engine.ts';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
@@ -15,25 +22,33 @@ const ACU = {
   base: 'https://dflimporters.acumatica.com', version: '24.200.001',
   username: Deno.env.get('ACU_LIVE_USERNAME') ?? Deno.env.get('ACU_SHIPVIA_USERNAME') ?? '',
   password: Deno.env.get('ACU_LIVE_PASSWORD') ?? Deno.env.get('ACU_SHIPVIA_PASSWORD') ?? '',
-  tenant: Deno.env.get('ACU_LIVE_TENANT') ?? '', gapMs: 400,
+  tenant: Deno.env.get('ACU_LIVE_TENANT') ?? '', gapMs: 300,
 };
+const LIVE = Deno.env.get('RC_PROCESS_LIVE') === 'on';
+const MAX_TOTAL = Number(Deno.env.get('RC_PROCESS_MAX_TOTAL') ?? '10000') || 10000;
+const approveRaw = Deno.env.get('RC_APPROVE_ENDPOINT') ?? '';
+const APPROVE_ENDPOINT: string | null = /^[A-Za-z0-9_-]+\/[0-9.]+$/.test(approveRaw) ? approveRaw : null;
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
-type Get = (path: string, label: string) => Promise<{ status: number; ok: boolean; text: string; ms: number }>;
+type Raw = (method: string, path: string, body?: unknown) => Promise<{ status: number; ok: boolean; text: string; data: any; location: string | null; ms: number }>;
 
-// One Acumatica session: takes the shared lease, signs in, runs fn with a GET-only helper, always signs out.
-async function withAcuRead<T>(timings: Record<string, number | string>, fn: (get: Get) => Promise<T>): Promise<T> {
+// One Acumatica session: takes the shared lease, signs in, runs fn, always signs out and lets go of the lease.
+async function withAcu<T>(job: string, timings: Record<string, number | string>, fn: (raw: Raw) => Promise<T>): Promise<T> {
   if (!ACU.username || !ACU.password || !ACU.tenant) throw new Error('Acumatica login is not set up (ACU_LIVE_*)');
   const holder = crypto.randomUUID();
   const until = Date.now() + 30_000;
   for (;;) {
-    const { data, error } = await admin.rpc('acu_lease_take', { p_target: 'live', p_holder: holder, p_job: 'rc-process setup check' });
+    const { data, error } = await admin.rpc('acu_lease_take', { p_target: 'live', p_holder: holder, p_job: job });
     if (error) throw new Error(`lease: ${error.message}`);
     if (data) break;
     if (Date.now() > until) throw new Error('Acumatica is busy with another job. Try again in a minute.');
-    await new Promise(r => setTimeout(r, 2000));
+    await sleep(2000);
   }
-  let cookie = ''; let last = 0;
-  const pace = async () => { const w = last + ACU.gapMs - Date.now(); if (w > 0) await new Promise(r => setTimeout(r, w)); last = Date.now(); };
+  let cookie = ''; let last = 0; let renewed = Date.now();
+  const pace = async () => {
+    const wait = last + ACU.gapMs - Date.now(); if (wait > 0) await sleep(wait); last = Date.now();
+    if (Date.now() - renewed > 40_000) { renewed = Date.now(); await admin.rpc('acu_lease_take', { p_target: 'live', p_holder: holder, p_job: job }); }
+  };
   try {
     await pace();
     const t0 = Date.now();
@@ -43,27 +58,124 @@ async function withAcuRead<T>(timings: Record<string, number | string>, fn: (get
     if (!login.ok) throw new Error(`Acumatica sign-in failed (${login.status})`);
     cookie = login.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
     await login.body?.cancel();
-    const get: Get = async (path, label) => {
+    const raw: Raw = async (method, path, body) => {
       await pace();
+      const url = path.startsWith('http') ? path : path.startsWith('/entity/') ? `${ACU.base}${path}` : `${ACU.base}/entity/Default/${ACU.version}${path}`;
       const t1 = Date.now();
-      const res = await fetch(`${ACU.base}${path}`, { method: 'GET', headers: { Cookie: cookie, Accept: 'application/json' } });
-      const text = await res.text();
-      const ms = Date.now() - t1; timings[`get_${label}_ms`] = ms;
-      return { status: res.status, ok: res.ok, text, ms };
+      const res = await fetch(url, { method, headers: { Cookie: cookie, Accept: 'application/json', 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+      const text = await res.text(); let data: any = null; try { data = text ? JSON.parse(text) : null; } catch { data = text.slice(0, 500); }
+      return { status: res.status, ok: res.ok, text, data, location: res.headers.get('Location'), ms: Date.now() - t1 };
     };
-    try { return await fn(get); }
-    finally {
-      try { await pace(); const t2 = Date.now(); const lo = await fetch(`${ACU.base}/entity/auth/logout`, { method: 'POST', headers: { Cookie: cookie } }); await lo.body?.cancel(); timings.logout_ms = Date.now() - t2; } catch { /* ignore */ }
-    }
+    try { return await fn(raw); }
+    finally { try { await pace(); const t2 = Date.now(); const lo = await fetch(`${ACU.base}/entity/auth/logout`, { method: 'POST', headers: { Cookie: cookie } }); await lo.body?.cancel(); timings.logout_ms = Date.now() - t2; } catch { /* ignore */ } }
   } finally { await admin.rpc('acu_lease_drop', { p_target: 'live', p_holder: holder }); }
 }
 
+// The engine's view of Acumatica. Writes are limited to the allowlist; actions wait for long-running work to finish.
+function acuFor(raw: Raw, approveEndpoint: string | null, live: boolean): Acu {
+  const asR = (r: { status: number; ok: boolean; data: any }): R => ({ status: r.status, ok: r.ok, data: r.data });
+  const guard = (kind: 'put' | 'action', path: string) => {
+    if (!live) throw new Error(`blocked: ${path} is a write and this is a preview`);
+    if (!writeAllowed(kind, path, approveEndpoint)) throw new Error(`blocked: ${kind.toUpperCase()} ${path} is not one of the writes this tool may make`);
+  };
+  return {
+    get: async (p) => asR(await raw('GET', p)),
+    put: async (p, b) => { guard('put', p); return asR(await raw('PUT', p, b)); },
+    action: async (p, b) => {
+      guard('action', p);
+      const r = await raw('POST', p, b);
+      if (r.status === 200 || r.status === 204) return { status: r.status, ok: true, data: r.data };
+      if (r.status !== 202 || !r.location) return asR(r);
+      const end = Date.now() + 90_000;                         // 202 + Location while it runs, 204 when done
+      while (Date.now() < end) {
+        await sleep(350);
+        const pr = await raw('GET', r.location);
+        if (pr.status === 204 || pr.status === 200) return { status: 200, ok: true, data: pr.data };
+        if (pr.status !== 202) return asR(pr);
+      }
+      return { status: 408, ok: false, data: { message: 'Acumatica did not finish in time' } };
+    },
+  };
+}
+
+// ------------------------------------------------------------------------------------------------
+// Processing
+// ------------------------------------------------------------------------------------------------
+const jamaicaToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Jamaica' }).format(new Date());
+
+async function loadCtx(checkId: string) {
+  const { data: row } = await admin.from('rc_checks').select('id,status,verdict,inputs,result,process_refs,process_status').eq('id', checkId).maybeSingle();
+  if (!row) throw new Error('That check was not found.');
+  if (row.status !== 'confirmed') throw new Error('Confirm the counts in the check first.');
+  if (row.verdict === 'blocked') throw new Error('That check has blocking problems and cannot be processed.');
+  const inp: any = row.inputs ?? {}; const res: any = row.result ?? {};
+  const rc = inp.rc; const ref = inp.invoice?.ref;
+  if (!rc?.nbr || !ref || !rc.customer_id || !Array.isArray(res.lines) || !res.lines.length) throw new Error('That check is missing the RC, invoice or lines it needs.');
+  const ctx: Ctx = {
+    rcNbr: rc.nbr, invoiceRef: ref, customerId: rc.customer_id,
+    credit: res.lines.map((l: any) => ({ rc_line: l.line_nbr, credit_qty: Number(l.credit_qty ?? 0) })),
+    estimate: Number(res.totals?.credit_estimate ?? 0), today: jamaicaToday(), refs: (row.process_refs ?? {}) as Ctx['refs'],
+  };
+  return { row, ctx };
+}
+
+async function processCheck(checkId: string, who: string, mode: 'preview' | 'live', upTo: StepKey | undefined): Promise<Outcome & { live_enabled: boolean }> {
+  const { ctx } = await loadCtx(checkId);
+  const live = mode === 'live' && LIVE;
+  const opts: Opts = { live, upTo, maxTotal: MAX_TOTAL, approveEndpoint: APPROVE_ENDPOINT };
+  const { data: run } = await admin.from('rc_runs').insert({ check_id: checkId, by_name: who, mode: live ? 'live' : 'preview', up_to: upTo ?? null }).select('id').single();
+
+  // One live run per check at a time.
+  if (live) {
+    const stale = new Date(Date.now() - 3 * 60_000).toISOString();
+    const { data: got } = await admin.from('rc_checks').update({ process_lock_at: new Date().toISOString(), process_status: 'running' })
+      .eq('id', checkId).or(`process_lock_at.is.null,process_lock_at.lt.${stale}`).select('id');
+    if (!got?.length) {
+      const out: Outcome = { status: 'refused', message: 'This check is already being processed. Wait a minute and look again.', steps: [], refs: ctx.refs, total_ms: 0 };
+      await admin.from('rc_runs').update({ finished_at: new Date().toISOString(), outcome: out.status, message: out.message, steps: [] }).eq('id', run?.id);
+      return { ...out, live_enabled: LIVE };
+    }
+  }
+  const timings: Record<string, number | string> = {};
+  let outcome: Outcome;
+  try {
+    outcome = await withAcu(`rc-process ${live ? 'run' : 'preview'} ${ctx.rcNbr}`, timings, async (raw) =>
+      runProcess(acuFor(raw, APPROVE_ENDPOINT, live), ctx, opts, async (steps, refs) => {
+        if (live) {
+          await admin.from('rc_checks').update({ process_refs: refs, process_status: 'running' }).eq('id', checkId);
+          await admin.from('rc_runs').update({ steps, refs }).eq('id', run?.id);
+        }
+      }));
+  } catch (e: any) {
+    outcome = { status: 'failed', message: String(e?.message ?? e).slice(0, 300), steps: [], refs: ctx.refs, total_ms: 0 };
+  }
+  const statusMap: Record<string, string | null> = { complete: 'done', waiting: 'waiting', stopped: 'partial', failed: 'failed', refused: null, preview: null };
+  if (live) {
+    await admin.from('rc_checks').update({ process_lock_at: null, process_refs: outcome.refs, process_status: statusMap[outcome.status] ?? null, processed_at: outcome.status === 'complete' ? new Date().toISOString() : null }).eq('id', checkId);
+  }
+  await admin.from('rc_runs').update({ finished_at: new Date().toISOString(), outcome: outcome.status, message: outcome.message, steps: outcome.steps, refs: outcome.refs, total_ms: outcome.total_ms }).eq('id', run?.id);
+  return { ...outcome, live_enabled: LIVE };
+}
+
+async function status(checkId: string | null) {
+  let last: any = null; let proc: any = null;
+  if (checkId) {
+    const { data } = await admin.from('rc_runs').select('id,started_at,mode,outcome,message,steps,total_ms,by_name').eq('check_id', checkId).order('started_at', { ascending: false }).limit(1);
+    last = data?.[0] ?? null;
+    const { data: c } = await admin.from('rc_checks').select('process_status,process_refs,processed_at').eq('id', checkId).maybeSingle();
+    proc = c ?? null;
+  }
+  return { live_enabled: LIVE, max_total: MAX_TOTAL, approve_endpoint: !!APPROVE_ENDPOINT, steps: STEPS.map(([key, label]) => ({ key, label })), last_run: last, process: proc };
+}
+
+// ------------------------------------------------------------------------------------------------
+// Read-only setup check (kept from step 1)
+// ------------------------------------------------------------------------------------------------
 const ENTITIES = ['SalesOrder', 'Shipment', 'Invoice', 'Payment'];
 const WANTED_SHAPES = /(CreateReceipt|CreateShipment|ConfirmShipment|PrepareInvoice|PrepareSalesInvoice|ReleaseInvoice|ReleasePayment|OpenSalesOrder|UpdateIN|CorrectShipment|Approve|Reject|ReleaseFromHold|Hold)/i;
 const SYSTEM_KEYS = ['id', 'rowNumber', 'note', 'custom', 'files', '_links', 'delete', 'NoteID'];
 const val = (o: any, k: string) => { const x = o?.[k]; return x && typeof x === 'object' && 'value' in x ? x.value : (x ?? null); };
 
-// Acumatica describes entities with allOf, so follow it to collect the real property names.
 function summariseSpec(spec: any) {
   const paths = Object.keys(spec?.paths ?? {});
   const defs: Record<string, any> = spec?.definitions ?? spec?.components?.schemas ?? {};
@@ -86,78 +198,42 @@ function summariseSpec(spec: any) {
     const inner = p?.$ref ? defs[refName(p)] : p;
     actionShapes[name] = { top: all, parameters: props(inner) };
   }
-  // Exactly what each action we will call expects (its parameters), read from the request body in the API description.
-  const merged = (s: any, depth = 0): Record<string, any> => {
-    if (!s || depth > 5) return {};
-    if (s.$ref) return merged(defs[refName(s)], depth + 1);
-    let o: Record<string, any> = { ...(s.properties ?? {}) };
-    for (const part of s.allOf ?? []) o = { ...o, ...merged(part, depth + 1) };
-    return o;
-  };
-  const describe = (s: any, depth = 0): any => {
-    if (!s || depth > 4) return '...';
-    if (s.$ref) return describe(defs[refName(s)], depth + 1);
-    const m = merged(s);
-    if (Object.keys(m).length) return Object.fromEntries(Object.entries(m).filter(([k]) => !SYSTEM_KEYS.includes(k)).map(([k, v]) => [k, describe(v, depth + 1)]));
-    return s.type ?? 'any';
-  };
-  const pathSchemas: Record<string, unknown> = {};
-  for (const p of ['/SalesOrder/SalesOrderCreateReceipt', '/SalesOrder/SalesOrderCreateShipment', '/SalesOrder/OpenSalesOrder', '/SalesOrder/PrepareSalesInvoice', '/Shipment/ConfirmShipment', '/Shipment/PrepareInvoice', '/Shipment/UpdateIN', '/Invoice/ReleaseInvoice', '/Payment/ReleasePayment']) {
-    const op = spec?.paths?.[p]?.post;
-    if (!op) { pathSchemas[p] = 'no such action'; continue; }
-    const body = op.requestBody?.content?.['application/json']?.schema ?? (op.parameters ?? []).find((x: any) => x.in === 'body')?.schema;
-    const m = merged(body);
-    pathSchemas[p] = { top: Object.keys(m), parameters: m.parameters ? describe(m.parameters) : null, responses: Object.keys(op.responses ?? {}) };
-  }
-  return { n_paths: paths.length, actions, fields, actionShapes, pathSchemas };
+  return { n_paths: paths.length, actions, fields, actionShapes };
 }
-
-// A real document, read-only: what are its fields and which of them hold lists?
 function shapeOf(o: any, pick: string[]) {
   const keys = Object.keys(o ?? {}).filter(k => !SYSTEM_KEYS.includes(k));
   const lists: Record<string, string[]> = {};
   for (const k of keys) if (Array.isArray(o[k])) lists[k] = Object.keys(o[k][0] ?? {}).filter(x => !SYSTEM_KEYS.includes(x));
   return { fields: keys.filter(k => !Array.isArray(o[k])), lists, sample: Object.fromEntries(pick.map(k => [k, val(o, k)])) };
 }
-
 async function discover(who: string) {
   const timings: Record<string, number | string> = {};
-  const out: any = { when: new Date().toISOString(), base: ACU.base, version: ACU.version, by: who, attempts: [] as any[], samples: {} as any };
+  const out: any = { when: new Date().toISOString(), base: ACU.base, version: ACU.version, by: who, samples: {} as any, approve_endpoint: APPROVE_ENDPOINT };
   const started = Date.now();
-  const sample = await admin.from('sales_orders').select('order_nbr').eq('order_type', 'RC').eq('status', 'On Hold').order('order_date', { ascending: false }).limit(1);
-  const rcNbr: string | null = sample.data?.[0]?.order_nbr ?? null;
-  out.sample_rc = rcNbr;
   const E = `/entity/Default/${ACU.version}`;
-
-  await withAcuRead(timings, async (get) => {
-    const r = await get(`${E}/swagger.json`, 'swagger');
-    const a: any = { label: 'swagger', status: r.status, bytes: r.text.length };
-    if (r.ok) { try { out.spec = summariseSpec(JSON.parse(r.text)); a.parsed = true; } catch (e: any) { a.parse_error = String(e?.message ?? e).slice(0, 120); } } else a.error = r.text.slice(0, 200);
-    out.attempts.push(a);
-
-    // Real documents (read-only samples) so the field names are certain.
-    const samples: [string, string, string[]][] = [
-      ['rc', rcNbr ? `${E}/SalesOrder?$filter=${encodeURIComponent(`OrderType eq 'RC' and OrderNbr eq '${rcNbr}'`)}&$top=1&$expand=Details` : '', ['OrderNbr', 'Status', 'Hold', 'Approved', 'OrderTotal', 'TaxTotal']],
-      ['receipt_shipment', `${E}/Shipment?$filter=${encodeURIComponent("Operation eq 'Receipt'")}&$top=1&$expand=Details`, ['ShipmentNbr', 'Type', 'Operation', 'Status', 'Hold', 'ControlQty', 'ShippedQty', 'Description', 'WarehouseID']],
-      ['credit_memo', `${E}/Invoice?$filter=${encodeURIComponent("Type eq 'Credit Memo' and Status eq 'Open'")}&$top=1&$expand=Details`, ['ReferenceNbr', 'Type', 'Status', 'Hold', 'Amount', 'Balance', 'Description', 'TaxTotal', 'DetailTotal', 'PostPeriod']],
-      ['credit_memo_payment', `${E}/Payment?$filter=${encodeURIComponent("Type eq 'Credit Memo'")}&$top=1&$expand=DocumentsToApply`, ['ReferenceNbr', 'Type', 'Status', 'Hold', 'PaymentAmount', 'AppliedToDocuments', 'UnappliedBalance']],
-    ];
-    for (const [label, path, pick] of samples) {
-      if (!path) { out.samples[label] = { skipped: 'no sample available' }; continue; }
-      const g = await get(path, `sample_${label}`);
-      if (!g.ok) { out.samples[label] = { status: g.status, error: g.text.slice(0, 300) }; continue; }
-      try { out.samples[label] = { status: g.status, ...shapeOf(JSON.parse(g.text)?.[0] ?? {}, pick) }; } catch (e: any) { out.samples[label] = { parse_error: String(e?.message ?? e).slice(0, 120) }; }
+  await withAcu('rc-process setup check', timings, async (raw) => {
+    const r = await raw('GET', `${E}/swagger.json`);
+    if (r.ok) { try { out.spec = summariseSpec(JSON.parse(r.text)); } catch (e: any) { out.spec_error = String(e?.message ?? e).slice(0, 120); } } else out.spec_error = r.text.slice(0, 200);
+    // If the custom approval endpoint is set, check that it really offers Approve.
+    if (APPROVE_ENDPOINT) {
+      const a = await raw('GET', `/entity/${APPROVE_ENDPOINT}/swagger.json`);
+      out.approve_endpoint_check = { status: a.status };
+      if (a.ok) { try { const paths = Object.keys(JSON.parse(a.text)?.paths ?? {}); out.approve_endpoint_check.actions = paths.filter(p => /\/(SalesOrder|Invoice)\/Approve$/.test(p)); } catch { /* ignore */ } }
     }
-    // Credit memos in this API may show their applications under a different detail name; try the ones the spec hinted at.
-    const g2 = await get(`${E}/Invoice?$filter=${encodeURIComponent("Type eq 'Credit Memo' and Status eq 'Open'")}&$top=1&$expand=Applications`, 'sample_credit_memo_apps');
-    out.samples.credit_memo_applications_expand = { status: g2.status, text: g2.ok ? undefined : g2.text.slice(0, 200), ...(g2.ok ? shapeOf(JSON.parse(g2.text)?.[0] ?? {}, ['ReferenceNbr']) : {}) };
+    for (const [label, path, pick] of [
+      ['payment_access', `${E}/Payment?$filter=${encodeURIComponent("Type eq 'Credit Memo'")}&$top=1`, ['ReferenceNbr', 'Status']],
+    ] as [string, string, string[]][]) {
+      const g = await raw('GET', path);
+      out.samples[label] = g.ok ? { status: g.status, ...shapeOf((JSON.parse(g.text) ?? [])[0] ?? {}, pick) } : { status: g.status, error: g.text.slice(0, 200) };
+    }
   });
   out.timings = timings; out.total_ms = Date.now() - started;
-  const { data: row, error } = await admin.from('rc_probe').insert({ kind: 'setup_check_3', created_by_name: who, data: out }).select('id').single();
+  const { data: row, error } = await admin.from('rc_probe').insert({ kind: 'setup_check_4', created_by_name: who, data: out }).select('id').single();
   if (error) throw new Error(`could not save the result: ${error.message}`);
-  return { id: row.id, summary: { spec_found: !!out.spec, sample_rc: rcNbr, timings_ms: { login: timings.login_ms, logout: timings.logout_ms, total: out.total_ms, swagger: timings.get_swagger_ms } } };
+  return { id: row.id, summary: { spec_found: !!out.spec, approve_endpoint: APPROVE_ENDPOINT, approve_endpoint_check: out.approve_endpoint_check ?? null, payment_access: out.samples.payment_access?.status, total_ms: out.total_ms } };
 }
 
+// ------------------------------------------------------------------------------------------------
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ ok: false, error: 'POST only' }, 405);
@@ -170,9 +246,18 @@ Deno.serve(async (req) => {
   const { data: prof } = await admin.from('profiles').select('full_name').eq('id', ud.user.id).maybeSingle();
   const who = (prof?.full_name ?? email) as string;
   let p: any = {}; try { p = await req.json(); } catch { /* empty */ }
+  const uuid = (x: unknown): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x);
+  const upTo = STEPS.some(s => s[0] === p.up_to) ? p.up_to as StepKey : undefined;
   try {
     switch (p.action) {
       case 'discover': return json({ ok: true, ...(await discover(who)) });
+      case 'status': return json({ ok: true, ...(await status(uuid(p.check_id) ? p.check_id : null)) });
+      case 'preview': if (!uuid(p.check_id)) return json({ ok: false, error: 'Bad request' }, 400); return json({ ok: true, ...(await processCheck(p.check_id, who, 'preview', undefined)) });
+      case 'run': {
+        if (!uuid(p.check_id)) return json({ ok: false, error: 'Bad request' }, 400);
+        const out = await processCheck(p.check_id, who, 'live', upTo);
+        return json({ ok: true, ...out, note: LIVE ? undefined : 'Live processing is switched off, so this was a preview. Nothing was changed in Acumatica.' });
+      }
       default: return json({ ok: false, error: `unknown action ${p.action}` }, 400);
     }
   } catch (e: any) {
