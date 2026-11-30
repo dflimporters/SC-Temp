@@ -3,7 +3,7 @@
 //
 // Safety:
 //  - Live writes happen only when the secret RC_PROCESS_LIVE = 'on'. Otherwise `run` only previews (reads, no changes).
-//  - Credits above RC_PROCESS_MAX_TOTAL (default J$10,000) are refused.
+//  - There is no limit on the credit amount; a limit applies only if RC_PROCESS_MAX_TOTAL is set to a positive number.
 //  - The connection can only make the exact writes on the allowlist in engine.ts (writeAllowed); anything else is blocked in code.
 //  - Approve uses the custom endpoint named in RC_APPROVE_ENDPOINT (e.g. "DFL/1.0.001") once it exists; until then
 //    a run stops at "waiting for approval".
@@ -27,7 +27,8 @@ const ACU = {
 };
 // Read fresh on every request, so changing a secret takes effect immediately (no restart needed).
 const isLive = () => Deno.env.get('RC_PROCESS_LIVE') === 'on';
-const maxTotal = () => Number(Deno.env.get('RC_PROCESS_MAX_TOTAL') ?? '10000') || 10000;
+// No limit on the credit amount unless RC_PROCESS_MAX_TOTAL is set to a positive number.
+const maxTotal = (): number => { const n = Number(Deno.env.get('RC_PROCESS_MAX_TOTAL')); return Number.isFinite(n) && n > 0 ? n : Infinity; };
 const approveEndpoint = (): string | null => { const r = Deno.env.get('RC_APPROVE_ENDPOINT') ?? ''; return /^[A-Za-z0-9_-]+\/[0-9.]+$/.test(r) ? r : null; };
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
@@ -169,7 +170,7 @@ async function status(checkId: string | null) {
     const { data: c } = await admin.from('rc_checks').select('process_status,process_refs,processed_at').eq('id', checkId).maybeSingle();
     proc = c ?? null;
   }
-  return { live_enabled: isLive(), max_total: maxTotal(), approve_endpoint: !!approveEndpoint(), steps: STEPS.map(([key, label]) => ({ key, label })), last_run: last, process: proc };
+  return { live_enabled: isLive(), max_total: Number.isFinite(maxTotal()) ? maxTotal() : null, approve_endpoint: !!approveEndpoint(), steps: STEPS.map(([key, label]) => ({ key, label })), last_run: last, process: proc };
 }
 
 // ------------------------------------------------------------------------------------------------
