@@ -24,7 +24,7 @@ class Sim implements Acu {
   private cmObj(c: any) {
     const released = ['Open', 'Closed'].includes(c.status);          // like the real thing: Amount is empty until the credit memo is released
     const detail = Math.round((c.amount / 1.15) * 100) / 100;
-    return { id: c.id, ReferenceNbr: w(c.ref), Status: w(c.status), Amount: w(released ? c.amount : 0), Balance: w(c.balance), DetailTotal: w(detail), TaxTotal: w(Math.round((c.amount - detail) * 100) / 100), Description: w(c.desc), Type: w('Credit Memo') };
+    return { id: c.id, ReferenceNbr: w(c.ref), Status: w(c.status), Amount: w(released ? c.amount : 0), Balance: w(c.balance), DetailTotal: w(detail), TaxTotal: w(Math.round((c.amount - detail) * 100) / 100), Description: w(c.desc), Type: w('Credit Memo'), CustomerID: w('CUST1') };
   }
   private find(path: string, re: RegExp) { return decodeURIComponent(path).match(re)?.[1]; }
 
@@ -34,8 +34,9 @@ class Sim implements Acu {
     if (p.startsWith('/SalesOrder?')) return ok([{ id: this.rc.id, Status: w(this.rc.status), Hold: w(this.rc.status === 'On Hold'), Details: this.lines.map(l => ({ WarehouseID: w(this.rc.wh), LineNbr: w(l.no) })) }]);
     if (p.startsWith('/Shipment/')) { const s = this.ships.find(x => x.nbr === p.split('/')[2].split('?')[0]); return s ? ok(this.shipObj(s)) : bad(404, 'no such shipment'); }
     if (p.startsWith('/Shipment?')) { const st = this.find(p, /Status eq '([^']+)'/); return ok(this.ships.filter(s => s.status === st).map(s => this.shipObj(s))); }
-    if (p.startsWith('/Invoice?')) {
-      if (p.includes("Type eq 'Invoice'")) return ok([{ id: 'inv-1', Balance: w(this.invoiceBalance), Status: w('Open') }]);
+    if (p.startsWith('/Invoice?') && p.includes("Type eq 'Invoice'")) return ok([{ id: 'inv-1', Balance: w(this.invoiceBalance), Status: w('Open') }]);
+    if (p.startsWith('/SalesInvoice?')) {      // a credit memo made from a shipment lives in the Sales Order invoices list, keyed by CustomerID
+      if (p.includes('Customer eq ')) return bad(400, 'unknown field Customer');
       const ref = this.find(p, /ReferenceNbr eq '([^']+)'/);
       if (ref) return ok(this.cms.filter(c => c.ref === ref).map(c => this.cmObj(c)));
       const st = this.find(p, /Status eq '([^']+)'/); return ok(this.cms.filter(c => c.status === st).map(c => this.cmObj(c)));
@@ -53,7 +54,7 @@ class Sim implements Acu {
       if (body.ControlQty) s.control = body.ControlQty.value;
       return ok(this.shipObj(s));
     }
-    if (clean === '/Invoice') {
+    if (clean === '/SalesInvoice') {
       const c = this.cms.find(x => x.ref === body.ReferenceNbr.value); if (!c) return bad(404, 'no such credit memo');
       if (body.Hold?.value === false && c.status === 'On Hold') c.status = this.approvalRequired ? 'Pending Approval' : 'Balanced';
       return ok(this.cmObj(c));
@@ -96,8 +97,8 @@ class Sim implements Acu {
       this.cms.push({ id: 'cm-1', ref: 'CM1', status: 'On Hold', amount, balance: amount, desc: '1062608 - found item after delivery' }); ship.status = 'Invoiced'; this.rc.status = 'Completed'; return ok();
     }
     const cm = this.cms.find(c => c.id === id);
-    if (path.endsWith('/Invoice/Approve')) { if (!this.approveWorks) return bad(403, 'not an approver'); if (!cm || cm.status !== 'Pending Approval') return bad(409, 'not pending'); cm.status = 'Balanced'; return ok(); }
-    if (path === '/Invoice/ReleaseInvoice') { if (!cm || cm.status !== 'Balanced') return bad(409, 'not balanced'); cm.status = 'Open'; return ok(); }
+    if (path.endsWith('/SalesInvoice/Approve')) { if (!this.approveWorks) return bad(403, 'not an approver'); if (!cm || cm.status !== 'Pending Approval') return bad(409, 'not pending'); cm.status = 'Balanced'; return ok(); }
+    if (path === '/SalesInvoice/ReleaseSalesInvoice') { if (!cm || cm.status !== 'Balanced') return bad(409, 'not balanced'); cm.status = 'Open'; return ok(); }
     if (path === '/Payment/ReleasePayment') {
       const c = this.cms.find(x => 'pay-' + x.ref === id); if (!c?.pending) return bad(409, 'nothing to release');
       for (const a of c.pending) { c.balance = Math.round((c.balance - a.amount) * 100) / 100; this.invoiceBalance = Math.round((this.invoiceBalance - a.amount) * 100) / 100; this.applied.push(a); }
@@ -125,7 +126,7 @@ describe('happy path', () => {
     expect(sim.applied).toEqual([{ ref: '1062608', amount: FULL_EST }]);
     const writeOrder = sim.writes.map(c => c.replace('/entity/DFL/24.200.001', ''));
     expect(writeOrder).toEqual(['POST /SalesOrder/OpenSalesOrder', 'POST /SalesOrder/Approve', 'POST /SalesOrder/SalesOrderCreateReceipt', 'PUT /Shipment', 'PUT /Shipment',
-      'POST /Shipment/ConfirmShipment', 'POST /Shipment/PrepareInvoice', 'PUT /Invoice', 'POST /Invoice/Approve', 'POST /Invoice/ReleaseInvoice', 'PUT /Payment', 'POST /Payment/ReleasePayment']);
+      'POST /Shipment/ConfirmShipment', 'POST /Shipment/PrepareInvoice', 'PUT /SalesInvoice', 'POST /SalesInvoice/Approve', 'POST /SalesInvoice/ReleaseSalesInvoice', 'PUT /Payment', 'POST /Payment/ReleasePayment']);
     expect(out.refs).toEqual({ shipment: 'S1', creditMemo: 'CM1', applied: true });
   });
   test('every write the engine makes is on the allowlist', async () => {
