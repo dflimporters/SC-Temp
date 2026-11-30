@@ -3,7 +3,8 @@
 // everything it needs is passed in, so it can be tested on its own (logic.test.ts).
 //
 // Rules (agreed with Scott, 2026-11-30):
-//   Credit follows what was COUNTED: short -> credit the count (flag it); over -> capped at the RC qty (flag it).
+//   Credit follows what was COUNTED, and the count must equal the RC quantity: a short or over count is a hard block
+//   (the RC is corrected in Acumatica first, as the person entering it would do before saving).
 //   Reading the marked-up paper:
 //     * a crossed-out line            -> that line is returned (credit the whole line)
 //     * a written "-n" beside a line  -> credit n of that line
@@ -299,8 +300,8 @@ export function analyse(inp: Inputs, counts: Record<string, number> = {}): Resul
     if (counted === null) allCounted = false;
     else {
       creditQty = Math.min(counted, l.qty);
-      if (counted < l.qty) lflag({ code: 'SHORT', level: 'review', text: `${name}: counted ${fmt(counted)} of ${fmt(l.qty)}. Credit follows the count (short ${fmt(l.qty - counted)}).` });
-      if (counted > l.qty) lflag({ code: 'OVER', level: 'review', text: `${name}: counted ${fmt(counted)} but the RC only has ${fmt(l.qty)}. Credit is capped at the RC quantity (${fmt(counted - l.qty)} extra).` });
+      if (counted < l.qty) lflag({ code: 'SHORT', level: 'block', text: `${name}: counted ${fmt(counted)} but the RC says ${fmt(l.qty)} (short ${fmt(l.qty - counted)}). Correct the quantity on the RC in Acumatica to what was actually received, then tap "Re-read the RC from Acumatica".` });
+      if (counted > l.qty) lflag({ code: 'OVER', level: 'block', text: `${name}: counted ${fmt(counted)} but the RC only has ${fmt(l.qty)} (${fmt(counted - l.qty)} extra). Correct the quantity on the RC in Acumatica to what was actually received, then tap "Re-read the RC from Acumatica".` });
       credit += creditQty * (l.unit_price ?? 0) * (1 + taxRate);
     }
     lf.forEach(f => flags.push(f));
