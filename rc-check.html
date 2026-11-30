@@ -169,12 +169,24 @@ async function showHistory() {
   loading('Loading history…');
   try {
     const { checks } = await api('history');
-    app.innerHTML = navHtml() + (checks.length ? checks.map(c => `<div class="card"><div class="row"><div><b>${esc(c.rc_nbr || 'no RC')}</b>
+    const setup = `<div class="card"><b>Processing setup check</b><p class="muted">Read-only. Asks Acumatica what it supports and how fast it answers, so the one-button processing can be built correctly. Takes about 10 seconds. Changes nothing.</p>
+      <button class="small" id="setup" type="button">Run setup check</button> <span id="setupMsg" class="muted"></span></div>`;
+    app.innerHTML = navHtml() + setup + (checks.length ? checks.map(c => `<div class="card"><div class="row"><div><b>${esc(c.rc_nbr || 'no RC')}</b>
       <span class="chip ${c.status==='confirmed'?'ok':c.verdict==='blocked'?'bad':c.verdict==='review'?'warn':'ok'}">${c.status==='confirmed'?'confirmed':esc(c.verdict||'')}</span></div>
       <div class="muted">${esc(when(c.created_at))}</div></div><div>${esc(c.customer_name || '')}</div>
       <div class="muted">Invoice ${esc(c.invoice_ref || '?')} · by ${esc(c.created_by_name || '')}</div>
       <div style="margin-top:8px"><button class="small" data-open="${esc(c.id)}">Open</button></div></div>`).join('') : '<div class="card muted">No checks yet.</div>');
     bindNav(); app.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openCheck(b.dataset.open));
+    $('#setup').onclick = async () => {
+      const btn = $('#setup'), msg = $('#setupMsg'); btn.disabled = true; msg.textContent = 'Asking Acumatica…';
+      try {
+        const { data, error } = await sb.functions.invoke('rc-process', { body: { action: 'discover' } });
+        if (error) { let m = error.message; try { const j = await error.context.json(); if (j.error) m = j.error; } catch {} throw new Error(m); }
+        if (!data.ok) throw new Error(data.error);
+        const t = data.summary.timings_ms || {};
+        msg.textContent = `Done and saved (check #${data.id}). Acumatica answered in ${t.total ?? '?'} ms. Tell Claude it has run.`;
+      } catch (e) { msg.textContent = 'Failed: ' + e.message; } finally { btn.disabled = false; }
+    };
   } catch (e) { app.innerHTML = navHtml() + `<div class="card err">${esc(e.message)}</div>`; bindNav(); }
 }
 
