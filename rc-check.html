@@ -321,6 +321,7 @@ function showResult() {
       <dt>RC total</dt><dd>${money(r.totals.rc_total)}</dd>
       <dt>Credit if confirmed</dt><dd><b>${r.totals.credit_estimate == null ? 'shown once the counts are saved' : money(r.totals.credit_estimate)}</b> <span class="muted">(incl. tax, follows the count)</span></dd></dl></div>
     ${flags.some(f => f.level !== 'info') || flags.length ? '<h2>Flags</h2>' + flagHtml(flags, 'block') + flagHtml(flags, 'review') + flagHtml(flags, 'info') : '<h2>Flags</h2><div class="flag info">No flags.</div>'}
+    ${(!locked && rc) ? '<p><button class="small" id="recheck" type="button">Re-read the RC from Acumatica</button> <span class="muted" id="rcMsg"></span></p>' : ''}
     <h2>Count what came back</h2>
     ${(r.lines || []).map(l => `<div class="card line" data-key="${esc(l.key)}">
       <div class="name">${esc(l.description)} ${l.free ? '<span class="chip">free goods</span>' : ''}</div>
@@ -337,6 +338,11 @@ function showResult() {
     ${locked ? '<h2>Process in Acumatica</h2><div class="card" id="proc"><span class="muted">Loading…</span></div>' : ''}
     <h2>History</h2><div class="muted">${(c.events || []).map(e => `${esc(when(e.at))} · ${esc(e.by)} · ${esc(e.what)}`).join('<br>')}</div>`;
   $('#back').onclick = () => go('queue');
+  const rk = $('#recheck');
+  if (rk) rk.onclick = async () => {
+    rk.disabled = true; $('#rcMsg').textContent = 'Reading from Acumatica…';
+    try { current = await api('attach_rc', { check_id: c.check_id, rc_nbr: rc.nbr }); showResult(); } catch (e) { $('#rcMsg').textContent = 'Failed: ' + e.message; rk.disabled = false; }
+  };
   if (locked) initProc(c);
   if (locked) return setBar('');
   const canConfirm = c.verdict !== 'blocked' && (r.lines || []).length > 0;

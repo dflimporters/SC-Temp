@@ -33,21 +33,24 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 type Raw = (method: string, path: string, body?: unknown) => Promise<{ status: number; ok: boolean; text: string; data: any; location: string | null; ms: number }>;
 
 // One Acumatica session: takes the shared lease, signs in, runs fn, always signs out and lets go of the lease.
-async function withAcu<T>(job: string, timings: Record<string, number | string>, fn: (raw: Raw) => Promise<T>): Promise<T> {
+async function withAcu<T>(job: string, timings: Record<string, number | string>, lease: 'required' | 'optional', fn: (raw: Raw) => Promise<T>): Promise<T> {
   if (!ACU.username || !ACU.password || !ACU.tenant) throw new Error('Acumatica login is not set up (ACU_LIVE_*)');
   const holder = crypto.randomUUID();
-  const until = Date.now() + 30_000;
+  // Live runs WRITE, so they must hold the shared turn (wait up to a minute for the dispatch queue to finish).
+  // Previews and the setup check only read, so they wait a few seconds and then read anyway.
+  const until = Date.now() + (lease === 'required' ? 60_000 : 6_000);
+  let leased = false;
   for (;;) {
     const { data, error } = await admin.rpc('acu_lease_take', { p_target: 'live', p_holder: holder, p_job: job });
     if (error) throw new Error(`lease: ${error.message}`);
-    if (data) break;
-    if (Date.now() > until) throw new Error('Acumatica is busy with another job. Try again in a minute.');
-    await sleep(2000);
+    if (data) { leased = true; break; }
+    if (Date.now() > until) { if (lease === 'required') throw new Error('Acumatica is busy with another job (the dispatch queue). Try again in a minute.'); break; }
+    await sleep(lease === 'required' ? 2000 : 1000);
   }
   let cookie = ''; let last = 0; let renewed = Date.now();
   const pace = async () => {
     const wait = last + ACU.gapMs - Date.now(); if (wait > 0) await sleep(wait); last = Date.now();
-    if (Date.now() - renewed > 40_000) { renewed = Date.now(); await admin.rpc('acu_lease_take', { p_target: 'live', p_holder: holder, p_job: job }); }
+    if (leased && Date.now() - renewed > 40_000) { renewed = Date.now(); await admin.rpc('acu_lease_take', { p_target: 'live', p_holder: holder, p_job: job }); }
   };
   try {
     await pace();
@@ -68,7 +71,7 @@ async function withAcu<T>(job: string, timings: Record<string, number | string>,
     };
     try { return await fn(raw); }
     finally { try { await pace(); const t2 = Date.now(); const lo = await fetch(`${ACU.base}/entity/auth/logout`, { method: 'POST', headers: { Cookie: cookie } }); await lo.body?.cancel(); timings.logout_ms = Date.now() - t2; } catch { /* ignore */ } }
-  } finally { await admin.rpc('acu_lease_drop', { p_target: 'live', p_holder: holder }); }
+  } finally { if (leased) await admin.rpc('acu_lease_drop', { p_target: 'live', p_holder: holder }); }
 }
 
 // The engine's view of Acumatica. Writes are limited to the allowlist; actions wait for long-running work to finish.
@@ -139,7 +142,7 @@ async function processCheck(checkId: string, who: string, mode: 'preview' | 'liv
   const timings: Record<string, number | string> = {};
   let outcome: Outcome;
   try {
-    outcome = await withAcu(`rc-process ${live ? 'run' : 'preview'} ${ctx.rcNbr}`, timings, async (raw) =>
+    outcome = await withAcu(`rc-process ${live ? 'run' : 'preview'} ${ctx.rcNbr}`, timings, live ? 'required' : 'optional', async (raw) =>
       runProcess(acuFor(raw, APPROVE_ENDPOINT, live), ctx, opts, async (steps, refs) => {
         if (live) {
           await admin.from('rc_checks').update({ process_refs: refs, process_status: 'running' }).eq('id', checkId);
@@ -211,7 +214,7 @@ async function discover(who: string) {
   const out: any = { when: new Date().toISOString(), base: ACU.base, version: ACU.version, by: who, samples: {} as any, approve_endpoint: APPROVE_ENDPOINT };
   const started = Date.now();
   const E = `/entity/Default/${ACU.version}`;
-  await withAcu('rc-process setup check', timings, async (raw) => {
+  await withAcu('rc-process setup check', timings, 'optional', async (raw) => {
     const r = await raw('GET', `${E}/swagger.json`);
     if (r.ok) { try { out.spec = summariseSpec(JSON.parse(r.text)); } catch (e: any) { out.spec_error = String(e?.message ?? e).slice(0, 120); } } else out.spec_error = r.text.slice(0, 200);
     // If the custom approval endpoint is set, check that it really offers Approve.
