@@ -47,7 +47,7 @@ export type Outcome = { status: 'complete' | 'waiting' | 'stopped' | 'failed' | 
 
 type Rc = { id: string; status: string; hold: boolean };
 type Ship = { id: string; nbr: string; status: string; hold: boolean; controlQty: number; shippedQty: number; details: { id: string; line: number; orderLine: number; orderNbr: string; orderType: string | null; shipped: number }[] };
-type Cm = { id: string; ref: string; status: string; amount: number; balance: number; description: string };
+type Cm = { id: string; ref: string; customer: string; status: string; amount: number; balance: number; description: string };
 type State = { rc: Rc | null; ship: Ship | null; cm: Cm | null };
 
 const V = (o: any, k: string) => { const x = o?.[k]; return x && typeof x === 'object' && 'value' in x ? x.value : (x ?? null); };
@@ -59,13 +59,13 @@ const errText = (r: R) => `${r.status} ${typeof r.data === 'string' ? r.data : (
 class Waiting extends Error {}
 
 // The only writes the live connection may make. Anything else is refused in code, whatever the engine asks for.
-export const ALLOWED_ACTIONS = ['/SalesOrder/OpenSalesOrder', '/SalesOrder/SalesOrderCreateReceipt', '/Shipment/ConfirmShipment', '/Shipment/PrepareInvoice', '/Invoice/ReleaseInvoice', '/Payment/ReleasePayment'];
-export const ALLOWED_PUTS = ['/SalesOrder', '/Shipment', '/Invoice', '/Payment'];
+export const ALLOWED_ACTIONS = ['/SalesOrder/OpenSalesOrder', '/SalesOrder/SalesOrderCreateReceipt', '/Shipment/ConfirmShipment', '/Shipment/PrepareInvoice', '/SalesInvoice/ReleaseSalesInvoice', '/Payment/ReleasePayment'];
+export const ALLOWED_PUTS = ['/SalesOrder', '/Shipment', '/SalesInvoice', '/Payment'];
 export function writeAllowed(kind: 'put' | 'action', path: string, approveEndpoint: string | null): boolean {
   const clean = path.split('?')[0];
   if (kind === 'put') return ALLOWED_PUTS.includes(clean);
   if (ALLOWED_ACTIONS.includes(clean)) return true;
-  return !!approveEndpoint && (clean === `/entity/${approveEndpoint}/SalesOrder/Approve` || clean === `/entity/${approveEndpoint}/Invoice/Approve`);
+  return !!approveEndpoint && (clean === `/entity/${approveEndpoint}/SalesOrder/Approve` || clean === `/entity/${approveEndpoint}/SalesInvoice/Approve` || clean === `/entity/${approveEndpoint}/Invoice/Approve`);
 }
 
 const RC_PAST_RECEIPT = ['Shipping', 'Back Order', 'Completed'];
@@ -104,28 +104,34 @@ async function findShip(acu: Acu, ctx: Ctx, statuses: string[]): Promise<Ship | 
 // A credit memo's Amount is empty until it is released, so before that take the total from the detail total plus tax, then the balance.
 const mapCm = (o: any): Cm => {
   const amount = Number(V(o, 'Amount') ?? 0), balance = Number(V(o, 'Balance') ?? 0), lines = Number(V(o, 'DetailTotal') ?? 0) + Number(V(o, 'TaxTotal') ?? 0);
-  return { id: o.id, ref: V(o, 'ReferenceNbr'), status: V(o, 'Status'), amount: amount > 0 ? amount : lines > 0 ? lines : balance, balance, description: String(V(o, 'Description') ?? '') };
+  return { id: o.id, ref: V(o, 'ReferenceNbr'), customer: String(V(o, 'CustomerID') ?? V(o, 'Customer') ?? ''), status: V(o, 'Status'), amount: amount > 0 ? amount : lines > 0 ? lines : balance, balance, description: String(V(o, 'Description') ?? '') };
 };
 // When the credit memo cannot be matched, say what WAS found so the problem can be seen.
 async function candidates(acu: Acu, ctx: Ctx): Promise<string> {
-  const seen: string[] = [];
+  const seen: string[] = []; const errs: string[] = [];
   for (const st of ['On Hold', 'Pending Approval', 'Balanced', 'Open']) {
-    const r = await acu.get(`/Invoice?$filter=${q(`Type eq 'Credit Memo' and Customer eq '${ctx.customerId}' and Status eq '${st}'`)}`);
-    if (r.ok) for (const c of (Array.isArray(r.data) ? r.data : []).map(mapCm)) if (c.description.trim().startsWith(ctx.invoiceRef)) seen.push(`${c.ref} (${c.status}, J$${c.amount})`);
+    const r = await acu.get(`/SalesInvoice?$filter=${q(`Type eq 'Credit Memo' and CustomerID eq '${ctx.customerId}' and Status eq '${st}'`)}`);
+    if (!r.ok) { errs.push(`${st}: ${errText(r)}`); continue; }
+    for (const c of (Array.isArray(r.data) ? r.data : []).map(mapCm)) seen.push(`${c.ref} [${c.status}, J$${c.amount}, "${c.description.slice(0, 40)}"]`);
   }
-  return seen.length ? `Credit memos for invoice ${ctx.invoiceRef} that were found: ${seen.join('; ')}; expected J$${ctx.estimate}.` : `No credit memo for invoice ${ctx.invoiceRef} was found for this customer.`;
+  const all = await acu.get(`/SalesInvoice?$filter=${q(`Type eq 'Credit Memo' and CustomerID eq '${ctx.customerId}'`)}&$top=10`);
+  const anyStatus = all.ok ? (Array.isArray(all.data) ? all.data : []).map(mapCm).map(c => `${c.ref} [${c.status}]`).join(', ') : `error ${errText(all)}`;
+  seen.push(`(any status: ${anyStatus || 'none'})`);
+  const head = `Looking for a credit memo for invoice ${ctx.invoiceRef} (customer ${ctx.customerId}), expected J$${ctx.estimate}.`;
+  if (errs.length) return `${head} Acumatica errors: ${errs.join('; ')}.`;
+  return seen.length ? `${head} This customer's open credit memos: ${seen.slice(0, 8).join('; ')}${seen.length > 8 ? `; and ${seen.length - 8} more` : ''}.` : `${head} This customer has no credit memos that are On Hold, Pending Approval, Balanced or Open.`;
 }
 async function findCm(acu: Acu, ctx: Ctx, statuses: string[]): Promise<Cm | null> {
   if (ctx.refs.creditMemo) {
-    const r = await acu.get(`/Invoice?$filter=${q(`Type eq 'Credit Memo' and ReferenceNbr eq '${ctx.refs.creditMemo}'`)}&$top=1`);
+    const r = await acu.get(`/SalesInvoice?$filter=${q(`Type eq 'Credit Memo' and ReferenceNbr eq '${ctx.refs.creditMemo}'`)}&$top=1`);
     if (!r.ok) throw new Error(`could not read credit memo ${ctx.refs.creditMemo} (${errText(r)})`);
     const o = Array.isArray(r.data) ? r.data[0] : null;
     return o ? mapCm(o) : null;
   }
   for (const st of statuses) {
-    const r = await acu.get(`/Invoice?$filter=${q(`Type eq 'Credit Memo' and Customer eq '${ctx.customerId}' and Status eq '${st}'`)}`);
+    const r = await acu.get(`/SalesInvoice?$filter=${q(`Type eq 'Credit Memo' and CustomerID eq '${ctx.customerId}' and Status eq '${st}'`)}`);
     if (!r.ok) throw new Error(`could not look for the credit memo (${errText(r)})`);
-    const hits = (Array.isArray(r.data) ? r.data : []).map(mapCm).filter(c => c.description.trim().startsWith(ctx.invoiceRef) && Math.abs(c.amount - ctx.estimate) <= 0.05);
+    const hits = (Array.isArray(r.data) ? r.data : []).map(mapCm).filter(c => c.description.includes(ctx.invoiceRef) && Math.abs(c.amount - ctx.estimate) <= 0.05);
     if (hits.length > 1) throw new Error(`more than one credit memo matches (${hits.map(h => h.ref).join(', ')}); check Acumatica by hand`);
     if (hits.length === 1) return hits[0];
   }
@@ -184,7 +190,7 @@ export async function runProcess(acu: Acu, ctx: Ctx, opts: Opts, onStep: (steps:
   if (['Canceled', 'Rejected'].includes(rcStatus)) return out('refused', `RC ${ctx.rcNbr} is ${rcStatus}.`);
   if (RC_PAST_RECEIPT.includes(rcStatus) && !st.ship) return out('refused', `RC ${ctx.rcNbr} is ${rcStatus}, so it already has a receipt, but the receipt could not be found. Check it in Acumatica.`);
   if (st.ship) ctx.refs.shipment = st.ship.nbr;
-  if (st.cm) ctx.refs.creditMemo = st.cm.ref;
+  if (st.cm) { ctx.refs.creditMemo = st.cm.ref; at('prepare_invoice').detail = `credit memo ${st.cm.ref} [${st.cm.status}, customer ${st.cm.customer}, J$${st.cm.amount}, "${st.cm.description.slice(0, 60)}"]`; }
 
   for (const [key] of STEPS) {
     if (isDone(key, ctx, st)) {
@@ -291,7 +297,7 @@ async function doStep(key: StepKey, acu: Acu, ctx: Ctx, opts: Opts, st: State): 
     }
     case 'cm_release_hold': {
       const cm = need(st.cm, 'the credit memo');
-      const r = await acu.put('/Invoice', { Type: w('Credit Memo'), ReferenceNbr: w(cm.ref), Hold: w(false) });
+      const r = await acu.put('/SalesInvoice', { Type: w('Credit Memo'), ReferenceNbr: w(cm.ref), Hold: w(false) });
       if (!r.ok) throw new Error(`could not remove the hold on the credit memo (${errText(r)})`);
       st.cm = need(await findCm(acu, ctx, []), 'the credit memo');
       if (st.cm.status === 'On Hold') throw new Error('the credit memo is still On Hold');
@@ -300,7 +306,7 @@ async function doStep(key: StepKey, acu: Acu, ctx: Ctx, opts: Opts, st: State): 
     case 'cm_approve': {
       const cm = need(st.cm, 'the credit memo');
       if (!opts.approveEndpoint) throw new Waiting(`Credit memo ${cm.ref} is waiting for approval. The Approve action is not set up for the API yet, so approve it in Acumatica, then run again.`);
-      const r = await acu.action(`/entity/${opts.approveEndpoint}/Invoice/Approve`, { entity: { id: cm.id } });
+      const r = await acu.action(`/entity/${opts.approveEndpoint}/SalesInvoice/Approve`, { entity: { id: cm.id } });
       if (!r.ok) throw new Error(`Acumatica refused the approval (${errText(r)}). The API login may not be an approver for credit memos.`);
       st.cm = need(await findCm(acu, ctx, []), 'the credit memo');
       if (st.cm.status === 'Pending Approval') throw new Error('the credit memo is still Pending Approval after Approve');
@@ -309,7 +315,7 @@ async function doStep(key: StepKey, acu: Acu, ctx: Ctx, opts: Opts, st: State): 
     case 'cm_release': {
       const cm = need(st.cm, 'the credit memo');
       if (cm.status !== 'Balanced') throw new Error(`the credit memo is ${cm.status}, not Balanced, so it cannot be released`);
-      const r = await acu.action('/Invoice/ReleaseInvoice', { entity: { id: cm.id } });
+      const r = await acu.action('/SalesInvoice/ReleaseSalesInvoice', { entity: { id: cm.id } });
       if (!r.ok) throw new Error(`could not release the credit memo (${errText(r)})`);
       st.cm = need(await findCm(acu, ctx, []), 'the credit memo');
       if (!CM_RELEASED.includes(st.cm.status)) throw new Error(`the credit memo is ${st.cm.status} after Release`);
