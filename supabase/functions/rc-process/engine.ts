@@ -101,7 +101,20 @@ async function findShip(acu: Acu, ctx: Ctx, statuses: string[]): Promise<Ship | 
   }
   return null;
 }
-const mapCm = (o: any): Cm => ({ id: o.id, ref: V(o, 'ReferenceNbr'), status: V(o, 'Status'), amount: Number(V(o, 'Amount') ?? 0), balance: Number(V(o, 'Balance') ?? 0), description: String(V(o, 'Description') ?? '') });
+// A credit memo's Amount is empty until it is released, so before that take the total from the detail total plus tax, then the balance.
+const mapCm = (o: any): Cm => {
+  const amount = Number(V(o, 'Amount') ?? 0), balance = Number(V(o, 'Balance') ?? 0), lines = Number(V(o, 'DetailTotal') ?? 0) + Number(V(o, 'TaxTotal') ?? 0);
+  return { id: o.id, ref: V(o, 'ReferenceNbr'), status: V(o, 'Status'), amount: amount > 0 ? amount : lines > 0 ? lines : balance, balance, description: String(V(o, 'Description') ?? '') };
+};
+// When the credit memo cannot be matched, say what WAS found so the problem can be seen.
+async function candidates(acu: Acu, ctx: Ctx): Promise<string> {
+  const seen: string[] = [];
+  for (const st of ['On Hold', 'Pending Approval', 'Balanced', 'Open']) {
+    const r = await acu.get(`/Invoice?$filter=${q(`Type eq 'Credit Memo' and Customer eq '${ctx.customerId}' and Status eq '${st}'`)}`);
+    if (r.ok) for (const c of (Array.isArray(r.data) ? r.data : []).map(mapCm)) if (c.description.trim().startsWith(ctx.invoiceRef)) seen.push(`${c.ref} (${c.status}, J$${c.amount})`);
+  }
+  return seen.length ? `Credit memos for invoice ${ctx.invoiceRef} that were found: ${seen.join('; ')}; expected J$${ctx.estimate}.` : `No credit memo for invoice ${ctx.invoiceRef} was found for this customer.`;
+}
 async function findCm(acu: Acu, ctx: Ctx, statuses: string[]): Promise<Cm | null> {
   if (ctx.refs.creditMemo) {
     const r = await acu.get(`/Invoice?$filter=${q(`Type eq 'Credit Memo' and ReferenceNbr eq '${ctx.refs.creditMemo}'`)}&$top=1`);
@@ -174,7 +187,11 @@ export async function runProcess(acu: Acu, ctx: Ctx, opts: Opts, onStep: (steps:
   if (st.cm) ctx.refs.creditMemo = st.cm.ref;
 
   for (const [key] of STEPS) {
-    if (isDone(key, ctx, st)) { at(key).status = 'done'; continue; }
+    if (isDone(key, ctx, st)) {
+      at(key).status = 'done';
+      if (opts.live && opts.upTo === key) { await save(); return out('stopped', `Stopped after "${at(key).label}", as requested (it was already done). Nothing further was run.`); }
+      continue;
+    }
     if (!opts.live) { at(key).status = 'next'; await save(); return out('preview', `Next step: ${at(key).label}.`); }
     const t0 = Date.now();
     try {
@@ -259,11 +276,16 @@ async function doStep(key: StepKey, acu: Acu, ctx: Ctx, opts: Opts, st: State): 
     }
     case 'prepare_invoice': {
       const ship = need(st.ship, 'the shipment');
-      const r = await acu.action('/Shipment/PrepareInvoice', { entity: { id: ship.id } });
-      if (!r.ok) throw new Error(`could not prepare the credit memo (${errText(r)})`);
       let cm: Cm | null = null;
-      for (let i = 0; i < 4 && !cm; i++) { cm = await findCm(acu, ctx, ['On Hold', 'Pending Approval', 'Balanced']); if (!cm) await sleep(400); }
-      if (!cm) throw new Error('the credit memo was prepared but could not be found afterwards (or its amount does not match the counts). Check Acumatica before running again.');
+      if (ship.status === 'Invoiced') {   // the credit memo was already prepared (maybe by an earlier run): never prepare twice
+        cm = await findCm(acu, ctx, ['On Hold', 'Pending Approval', 'Balanced', 'Open', 'Closed']);
+        if (!cm) throw new Error(`the shipment is already Invoiced but its credit memo could not be matched. ${await candidates(acu, ctx)} Check Acumatica.`);
+      } else {
+        const r = await acu.action('/Shipment/PrepareInvoice', { entity: { id: ship.id } });
+        if (!r.ok) throw new Error(`could not prepare the credit memo (${errText(r)})`);
+        for (let i = 0; i < 4 && !cm; i++) { cm = await findCm(acu, ctx, ['On Hold', 'Pending Approval', 'Balanced']); if (!cm) await sleep(400); }
+        if (!cm) throw new Error(`the credit memo was prepared but could not be matched. ${await candidates(acu, ctx)} Check Acumatica before running again.`);
+      }
       ctx.refs.creditMemo = cm.ref; st.cm = cm;
       return `credit memo ${cm.ref} for J$${cm.amount.toLocaleString('en-US')}`;
     }
