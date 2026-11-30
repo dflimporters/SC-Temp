@@ -99,9 +99,17 @@ function fail(e) { alert(e.message || e); }
 function showLogin(msg) {
   $('#who').textContent = ''; $('#signout').classList.add('hidden'); setBar('');
   app.innerHTML = `<div class="card"><h2 style="margin-top:0">Sign in</h2>
+    <p><button class="primary" style="width:100%" id="ms" type="button">Sign in with Microsoft</button></p>
+    <p class="muted" style="text-align:center">Use your DFL Microsoft account (the same one you use for the portal).</p>
+    <p class="err" id="me">${esc(msg || '')}</p>
+    <details><summary class="muted">Use an email and password instead</summary>
     <form id="lf"><p><input type="email" id="em" placeholder="Email" autocomplete="username" required></p>
     <p><input type="password" id="pw" placeholder="Password" autocomplete="current-password" required></p>
-    <p class="err" id="le">${esc(msg || '')}</p><button class="primary" style="width:100%">Sign in</button></form></div>`;
+    <p class="err" id="le"></p><button style="width:100%">Sign in</button></form></details></div>`;
+  $('#ms').onclick = async () => {
+    const { error } = await sb.auth.signInWithOAuth({ provider: 'azure', options: { scopes: 'email', redirectTo: location.origin + location.pathname } });
+    if (error) $('#me').textContent = 'Could not start Microsoft sign-in: ' + error.message;
+  };
   $('#lf').onsubmit = async e => {
     e.preventDefault();
     const { error } = await sb.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
