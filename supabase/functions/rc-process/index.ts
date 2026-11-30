@@ -174,7 +174,7 @@ async function status(checkId: string | null) {
 // ------------------------------------------------------------------------------------------------
 // Read-only setup check (kept from step 1)
 // ------------------------------------------------------------------------------------------------
-const ENTITIES = ['SalesOrder', 'Shipment', 'Invoice', 'Payment'];
+const ENTITIES = ['SalesOrder', 'Shipment', 'Invoice', 'SalesInvoice', 'Payment'];
 const WANTED_SHAPES = /(CreateReceipt|CreateShipment|ConfirmShipment|PrepareInvoice|PrepareSalesInvoice|ReleaseInvoice|ReleasePayment|OpenSalesOrder|UpdateIN|CorrectShipment|Approve|Reject|ReleaseFromHold|Hold)/i;
 const SYSTEM_KEYS = ['id', 'rowNumber', 'note', 'custom', 'files', '_links', 'delete', 'NoteID'];
 const val = (o: any, k: string) => { const x = o?.[k]; return x && typeof x === 'object' && 'value' in x ? x.value : (x ?? null); };
@@ -192,7 +192,7 @@ function summariseSpec(spec: any) {
   const actions: Record<string, string[]> = {};
   for (const e of ENTITIES) actions[e] = paths.filter(p => p.startsWith(`/${e}/`) && !p.includes('{')).map(p => p.slice(e.length + 2));
   const fields: Record<string, string[]> = {};
-  for (const name of Object.keys(defs)) if (/^(Payment|Invoice|Shipment|SalesOrder)(Detail|Application|Approval|Package|s)?/.test(name) && name.length < 48) fields[name] = props(defs[name]);
+  for (const name of Object.keys(defs)) if (/^(Payment|Invoice|SalesInvoice|Shipment|SalesOrder)(Detail|Application|Approval|Package|s)?/.test(name) && name.length < 48) fields[name] = props(defs[name]);
   const actionShapes: Record<string, unknown> = {};
   for (const name of Object.keys(defs)) {
     if (!WANTED_SHAPES.test(name) || /Detail|Response|Entity$/.test(name) || fields[name]?.length) continue;
@@ -226,6 +226,8 @@ async function discover(who: string) {
     }
     for (const [label, path, pick] of [
       ['payment_access', `${E}/Payment?$filter=${encodeURIComponent("Type eq 'Credit Memo'")}&$top=1`, ['ReferenceNbr', 'Status']],
+      ['sales_invoice_c092512', `${E}/SalesInvoice?$filter=${encodeURIComponent("ReferenceNbr eq 'C092512'")}&$top=1`, ['ReferenceNbr', 'Type', 'Status', 'Hold', 'Customer', 'Description', 'Amount', 'DetailTotal', 'TaxTotal', 'Balance']],
+      ['sales_invoice_any', `${E}/SalesInvoice?$top=1`, ['ReferenceNbr', 'Type', 'Status']],
     ] as [string, string, string[]][]) {
       const g = await raw('GET', path);
       out.samples[label] = g.ok ? { status: g.status, ...shapeOf((JSON.parse(g.text) ?? [])[0] ?? {}, pick) } : { status: g.status, error: g.text.slice(0, 200) };
@@ -234,7 +236,7 @@ async function discover(who: string) {
   out.timings = timings; out.total_ms = Date.now() - started;
   const { data: row, error } = await admin.from('rc_probe').insert({ kind: 'setup_check_4', created_by_name: who, data: out }).select('id').single();
   if (error) throw new Error(`could not save the result: ${error.message}`);
-  return { id: row.id, summary: { spec_found: !!out.spec, approve_endpoint: approveEndpoint(), approve_endpoint_check: out.approve_endpoint_check ?? null, payment_access: out.samples.payment_access?.status, total_ms: out.total_ms } };
+  return { id: row.id, summary: { spec_found: !!out.spec, approve_endpoint: approveEndpoint(), approve_endpoint_check: out.approve_endpoint_check ?? null, payment_access: out.samples.payment_access?.status, sales_invoice: out.samples.sales_invoice_c092512?.status, total_ms: out.total_ms } };
 }
 
 // ------------------------------------------------------------------------------------------------
