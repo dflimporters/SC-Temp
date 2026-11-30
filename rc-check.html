@@ -251,6 +251,56 @@ function showChoice(r) {
 }
 async function openCheck(id) { loading('Opening…'); try { current = await api('get', { check_id: id }); showResult(); } catch (e) { fail(e); go('queue'); } }
 
+// ---------- processing in Acumatica ----------
+async function procCall(action, extra = {}) {
+  const { data, error } = await sb.functions.invoke('rc-process', { body: { action, ...extra } });
+  if (error) { let m = error.message; try { const j = await error.context.json(); if (j.error) m = j.error; } catch {} throw new Error(m); }
+  if (data && data.ok === false) throw new Error(data.error);
+  return data;
+}
+const stepIcon = s => ({ done: '✔', ran: '✔', next: '▶', waiting: '⏸', failed: '✖', pending: '·' }[s] || '·');
+function renderSteps(steps) {
+  return (steps || []).map(s => `<div style="display:flex;gap:8px;padding:3px 0"><span>${stepIcon(s.status)}</span><span style="flex:1">${esc(s.label)}</span>
+    <span class="muted">${s.status === 'ran' && s.ms != null ? (s.ms / 1000).toFixed(1) + 's' : s.status === 'done' ? 'already done' : s.status === 'waiting' ? 'waiting' : ''}</span></div>
+    ${s.detail ? `<div class="muted" style="margin:0 0 4px 28px">${esc(s.detail)}</div>` : ''}`).join('');
+}
+async function initProc(c) {
+  const box = $('#proc'); if (!box) return;
+  try {
+    const st = await procCall('status', { check_id: c.check_id });
+    const est = c.result && c.result.totals ? c.result.totals.credit_estimate : null;
+    const notes = [];
+    if (!st.live_enabled) notes.push('Live processing is <b>switched off</b>: you can preview, but nothing will be changed in Acumatica.');
+    else notes.push(`Live processing is on, limited to credits up to ${money(st.max_total)}.`);
+    if (!st.approve_endpoint) notes.push('Approve is not set up for the API yet, so a run stops at "waiting for approval" and you approve in Acumatica.');
+    const last = st.last_run;
+    box.innerHTML = `<p class="muted">${notes.join(' ')}</p>
+      <div id="procSteps">${last && last.steps && last.steps.length ? '<div class="muted" style="margin-bottom:4px">Last run: ' + esc(last.mode) + ' · ' + esc(last.outcome || 'in progress') + ' · ' + esc(when(last.started_at)) + '</div>' + renderSteps(last.steps) : ''}</div>
+      <p id="procMsg" class="muted"></p>
+      <p><label class="muted">Stop after: <select id="procUpTo" style="font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text)">
+        <option value="">Run every step</option>${st.steps.map(s => `<option value="${esc(s.key)}">${esc(s.label)}</option>`).join('')}</select></label></p>
+      <div class="row" style="justify-content:flex-start;flex-wrap:wrap"><button id="procPreview" type="button">Preview (no changes)</button>
+      <button class="primary" id="procRun" type="button" ${st.live_enabled ? '' : 'disabled'}>Run in Acumatica</button></div>`;
+    const busy = on => { $('#procPreview').disabled = on; $('#procRun').disabled = on || !st.live_enabled; };
+    const show = (r, label) => {
+      $('#procSteps').innerHTML = renderSteps(r.steps);
+      const secs = r.total_ms != null ? ` (${(r.total_ms / 1000).toFixed(1)}s)` : '';
+      $('#procMsg').innerHTML = `<b>${esc(label)}:</b> ${esc(r.message || '')}${secs}${r.note ? '<br>' + esc(r.note) : ''}${r.refs && (r.refs.shipment || r.refs.creditMemo) ? '<br>Shipment ' + esc(r.refs.shipment || '–') + ' · Credit memo ' + esc(r.refs.creditMemo || '–') : ''}`;
+    };
+    $('#procPreview').onclick = async () => {
+      busy(true); $('#procMsg').textContent = 'Reading Acumatica…';
+      try { show(await procCall('preview', { check_id: c.check_id }), 'Preview'); } catch (e) { $('#procMsg').textContent = 'Failed: ' + e.message; } finally { busy(false); }
+    };
+    $('#procRun').onclick = async () => {
+      const upTo = $('#procUpTo').value;
+      const stopTxt = upTo ? ` It will stop after: ${$('#procUpTo').selectedOptions[0].textContent}.` : '';
+      if (!confirm(`Run RC ${c.rc ? c.rc.nbr : ''} in Acumatica now?\n\nThis changes live Acumatica (credit about ${est != null ? money(est) : 'unknown'}).${stopTxt}`)) return;
+      busy(true); $('#procMsg').textContent = 'Running… this can take up to a minute. Please keep this page open.';
+      try { show(await procCall('run', { check_id: c.check_id, up_to: upTo || undefined }), 'Run'); } catch (e) { $('#procMsg').textContent = 'Failed: ' + e.message; } finally { busy(false); }
+    };
+  } catch (e) { box.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+}
+
 // ---------- result ----------
 function flagHtml(list, level) { return list.filter(f => f.level === level).map(f => `<div class="flag ${level}">${esc(f.text)}</div>`).join(''); }
 function showResult() {
@@ -284,8 +334,10 @@ function showResult() {
     ${(c.photo_urls || []).length ? '<h2>Pages</h2>' + c.photo_urls.map((f, i) => f.media_type === 'application/pdf'
       ? `<p><a href="${esc(f.url)}" target="_blank" rel="noopener"><button class="small" type="button">Open PDF page ${i + 1}</button></a></p>`
       : `<p><a href="${esc(f.url)}" target="_blank" rel="noopener"><img class="photo" src="${esc(f.url)}" alt="Invoice page ${i + 1}"></a></p>`).join('') : ''}
+    ${locked ? '<h2>Process in Acumatica</h2><div class="card" id="proc"><span class="muted">Loading…</span></div>' : ''}
     <h2>History</h2><div class="muted">${(c.events || []).map(e => `${esc(when(e.at))} · ${esc(e.by)} · ${esc(e.what)}`).join('<br>')}</div>`;
   $('#back').onclick = () => go('queue');
+  if (locked) initProc(c);
   if (locked) return setBar('');
   const canConfirm = c.verdict !== 'blocked' && (r.lines || []).length > 0;
   setBar(`${canConfirm ? '<label class="ack"><input type="checkbox" id="ack"><span>I have reviewed the flags and the photo.</span></label>' : ''}
