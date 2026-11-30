@@ -24,10 +24,10 @@ const ACU = {
   password: Deno.env.get('ACU_LIVE_PASSWORD') ?? Deno.env.get('ACU_SHIPVIA_PASSWORD') ?? '',
   tenant: Deno.env.get('ACU_LIVE_TENANT') ?? '', gapMs: 300,
 };
-const LIVE = Deno.env.get('RC_PROCESS_LIVE') === 'on';
-const MAX_TOTAL = Number(Deno.env.get('RC_PROCESS_MAX_TOTAL') ?? '10000') || 10000;
-const approveRaw = Deno.env.get('RC_APPROVE_ENDPOINT') ?? '';
-const APPROVE_ENDPOINT: string | null = /^[A-Za-z0-9_-]+\/[0-9.]+$/.test(approveRaw) ? approveRaw : null;
+// Read fresh on every request, so changing a secret takes effect immediately (no restart needed).
+const isLive = () => Deno.env.get('RC_PROCESS_LIVE') === 'on';
+const maxTotal = () => Number(Deno.env.get('RC_PROCESS_MAX_TOTAL') ?? '10000') || 10000;
+const approveEndpoint = (): string | null => { const r = Deno.env.get('RC_APPROVE_ENDPOINT') ?? ''; return /^[A-Za-z0-9_-]+\/[0-9.]+$/.test(r) ? r : null; };
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 type Raw = (method: string, path: string, body?: unknown) => Promise<{ status: number; ok: boolean; text: string; data: any; location: string | null; ms: number }>;
@@ -124,8 +124,8 @@ async function loadCtx(checkId: string) {
 
 async function processCheck(checkId: string, who: string, mode: 'preview' | 'live', upTo: StepKey | undefined): Promise<Outcome & { live_enabled: boolean }> {
   const { ctx } = await loadCtx(checkId);
-  const live = mode === 'live' && LIVE;
-  const opts: Opts = { live, upTo, maxTotal: MAX_TOTAL, approveEndpoint: APPROVE_ENDPOINT };
+  const live = mode === 'live' && isLive();
+  const opts: Opts = { live, upTo, maxTotal: maxTotal(), approveEndpoint: approveEndpoint() };
   const { data: run } = await admin.from('rc_runs').insert({ check_id: checkId, by_name: who, mode: live ? 'live' : 'preview', up_to: upTo ?? null }).select('id').single();
 
   // One live run per check at a time.
@@ -136,14 +136,14 @@ async function processCheck(checkId: string, who: string, mode: 'preview' | 'liv
     if (!got?.length) {
       const out: Outcome = { status: 'refused', message: 'This check is already being processed. Wait a minute and look again.', steps: [], refs: ctx.refs, total_ms: 0 };
       await admin.from('rc_runs').update({ finished_at: new Date().toISOString(), outcome: out.status, message: out.message, steps: [] }).eq('id', run?.id);
-      return { ...out, live_enabled: LIVE };
+      return { ...out, live_enabled: isLive() };
     }
   }
   const timings: Record<string, number | string> = {};
   let outcome: Outcome;
   try {
     outcome = await withAcu(`rc-process ${live ? 'run' : 'preview'} ${ctx.rcNbr}`, timings, live ? 'required' : 'optional', async (raw) =>
-      runProcess(acuFor(raw, APPROVE_ENDPOINT, live), ctx, opts, async (steps, refs) => {
+      runProcess(acuFor(raw, opts.approveEndpoint, live), ctx, opts, async (steps, refs) => {
         if (live) {
           await admin.from('rc_checks').update({ process_refs: refs, process_status: 'running' }).eq('id', checkId);
           await admin.from('rc_runs').update({ steps, refs }).eq('id', run?.id);
@@ -157,7 +157,7 @@ async function processCheck(checkId: string, who: string, mode: 'preview' | 'liv
     await admin.from('rc_checks').update({ process_lock_at: null, process_refs: outcome.refs, process_status: statusMap[outcome.status] ?? null, processed_at: outcome.status === 'complete' ? new Date().toISOString() : null }).eq('id', checkId);
   }
   await admin.from('rc_runs').update({ finished_at: new Date().toISOString(), outcome: outcome.status, message: outcome.message, steps: outcome.steps, refs: outcome.refs, total_ms: outcome.total_ms }).eq('id', run?.id);
-  return { ...outcome, live_enabled: LIVE };
+  return { ...outcome, live_enabled: isLive() };
 }
 
 async function status(checkId: string | null) {
@@ -168,7 +168,7 @@ async function status(checkId: string | null) {
     const { data: c } = await admin.from('rc_checks').select('process_status,process_refs,processed_at').eq('id', checkId).maybeSingle();
     proc = c ?? null;
   }
-  return { live_enabled: LIVE, max_total: MAX_TOTAL, approve_endpoint: !!APPROVE_ENDPOINT, steps: STEPS.map(([key, label]) => ({ key, label })), last_run: last, process: proc };
+  return { live_enabled: isLive(), max_total: maxTotal(), approve_endpoint: !!approveEndpoint(), steps: STEPS.map(([key, label]) => ({ key, label })), last_run: last, process: proc };
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -211,15 +211,16 @@ function shapeOf(o: any, pick: string[]) {
 }
 async function discover(who: string) {
   const timings: Record<string, number | string> = {};
-  const out: any = { when: new Date().toISOString(), base: ACU.base, version: ACU.version, by: who, samples: {} as any, approve_endpoint: APPROVE_ENDPOINT };
+  const out: any = { when: new Date().toISOString(), base: ACU.base, version: ACU.version, by: who, samples: {} as any, approve_endpoint: approveEndpoint() };
   const started = Date.now();
   const E = `/entity/Default/${ACU.version}`;
   await withAcu('rc-process setup check', timings, 'optional', async (raw) => {
     const r = await raw('GET', `${E}/swagger.json`);
     if (r.ok) { try { out.spec = summariseSpec(JSON.parse(r.text)); } catch (e: any) { out.spec_error = String(e?.message ?? e).slice(0, 120); } } else out.spec_error = r.text.slice(0, 200);
     // If the custom approval endpoint is set, check that it really offers Approve.
-    if (APPROVE_ENDPOINT) {
-      const a = await raw('GET', `/entity/${APPROVE_ENDPOINT}/swagger.json`);
+    const ae = approveEndpoint();
+    if (ae) {
+      const a = await raw('GET', `/entity/${ae}/swagger.json`);
       out.approve_endpoint_check = { status: a.status };
       if (a.ok) { try { const paths = Object.keys(JSON.parse(a.text)?.paths ?? {}); out.approve_endpoint_check.actions = paths.filter(p => /\/(SalesOrder|Invoice)\/Approve$/.test(p)); } catch { /* ignore */ } }
     }
@@ -233,7 +234,7 @@ async function discover(who: string) {
   out.timings = timings; out.total_ms = Date.now() - started;
   const { data: row, error } = await admin.from('rc_probe').insert({ kind: 'setup_check_4', created_by_name: who, data: out }).select('id').single();
   if (error) throw new Error(`could not save the result: ${error.message}`);
-  return { id: row.id, summary: { spec_found: !!out.spec, approve_endpoint: APPROVE_ENDPOINT, approve_endpoint_check: out.approve_endpoint_check ?? null, payment_access: out.samples.payment_access?.status, total_ms: out.total_ms } };
+  return { id: row.id, summary: { spec_found: !!out.spec, approve_endpoint: approveEndpoint(), approve_endpoint_check: out.approve_endpoint_check ?? null, payment_access: out.samples.payment_access?.status, total_ms: out.total_ms } };
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -259,7 +260,7 @@ Deno.serve(async (req) => {
       case 'run': {
         if (!uuid(p.check_id)) return json({ ok: false, error: 'Bad request' }, 400);
         const out = await processCheck(p.check_id, who, 'live', upTo);
-        return json({ ok: true, ...out, note: LIVE ? undefined : 'Live processing is switched off, so this was a preview. Nothing was changed in Acumatica.' });
+        return json({ ok: true, ...out, note: isLive() ? undefined : 'Live processing is switched off, so this was a preview. Nothing was changed in Acumatica.' });
       }
       default: return json({ ok: false, error: `unknown action ${p.action}` }, 400);
     }
