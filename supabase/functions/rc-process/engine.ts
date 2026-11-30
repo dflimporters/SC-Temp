@@ -108,12 +108,15 @@ const mapCm = (o: any): Cm => {
 };
 // When the credit memo cannot be matched, say what WAS found so the problem can be seen.
 async function candidates(acu: Acu, ctx: Ctx): Promise<string> {
-  const seen: string[] = [];
+  const seen: string[] = []; const errs: string[] = [];
   for (const st of ['On Hold', 'Pending Approval', 'Balanced', 'Open']) {
     const r = await acu.get(`/Invoice?$filter=${q(`Type eq 'Credit Memo' and Customer eq '${ctx.customerId}' and Status eq '${st}'`)}`);
-    if (r.ok) for (const c of (Array.isArray(r.data) ? r.data : []).map(mapCm)) if (c.description.trim().startsWith(ctx.invoiceRef)) seen.push(`${c.ref} (${c.status}, J$${c.amount})`);
+    if (!r.ok) { errs.push(`${st}: ${errText(r)}`); continue; }
+    for (const c of (Array.isArray(r.data) ? r.data : []).map(mapCm)) seen.push(`${c.ref} [${c.status}, J$${c.amount}, "${c.description.slice(0, 40)}"]`);
   }
-  return seen.length ? `Credit memos for invoice ${ctx.invoiceRef} that were found: ${seen.join('; ')}; expected J$${ctx.estimate}.` : `No credit memo for invoice ${ctx.invoiceRef} was found for this customer.`;
+  const head = `Looking for a credit memo for invoice ${ctx.invoiceRef} (customer ${ctx.customerId}), expected J$${ctx.estimate}.`;
+  if (errs.length) return `${head} Acumatica errors: ${errs.join('; ')}.`;
+  return seen.length ? `${head} This customer's open credit memos: ${seen.slice(0, 8).join('; ')}${seen.length > 8 ? `; and ${seen.length - 8} more` : ''}.` : `${head} This customer has no credit memos that are On Hold, Pending Approval, Balanced or Open.`;
 }
 async function findCm(acu: Acu, ctx: Ctx, statuses: string[]): Promise<Cm | null> {
   if (ctx.refs.creditMemo) {
@@ -125,7 +128,7 @@ async function findCm(acu: Acu, ctx: Ctx, statuses: string[]): Promise<Cm | null
   for (const st of statuses) {
     const r = await acu.get(`/Invoice?$filter=${q(`Type eq 'Credit Memo' and Customer eq '${ctx.customerId}' and Status eq '${st}'`)}`);
     if (!r.ok) throw new Error(`could not look for the credit memo (${errText(r)})`);
-    const hits = (Array.isArray(r.data) ? r.data : []).map(mapCm).filter(c => c.description.trim().startsWith(ctx.invoiceRef) && Math.abs(c.amount - ctx.estimate) <= 0.05);
+    const hits = (Array.isArray(r.data) ? r.data : []).map(mapCm).filter(c => c.description.includes(ctx.invoiceRef) && Math.abs(c.amount - ctx.estimate) <= 0.05);
     if (hits.length > 1) throw new Error(`more than one credit memo matches (${hits.map(h => h.ref).join(', ')}); check Acumatica by hand`);
     if (hits.length === 1) return hits[0];
   }
