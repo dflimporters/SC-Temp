@@ -40,7 +40,7 @@ export type Ctx = {
 };
 export type Opts = {
   live: boolean; upTo?: StepKey; maxTotal: number;
-  approveEndpoint: string | null;                        // e.g. "DFL/24.200.001"; null = Approve is not available through the API yet
+  approveEndpoint: string | null;                        // e.g. "DFL/1.0.001"; null = Approve is not available through the API yet
 };
 export type StepLog = { step: StepKey; label: string; status: 'pending' | 'done' | 'ran' | 'next' | 'waiting' | 'failed'; ms?: number; detail?: string };
 export type Outcome = { status: 'complete' | 'waiting' | 'stopped' | 'failed' | 'preview' | 'refused'; message: string; steps: StepLog[]; refs: Ctx['refs']; total_ms: number };
@@ -306,7 +306,7 @@ async function doStep(key: StepKey, acu: Acu, ctx: Ctx, opts: Opts, st: State): 
     case 'cm_approve': {
       const cm = need(st.cm, 'the credit memo');
       if (!opts.approveEndpoint) throw new Waiting(`Credit memo ${cm.ref} is waiting for approval. The Approve action is not set up for the API yet, so approve it in Acumatica, then run again.`);
-      const r = await acu.action(`/entity/${opts.approveEndpoint}/SalesInvoice/Approve`, { entity: { id: cm.id } });
+      const r = await acu.action(`/entity/${opts.approveEndpoint}/Invoice/Approve`, { entity: { id: cm.id } });
       if (!r.ok) throw new Error(`Acumatica refused the approval (${errText(r)}). The API login may not be an approver for credit memos.`);
       st.cm = need(await findCm(acu, ctx, []), 'the credit memo');
       if (st.cm.status === 'Pending Approval') throw new Error('the credit memo is still Pending Approval after Approve');

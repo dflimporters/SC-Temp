@@ -5,7 +5,7 @@
 //  - Live writes happen only when the secret RC_PROCESS_LIVE = 'on'. Otherwise `run` only previews (reads, no changes).
 //  - Credits above RC_PROCESS_MAX_TOTAL (default J$10,000) are refused.
 //  - The connection can only make the exact writes on the allowlist in engine.ts (writeAllowed); anything else is blocked in code.
-//  - Approve uses the custom endpoint named in RC_APPROVE_ENDPOINT (e.g. "DFL/24.200.001") once it exists; until then
+//  - Approve uses the custom endpoint named in RC_APPROVE_ENDPOINT (e.g. "DFL/1.0.001") once it exists; until then
 //    a run stops at "waiting for approval".
 //  - One run per check at a time (process_lock_at); every run is logged in rc_runs.
 //
@@ -20,8 +20,9 @@ const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { sta
 
 const ACU = {
   base: 'https://dflimporters.acumatica.com', version: '24.200.001',
-  username: Deno.env.get('ACU_LIVE_USERNAME') ?? Deno.env.get('ACU_SHIPVIA_USERNAME') ?? '',
-  password: Deno.env.get('ACU_LIVE_PASSWORD') ?? Deno.env.get('ACU_SHIPVIA_PASSWORD') ?? '',
+  // The integration login with Edit rights to AR302000, SO301000, SO302000 and AR301000 (set up by the administrator) is preferred.
+  username: Deno.env.get('ACUMATICA_USERNAME') ?? Deno.env.get('ACU_LIVE_USERNAME') ?? Deno.env.get('ACU_SHIPVIA_USERNAME') ?? '',
+  password: Deno.env.get('ACUMATICA_PASSWORD') ?? Deno.env.get('ACU_LIVE_PASSWORD') ?? Deno.env.get('ACU_SHIPVIA_PASSWORD') ?? '',
   tenant: Deno.env.get('ACU_LIVE_TENANT') ?? '', gapMs: 300,
 };
 // Read fresh on every request, so changing a secret takes effect immediately (no restart needed).
