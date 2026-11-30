@@ -42,13 +42,16 @@ const first = (o: any, ...ks: string[]) => { for (const k of ks) { const v = val
 async function withAcuRead<T>(fn: (get: (path: string) => Promise<{ status: number; ok: boolean; data: any }>) => Promise<T>): Promise<T> {
   if (!ACU.username || !ACU.password || !ACU.tenant) throw new Error('Acumatica login is not set up (ACU_LIVE_*)');
   const holder = crypto.randomUUID();
-  const until = Date.now() + 30_000;
+  // Reads are light and the API allows several at once, so wait a few seconds for our turn, then read anyway (the dispatch
+  // queue can hold the turn for minutes and must not make a simple read fail).
+  const until = Date.now() + 6_000;
+  let leased = false;
   for (;;) {
     const { data, error } = await admin.rpc('acu_lease_take', { p_target: 'live', p_holder: holder, p_job: 'rc-check read' });
     if (error) throw new Error(`lease: ${error.message}`);
-    if (data) break;
-    if (Date.now() > until) throw new Error('Acumatica is busy with another job. Try again in a minute.');
-    await new Promise(r => setTimeout(r, 2000));
+    if (data) { leased = true; break; }
+    if (Date.now() > until) break;
+    await new Promise(r => setTimeout(r, 1000));
   }
   let cookie = ''; let last = 0;
   const pace = async () => { const w = last + ACU.gapMs - Date.now(); if (w > 0) await new Promise(r => setTimeout(r, w)); last = Date.now(); };
@@ -67,7 +70,7 @@ async function withAcuRead<T>(fn: (get: (path: string) => Promise<{ status: numb
     };
     try { return await fn(get); }
     finally { try { await pace(); const lo = await fetch(`${ACU.base}/entity/auth/logout`, { method: 'POST', headers: { Cookie: cookie } }); await lo.body?.cancel(); } catch { /* ignore */ } }
-  } finally { await admin.rpc('acu_lease_drop', { p_target: 'live', p_holder: holder }); }
+  } finally { if (leased) await admin.rpc('acu_lease_drop', { p_target: 'live', p_holder: holder }); }
 }
 
 async function readRcLines(nbr: string): Promise<{ lines: RcLine[] | null; error?: string; fields?: string[] }> {
