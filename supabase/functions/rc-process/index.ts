@@ -223,7 +223,7 @@ async function discover(who: string) {
     if (ae) {
       const a = await raw('GET', `/entity/${ae}/swagger.json`);
       out.approve_endpoint_check = { status: a.status };
-      if (a.ok) { try { const paths = Object.keys(JSON.parse(a.text)?.paths ?? {}); out.approve_endpoint_check.actions = paths.filter(p => /\/(SalesOrder|Invoice|SalesInvoice)\/(Approve|ARInvApprove)$/.test(p)); } catch { /* ignore */ } }
+      if (a.ok) { try { const paths = Object.keys(JSON.parse(a.text)?.paths ?? {}); out.approve_endpoint_check.actions = paths.filter(p => /^\/(SalesOrder|Invoice|SalesInvoice)\/[A-Za-z]+$/.test(p)); } catch { /* ignore */ } }
     }
     for (const [label, path, pick] of [
       ['payment_access', `${E}/Payment?$filter=${encodeURIComponent("Type eq 'Credit Memo'")}&$top=1`, ['ReferenceNbr', 'Status']],
