@@ -198,10 +198,10 @@ describe('credit follows the count', () => {
   test('short: credit = counted, flagged', () => {
     const i = baseA(); i.rc_lines![0].qty = 2; i.rc!.order_total = 12702.86; i.rc!.tax_total = 1656.9;
     const r = analyse(i, { l1: 1 });
-    expect(codes(r)).toContain('SHORT'); expect(r.lines[0].credit_qty).toBe(1); expect(r.totals.credit_estimate).toBe(6351.43);
+    expect(codes(r)).toContain('SHORT'); expect(r.verdict).toBe('blocked'); expect(r.flags.find(f => f.code === 'SHORT')!.level).toBe('block'); expect(r.lines[0].credit_qty).toBe(1); expect(r.totals.credit_estimate).toBe(6351.43);
   });
-  test('over: capped at the RC qty, flagged', () => { const r = analyse(baseA(), { l1: 3 }); expect(codes(r)).toContain('OVER'); expect(r.lines[0].credit_qty).toBe(1); expect(r.totals.credit_estimate).toBe(6351.43); });
-  test('zero counted -> zero credit', () => { const r = analyse(baseA(), { l1: 0 }); expect(r.lines[0].credit_qty).toBe(0); expect(r.totals.credit_estimate).toBe(0); });
+  test('over: blocked, and the credit is still capped at the RC qty', () => { const r = analyse(baseA(), { l1: 3 }); expect(codes(r)).toContain('OVER'); expect(r.verdict).toBe('blocked'); expect(r.lines[0].credit_qty).toBe(1); expect(r.totals.credit_estimate).toBe(6351.43); });
+  test('zero counted -> zero credit, and blocked until the RC is corrected', () => { const r = analyse(baseA(), { l1: 0 }); expect(r.verdict).toBe('blocked'); expect(r.lines[0].credit_qty).toBe(0); expect(r.totals.credit_estimate).toBe(0); });
 });
 describe('blocking checks', () => {
   test('RC returns more than invoiced', () => { const i = baseA(); i.rc_lines![0].qty = 26; const r = analyse(i, { l1: 26 }); expect(codes(r)).toContain('OVER_INVOICED'); expect(r.verdict).toBe('blocked'); });
