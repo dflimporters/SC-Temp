@@ -97,7 +97,7 @@ class Sim implements Acu {
       this.cms.push({ id: 'cm-1', ref: 'CM1', status: 'On Hold', amount, balance: amount, desc: '1062608 - found item after delivery' }); ship.status = 'Invoiced'; this.rc.status = 'Completed'; return ok();
     }
     const cm = this.cms.find(c => c.id === id);
-    if (path.endsWith('/Invoice/Approve')) { if (!this.approveWorks) return bad(403, 'not an approver'); if (!cm || cm.status !== 'Pending Approval') return bad(409, 'not pending'); cm.status = 'Balanced'; return ok(); }
+    if (path.endsWith('/SalesInvoice/ARInvApprove')) { if (!this.approveWorks) return bad(403, 'not an approver'); if (!cm || cm.status !== 'Pending Approval') return bad(409, 'not pending'); cm.status = 'Balanced'; return ok(); }
     if (path === '/SalesInvoice/ReleaseSalesInvoice') { if (!cm || cm.status !== 'Balanced') return bad(409, 'not balanced'); cm.status = 'Open'; return ok(); }
     if (path === '/Payment/ReleasePayment') {
       const c = this.cms.find(x => 'pay-' + x.ref === id); if (!c?.pending) return bad(409, 'nothing to release');
@@ -126,7 +126,7 @@ describe('happy path', () => {
     expect(sim.applied).toEqual([{ ref: '1062608', amount: FULL_EST }]);
     const writeOrder = sim.writes.map(c => c.replace('/entity/DFL/24.200.001', ''));
     expect(writeOrder).toEqual(['POST /SalesOrder/OpenSalesOrder', 'POST /SalesOrder/Approve', 'POST /SalesOrder/SalesOrderCreateReceipt', 'PUT /Shipment', 'PUT /Shipment',
-      'POST /Shipment/ConfirmShipment', 'POST /Shipment/PrepareInvoice', 'PUT /SalesInvoice', 'POST /Invoice/Approve', 'POST /SalesInvoice/ReleaseSalesInvoice', 'PUT /Payment', 'POST /Payment/ReleasePayment']);
+      'POST /Shipment/ConfirmShipment', 'POST /Shipment/PrepareInvoice', 'PUT /SalesInvoice', 'POST /SalesInvoice/ARInvApprove', 'POST /SalesInvoice/ReleaseSalesInvoice', 'PUT /Payment', 'POST /Payment/ReleasePayment']);
     expect(out.refs).toEqual({ shipment: 'S1', creditMemo: 'CM1', applied: true });
   });
   test('every write the engine makes is on the allowlist', async () => {
