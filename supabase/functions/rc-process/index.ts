@@ -86,7 +86,30 @@ function summariseSpec(spec: any) {
     const inner = p?.$ref ? defs[refName(p)] : p;
     actionShapes[name] = { top: all, parameters: props(inner) };
   }
-  return { n_paths: paths.length, actions, fields, actionShapes };
+  // Exactly what each action we will call expects (its parameters), read from the request body in the API description.
+  const merged = (s: any, depth = 0): Record<string, any> => {
+    if (!s || depth > 5) return {};
+    if (s.$ref) return merged(defs[refName(s)], depth + 1);
+    let o: Record<string, any> = { ...(s.properties ?? {}) };
+    for (const part of s.allOf ?? []) o = { ...o, ...merged(part, depth + 1) };
+    return o;
+  };
+  const describe = (s: any, depth = 0): any => {
+    if (!s || depth > 4) return '...';
+    if (s.$ref) return describe(defs[refName(s)], depth + 1);
+    const m = merged(s);
+    if (Object.keys(m).length) return Object.fromEntries(Object.entries(m).filter(([k]) => !SYSTEM_KEYS.includes(k)).map(([k, v]) => [k, describe(v, depth + 1)]));
+    return s.type ?? 'any';
+  };
+  const pathSchemas: Record<string, unknown> = {};
+  for (const p of ['/SalesOrder/SalesOrderCreateReceipt', '/SalesOrder/SalesOrderCreateShipment', '/SalesOrder/OpenSalesOrder', '/SalesOrder/PrepareSalesInvoice', '/Shipment/ConfirmShipment', '/Shipment/PrepareInvoice', '/Shipment/UpdateIN', '/Invoice/ReleaseInvoice', '/Payment/ReleasePayment']) {
+    const op = spec?.paths?.[p]?.post;
+    if (!op) { pathSchemas[p] = 'no such action'; continue; }
+    const body = op.requestBody?.content?.['application/json']?.schema ?? (op.parameters ?? []).find((x: any) => x.in === 'body')?.schema;
+    const m = merged(body);
+    pathSchemas[p] = { top: Object.keys(m), parameters: m.parameters ? describe(m.parameters) : null, responses: Object.keys(op.responses ?? {}) };
+  }
+  return { n_paths: paths.length, actions, fields, actionShapes, pathSchemas };
 }
 
 // A real document, read-only: what are its fields and which of them hold lists?
@@ -130,7 +153,7 @@ async function discover(who: string) {
     out.samples.credit_memo_applications_expand = { status: g2.status, text: g2.ok ? undefined : g2.text.slice(0, 200), ...(g2.ok ? shapeOf(JSON.parse(g2.text)?.[0] ?? {}, ['ReferenceNbr']) : {}) };
   });
   out.timings = timings; out.total_ms = Date.now() - started;
-  const { data: row, error } = await admin.from('rc_probe').insert({ kind: 'setup_check_2', created_by_name: who, data: out }).select('id').single();
+  const { data: row, error } = await admin.from('rc_probe').insert({ kind: 'setup_check_3', created_by_name: who, data: out }).select('id').single();
   if (error) throw new Error(`could not save the result: ${error.message}`);
   return { id: row.id, summary: { spec_found: !!out.spec, sample_rc: rcNbr, timings_ms: { login: timings.login_ms, logout: timings.logout_ms, total: out.total_ms, swagger: timings.get_swagger_ms } } };
 }
