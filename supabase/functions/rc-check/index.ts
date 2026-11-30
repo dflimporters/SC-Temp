@@ -162,15 +162,25 @@ async function readFiles(files: { b64: string; media: string }[]): Promise<Readi
       ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.b64 } }
       : { type: 'image', source: { type: 'base64', media_type: f.media, data: f.b64 } });
   });
-  content.push({ type: 'text', text: 'These files are the pages or copies of one document. Transcribe it.' });
-  const res = await anthropic.messages.create({
-    model: MODEL, max_tokens: 12000, system: READ_SYSTEM,
-    tools: [READ_TOOL], tool_choice: { type: 'tool', name: READ_TOOL.name },
-    messages: [{ role: 'user', content }],
-  });
-  const tu = res.content.find((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
-  if (!tu) throw new Error('The invoice could not be read. Please retake the photo or scan.');
-  return cleanReading(tu.input);
+  content.push({ type: 'text', text: 'These files are the pages or copies of one document. Transcribe it by calling record_invoice_reading.' });
+  const messages: any[] = [{ role: 'user', content }];
+  // This model rejects a forced choice of tool, so the tool is offered and asked for; retry once if it answers in text.
+  // Same call shape as the Ask DFL function.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res: any = await anthropic.beta.messages.create({
+      model: MODEL, max_tokens: 16000,
+      thinking: { type: 'adaptive' },
+      output_config: { effort: 'medium' },
+      betas: ['server-side-fallback-2026-07-01'],
+      // @ts-ignore fallbacks is newer than some SDK type definitions
+      fallbacks: 'default',
+      system: READ_SYSTEM, tools: [READ_TOOL], messages,
+    } as any);
+    const tu = (res.content as any[]).find(b => b.type === 'tool_use');
+    if (tu) return cleanReading(tu.input);
+    messages.push({ role: 'assistant', content: res.content }, { role: 'user', content: 'Please call record_invoice_reading now with your transcription of the document.' });
+  }
+  throw new Error('The invoice could not be read. Please retake the photo or scan.');
 }
 
 // ------------------------------------------------------------------
