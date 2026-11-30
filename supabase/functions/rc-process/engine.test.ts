@@ -21,7 +21,11 @@ class Sim implements Acu {
     return { id: s.id, ShipmentNbr: w(s.nbr), Status: w(s.status), Hold: w(s.hold), ControlQty: w(s.control), ShippedQty: w(s.details.reduce((t: number, d: any) => t + d.shipped, 0)),
       Details: s.details.map((d: any) => ({ id: d.id, LineNbr: w(d.no), OrderLineNbr: w(d.no), OrderNbr: w('C100'), OrderType: w('RC'), ShippedQty: w(d.shipped) })) };
   }
-  private cmObj(c: any) { return { id: c.id, ReferenceNbr: w(c.ref), Status: w(c.status), Amount: w(c.amount), Balance: w(c.balance), Description: w(c.desc), Type: w('Credit Memo') }; }
+  private cmObj(c: any) {
+    const released = ['Open', 'Closed'].includes(c.status);          // like the real thing: Amount is empty until the credit memo is released
+    const detail = Math.round((c.amount / 1.15) * 100) / 100;
+    return { id: c.id, ReferenceNbr: w(c.ref), Status: w(c.status), Amount: w(released ? c.amount : 0), Balance: w(c.balance), DetailTotal: w(detail), TaxTotal: w(Math.round((c.amount - detail) * 100) / 100), Description: w(c.desc), Type: w('Credit Memo') };
+  }
   private find(path: string, re: RegExp) { return decodeURIComponent(path).match(re)?.[1]; }
 
   async get(path: string): Promise<R> {
@@ -86,13 +90,14 @@ class Sim implements Acu {
       ship.status = 'Confirmed'; return ok();
     }
     if (path === '/Shipment/PrepareInvoice') {
+      if (ship?.status === 'Invoiced') return bad(500, 'Operation failed');          // already invoiced
       if (!ship || ship.status !== 'Confirmed') return bad(409, 'shipment not confirmed');
       const amount = Math.round(ship.details.reduce((t: number, d: any) => t + d.shipped * (this.lines.find(l => l.no === d.no)!.price), 0) * 1.15 * 100) / 100;
-      this.cms.push({ id: 'cm-1', ref: 'CM1', status: 'On Hold', amount, balance: 0, desc: '1062608' }); ship.status = 'Completed'; this.rc.status = 'Completed'; return ok();
+      this.cms.push({ id: 'cm-1', ref: 'CM1', status: 'On Hold', amount, balance: amount, desc: '1062608 - found item after delivery' }); ship.status = 'Invoiced'; this.rc.status = 'Completed'; return ok();
     }
     const cm = this.cms.find(c => c.id === id);
     if (path.endsWith('/Invoice/Approve')) { if (!this.approveWorks) return bad(403, 'not an approver'); if (!cm || cm.status !== 'Pending Approval') return bad(409, 'not pending'); cm.status = 'Balanced'; return ok(); }
-    if (path === '/Invoice/ReleaseInvoice') { if (!cm || cm.status !== 'Balanced') return bad(409, 'not balanced'); cm.status = 'Open'; cm.balance = cm.amount; return ok(); }
+    if (path === '/Invoice/ReleaseInvoice') { if (!cm || cm.status !== 'Balanced') return bad(409, 'not balanced'); cm.status = 'Open'; return ok(); }
     if (path === '/Payment/ReleasePayment') {
       const c = this.cms.find(x => 'pay-' + x.ref === id); if (!c?.pending) return bad(409, 'nothing to release');
       for (const a of c.pending) { c.balance = Math.round((c.balance - a.amount) * 100) / 100; this.invoiceBalance = Math.round((this.invoiceBalance - a.amount) * 100) / 100; this.applied.push(a); }
@@ -254,5 +259,38 @@ describe('counts and edge cases', () => {
   });
   test('the step list is complete and in order', () => {
     expect(STEPS.map(s => s[0])).toEqual<StepKey[]>(['rc_release_hold', 'rc_approve', 'create_receipt', 'shipment_prepare', 'confirm_shipment', 'prepare_invoice', 'cm_release_hold', 'cm_approve', 'cm_release', 'apply']);
+  });
+});
+
+describe('regressions from the first live test (2026-11-30)', () => {
+  test('a credit memo whose Amount is still empty (before release) is still found by its detail total + tax', async () => {
+    const sim = new Sim();
+    const out = await runProcess(sim, ctxFor(FULL, FULL_EST), live({ upTo: 'prepare_invoice' }));
+    expect(out.status).toBe('stopped'); expect(stepStatuses(out).prepare_invoice).toBe('ran');
+    expect(out.refs.creditMemo).toBe('CM1');
+    expect(sim.cms[0].status).toBe('On Hold');
+  });
+  test('stop-after still stops when that step was already done: nothing after it runs', async () => {
+    const sim = new Sim(); sim.approvalRequired = false; sim.rc.status = 'Open';          // RC already approved, like the first run
+    const out = await runProcess(sim, ctxFor(FULL, FULL_EST), live({ upTo: 'rc_approve' }));
+    expect(out.status).toBe('stopped'); expect(out.message).toContain('already done');
+    expect(sim.writes).toEqual([]); expect(sim.ships.length).toBe(0);
+  });
+  test('a shipment that is already Invoiced is never prepared again; the existing credit memo is found and used', async () => {
+    const sim = new Sim();
+    const first = await runProcess(sim, ctxFor(FULL, FULL_EST), live({ upTo: 'prepare_invoice' }));
+    const before = sim.calls.filter(c => c.includes('PrepareInvoice')).length;
+    const again = await runProcess(sim, ctxFor(FULL, FULL_EST, { shipment: first.refs.shipment }), live());   // credit memo reference was never saved
+    expect(again.status).toBe('complete');
+    expect(sim.calls.filter(c => c.includes('PrepareInvoice')).length).toBe(before);
+    expect(sim.cms.length).toBe(1);
+  });
+  test('if the credit memo cannot be matched on an Invoiced shipment, it stops, lists what it found, and does not call Prepare again', async () => {
+    const sim = new Sim();
+    const first = await runProcess(sim, ctxFor(FULL, FULL_EST), live({ upTo: 'prepare_invoice' }));
+    const before = sim.calls.filter(c => c.includes('PrepareInvoice')).length;
+    const out = await runProcess(sim, ctxFor(FULL, 100, { shipment: first.refs.shipment }), live());       // wrong expected amount
+    expect(out.status).toBe('failed'); expect(out.message).toContain('CM1'); expect(out.message).toContain('expected J$100');
+    expect(sim.calls.filter(c => c.includes('PrepareInvoice')).length).toBe(before);
   });
 });
