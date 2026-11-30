@@ -76,7 +76,7 @@ const sb = window.supabase.createClient(SUPABASE_URL, ANON_KEY);
 const app = document.getElementById('app'), bar = document.getElementById('bar'), barInner = document.getElementById('barInner');
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-const money = n => n == null ? '–' : 'J$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const money = n => n == null ? '–' : 'J$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const num = n => n == null ? '–' : Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const when = s => s ? new Date(s).toLocaleString('en-JM', { dateStyle: 'medium', timeStyle: 'short' }) : '';
 let view = 'queue', current = null, scanRc = null, busy = false;
@@ -179,24 +179,42 @@ async function showHistory() {
 }
 
 // ---------- scan ----------
+let pages = [];   // chosen files (photos or PDFs) for one invoice
+const fileB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(f); });
+function renderPages() {
+  const box = $('#plist'); if (!box) return;
+  box.innerHTML = pages.length ? pages.map((f, i) => `<div class="card row" style="margin:8px 0"><div>Page ${i + 1}: ${esc(f.name)} <span class="muted">${Math.round(f.size / 1024)} KB</span></div><button class="small" data-rm="${i}">Remove</button></div>`).join('') : '<p class="muted">No pages added yet.</p>';
+  box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { pages.splice(Number(b.dataset.rm), 1); renderPages(); });
+  $('#go').disabled = !pages.length; $('#go').textContent = pages.length > 1 ? `Check invoice (${pages.length} pages)` : 'Check invoice';
+}
 function showScan() {
-  app.innerHTML = navHtml() + `<div class="card"><h2 style="margin-top:0">Photograph the marked-up invoice</h2>
-    <p class="muted">${scanRc ? `This will be checked against RC <b>${esc(scanRc)}</b>.` : 'The invoice number on the photo is used to find the RC.'}
-    Lay the invoice flat, in good light, with the whole page in view.</p>
-    <input type="file" id="file" accept="image/*" capture="environment" class="hidden">
-    <button class="primary" style="width:100%" id="take">Take or choose photo</button>
-    ${scanRc ? '<p><button class="small" id="anyrc">Don\'t pick an RC, find it from the photo</button></p>' : ''}
+  app.innerHTML = navHtml() + `<div class="card"><h2 style="margin-top:0">Add the marked-up invoice</h2>
+    <p class="muted">${scanRc ? `This will be checked against RC <b>${esc(scanRc)}</b>.` : 'The invoice number on the page is used to find the RC.'}
+    Add every page of the invoice: photos or PDFs. Lay paper flat, in good light, with the whole page in view.</p>
+    <input type="file" id="cam" accept="image/*" capture="environment" class="hidden">
+    <input type="file" id="pick" accept="image/*,application/pdf" multiple class="hidden">
+    <div class="row" style="justify-content:flex-start;flex-wrap:wrap"><button class="primary" id="takeCam" type="button">Take photo</button><button id="takePick" type="button">Choose photo or PDF</button></div>
+    <div id="plist"></div>
+    <p><button class="primary" style="width:100%" id="go" disabled>Check invoice</button></p>
+    ${scanRc ? '<p><button class="small" id="anyrc">Don\'t pick an RC, find it from the page</button></p>' : ''}
     <p class="err" id="se"></p></div>`;
-  bindNav();
-  $('#take').onclick = () => $('#file').click();
+  bindNav(); renderPages();
+  $('#takeCam').onclick = () => $('#cam').click(); $('#takePick').onclick = () => $('#pick').click();
+  for (const id of ['cam', 'pick']) $('#' + id).onchange = e => { pages.push(...e.target.files); e.target.value = ''; renderPages(); };
   const any = $('#anyrc'); if (any) any.onclick = () => { scanRc = null; showScan(); };
-  $('#file').onchange = async e => {
-    const f = e.target.files[0]; if (!f) return;
-    loading('Reading the invoice… this takes about 15–30 seconds');
+  $('#go').onclick = async () => {
+    const chosen = pages.slice();
+    loading('Reading the invoice… this takes about 15–40 seconds');
     try {
-      const img = await shrink(f);
-      const r = await api('analyze', { photo_base64: img.b64, media_type: 'image/jpeg', rc_nbr: scanRc || undefined });
-      scanRc = null;
+      const files = [];
+      for (const f of chosen) {
+        if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+          if (f.size > 6.5 * 1024 * 1024) throw new Error(`${f.name} is too large (limit about 6 MB).`);
+          files.push({ data_base64: await fileB64(f), media_type: 'application/pdf' });
+        } else files.push({ data_base64: (await shrink(f)).b64, media_type: 'image/jpeg' });
+      }
+      const r = await api('analyze', { files, rc_nbr: scanRc || undefined });
+      scanRc = null; pages = [];
       if (r.needs_choice) return showChoice(r);
       current = r; showResult();
     } catch (er) { showScan(); $('#se').textContent = er.message; }
@@ -207,8 +225,7 @@ async function shrink(file) {
   const max = 2000, k = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  const url = c.toDataURL('image/jpeg', 0.85);
-  return { b64: url.split(',')[1] };
+  return { b64: c.toDataURL('image/jpeg', 0.85).split(',')[1] };
 }
 function showChoice(r) {
   app.innerHTML = `<div class="card"><h2 style="margin-top:0">Which RC?</h2><p class="muted">Invoice ${esc(r.invoice_number || '')} has more than one RC waiting. Pick the one this paper belongs to.</p>
@@ -227,28 +244,34 @@ function flagHtml(list, level) { return list.filter(f => f.level === level).map(
 function showResult() {
   const c = current, r = c.result, rc = c.rc, locked = c.status === 'confirmed';
   const flags = r.flags || [];
-  const verdictText = { clear: ['All clear', 'Everything matches. Confirm the counts to finish.'], review: ['Needs your review', 'Look at the flags below before you confirm.'], blocked: ['Blocked', 'Fix the red items first. This cannot be confirmed as it stands.'] }[c.verdict] || ['', ''];
+  const hasReview = flags.some(f => f.level === 'review');
+  const verdictText = c.verdict === 'review' && !hasReview
+    ? ['Ready for your check', 'The counts are pre-filled from the paper. Check them against the goods, tick the box and confirm.']
+    : { clear: ['All clear', 'Everything matches. Confirm the counts to finish.'], review: ['Needs your review', 'Look at the flags below before you confirm.'], blocked: ['Blocked', 'Fix the red items first. This cannot be confirmed as it stands.'] }[c.verdict] || ['', ''];
+  const paperText = p => ({ void: 'Whole invoice returned (void)', partial: 'Part of the invoice returned', none: 'Nothing shows a return', unreadable: 'Could not be read' }[p.mode] || '') + (p.reason ? ` · “${p.reason}”` : '');
   app.innerHTML = `<div style="margin:4px 0 12px"><button class="small" id="back">← Back</button></div>
     <div class="banner ${esc(c.verdict)}">${locked ? 'Confirmed' : esc(verdictText[0])}<small>${locked ? `Counts confirmed by ${esc(c.confirmed_by_name)} on ${esc(when(c.confirmed_at))}. Nothing has been sent to Acumatica yet; processing the RC is a manual step for now.` : esc(verdictText[1])}</small></div>
     <div class="card"><dl class="kv">
       <dt>RC</dt><dd>${rc ? `<b>${esc(rc.nbr)}</b> · ${esc(rc.status)}` : '<b>None found</b>'}</dd>
       <dt>Customer</dt><dd>${esc(rc?.customer_name || c.reading?.customer_name_on_page || '–')}</dd>
       <dt>Invoice</dt><dd>${esc(c.invoice?.ref || '–')}${c.invoice?.found ? '' : ' (not found)'} ${c.invoice?.date ? '· ' + esc(c.invoice.date) : ''}</dd>
-      <dt>Reason</dt><dd>${esc(rc?.return_code || '–')}</dd>
+      <dt>RC reason</dt><dd>${esc(rc?.return_code || '–')}</dd>${r.paper ? `<dt>On the paper</dt><dd>${esc(paperText(r.paper))}</dd>` : ''}
       <dt>RC total</dt><dd>${money(r.totals.rc_total)}</dd>
-      <dt>Credit if confirmed</dt><dd><b>${r.totals.credit_estimate == null ? 'enter counts below' : money(r.totals.credit_estimate)}</b> <span class="muted">(incl. tax, follows the count)</span></dd></dl></div>
+      <dt>Credit if confirmed</dt><dd><b>${r.totals.credit_estimate == null ? 'shown once the counts are saved' : money(r.totals.credit_estimate)}</b> <span class="muted">(incl. tax, follows the count)</span></dd></dl></div>
     ${flags.some(f => f.level !== 'info') || flags.length ? '<h2>Flags</h2>' + flagHtml(flags, 'block') + flagHtml(flags, 'review') + flagHtml(flags, 'info') : '<h2>Flags</h2><div class="flag info">No flags.</div>'}
     <h2>Count what came back</h2>
     ${(r.lines || []).map(l => `<div class="card line" data-key="${esc(l.key)}">
       <div class="name">${esc(l.description)} ${l.free ? '<span class="chip">free goods</span>' : ''}</div>
       <div class="muted">${esc(l.inventory_id)} · RC returns <b>${num(l.rc_qty)}</b> · invoiced ${num(l.invoiced_qty)}</div>
-      <div class="marks">On the paper: ${l.page.marked ? esc(l.page.marks.join('; ') || 'marked') + (l.page.handwritten_qty != null ? ` (reads ${num(l.page.handwritten_qty)})` : '') : '<i>no marking</i>'}</div>
+      <div class="marks">On the paper: ${[l.page.struck ? 'crossed out' : '', l.page.handwritten_qty != null ? `written -${num(l.page.handwritten_qty)}` : '', l.page.ticked ? 'ticked' : ''].filter(Boolean).join(', ') || '<i>no marks</i>'}${l.expected_qty != null ? ` · paper says credit <b>${num(l.expected_qty)}</b>` : ''}</div>
       ${l.flags.filter(f => f.level !== 'info').map(f => `<div class="flag ${f.level}">${esc(f.text)}</div>`).join('')}
-      <div class="counts"><span>Counted:</span><input type="number" inputmode="decimal" min="0" step="any" value="${l.counted_qty ?? ''}" ${locked ? 'disabled' : ''} data-in="${esc(l.key)}">
+      <div class="counts"><span>Counted:</span><input type="number" inputmode="decimal" min="0" step="any" value="${l.counted_qty ?? l.suggested_qty ?? ''}" ${locked ? 'disabled' : ''} data-in="${esc(l.key)}">${l.counted_qty == null && l.suggested_qty != null ? '<span class="chip">from paper</span>' : ''}
         ${locked ? '' : `<button class="small" data-set="${esc(l.key)}" data-val="${l.rc_qty}">= ${num(l.rc_qty)}</button><button class="small" data-set="${esc(l.key)}" data-val="0">0</button>`}
         ${l.credit_qty != null ? `<span class="muted">credit ${num(l.credit_qty)}</span>` : ''}</div></div>`).join('') || '<div class="card muted">The RC lines could not be loaded, so there is nothing to count.</div>'}
     ${(r.extras || []).length ? '<h2>Also on the paper</h2>' + r.extras.map(x => `<div class="flag info">${esc(x.text)}</div>`).join('') : ''}
-    ${c.photo_url ? `<h2>Photo</h2><a href="${esc(c.photo_url)}" target="_blank" rel="noopener"><img class="photo" src="${esc(c.photo_url)}" alt="Invoice photo"></a>` : ''}
+    ${(c.photo_urls || []).length ? '<h2>Pages</h2>' + c.photo_urls.map((f, i) => f.media_type === 'application/pdf'
+      ? `<p><a href="${esc(f.url)}" target="_blank" rel="noopener"><button class="small" type="button">Open PDF page ${i + 1}</button></a></p>`
+      : `<p><a href="${esc(f.url)}" target="_blank" rel="noopener"><img class="photo" src="${esc(f.url)}" alt="Invoice page ${i + 1}"></a></p>`).join('') : ''}
     <h2>History</h2><div class="muted">${(c.events || []).map(e => `${esc(when(e.at))} · ${esc(e.by)} · ${esc(e.what)}`).join('<br>')}</div>`;
   $('#back').onclick = () => go('queue');
   if (locked) return setBar('');
