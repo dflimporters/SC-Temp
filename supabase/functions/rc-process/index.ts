@@ -59,76 +59,80 @@ async function withAcuRead<T>(timings: Record<string, number | string>, fn: (get
 }
 
 const ENTITIES = ['SalesOrder', 'Shipment', 'Invoice', 'Payment'];
-const ACTION_WORDS = /(Shipment|Receipt|Invoice|Release|Hold|Approve|Reject|Confirm|Correct|Update|Prepare|Create|Apply|Reverse|Void)/i;
+const WANTED_SHAPES = /(CreateReceipt|CreateShipment|ConfirmShipment|PrepareInvoice|PrepareSalesInvoice|ReleaseInvoice|ReleasePayment|OpenSalesOrder|UpdateIN|CorrectShipment|Approve|Reject|ReleaseFromHold|Hold)/i;
+const SYSTEM_KEYS = ['id', 'rowNumber', 'note', 'custom', 'files', '_links', 'delete', 'NoteID'];
 const val = (o: any, k: string) => { const x = o?.[k]; return x && typeof x === 'object' && 'value' in x ? x.value : (x ?? null); };
 
+// Acumatica describes entities with allOf, so follow it to collect the real property names.
 function summariseSpec(spec: any) {
   const paths = Object.keys(spec?.paths ?? {});
   const defs: Record<string, any> = spec?.definitions ?? spec?.components?.schemas ?? {};
+  const refName = (r: any) => String(r?.$ref ?? '').split('/').pop() as string;
+  const props = (d: any, depth = 0): string[] => {
+    if (!d || depth > 5) return [];
+    let out = Object.keys(d.properties ?? {});
+    for (const part of d.allOf ?? []) out = out.concat(props(part.$ref ? defs[refName(part)] : part, depth + 1));
+    return [...new Set(out)].filter(k => !SYSTEM_KEYS.includes(k));
+  };
   const actions: Record<string, string[]> = {};
   for (const e of ENTITIES) actions[e] = paths.filter(p => p.startsWith(`/${e}/`) && !p.includes('{')).map(p => p.slice(e.length + 2));
-  const props = (d: any) => Object.keys(d?.properties ?? {}).filter(k => !['id', 'rowNumber', 'note', 'custom', 'files', '_links', 'delete'].includes(k));
   const fields: Record<string, string[]> = {};
-  for (const name of Object.keys(defs)) {
-    if (ENTITIES.some(e => name === e || name === `${e}Detail` || name.startsWith(`${e}Detail`) || name === `${e}Applications` ) || /^(Payment|Invoice|Shipment|SalesOrder)(Detail|Application|Approval|Package)/.test(name)) fields[name] = props(defs[name]);
-  }
-  // Action request shapes (their parameters), e.g. CreateShipment, ConfirmShipment, ReleaseFromHold
+  for (const name of Object.keys(defs)) if (/^(Payment|Invoice|Shipment|SalesOrder)(Detail|Application|Approval|Package|s)?/.test(name) && name.length < 48) fields[name] = props(defs[name]);
   const actionShapes: Record<string, unknown> = {};
   for (const name of Object.keys(defs)) {
-    if (ACTION_WORDS.test(name) && !fields[name] && !/Detail|Response|Entity$/.test(name)) {
-      const d = defs[name]; const p = d?.properties?.parameters;
-      const inner = p?.$ref ? defs[String(p.$ref).split('/').pop() as string] : p;
-      actionShapes[name] = { top: props(d), parameters: props(inner) };
-      if (Object.keys(actionShapes).length > 80) break;
-    }
+    if (!WANTED_SHAPES.test(name) || /Detail|Response|Entity$/.test(name) || fields[name]?.length) continue;
+    const d = defs[name]; const all = props(d);
+    const p = d?.properties?.parameters ?? (d?.allOf ?? []).map((x: any) => x?.properties?.parameters).find(Boolean);
+    const inner = p?.$ref ? defs[refName(p)] : p;
+    actionShapes[name] = { top: all, parameters: props(inner) };
   }
   return { n_paths: paths.length, actions, fields, actionShapes };
 }
 
+// A real document, read-only: what are its fields and which of them hold lists?
+function shapeOf(o: any, pick: string[]) {
+  const keys = Object.keys(o ?? {}).filter(k => !SYSTEM_KEYS.includes(k));
+  const lists: Record<string, string[]> = {};
+  for (const k of keys) if (Array.isArray(o[k])) lists[k] = Object.keys(o[k][0] ?? {}).filter(x => !SYSTEM_KEYS.includes(x));
+  return { fields: keys.filter(k => !Array.isArray(o[k])), lists, sample: Object.fromEntries(pick.map(k => [k, val(o, k)])) };
+}
+
 async function discover(who: string) {
   const timings: Record<string, number | string> = {};
-  const out: any = { when: new Date().toISOString(), base: ACU.base, version: ACU.version, by: who, attempts: [] as any[] };
+  const out: any = { when: new Date().toISOString(), base: ACU.base, version: ACU.version, by: who, attempts: [] as any[], samples: {} as any };
   const started = Date.now();
   const sample = await admin.from('sales_orders').select('order_nbr').eq('order_type', 'RC').eq('status', 'On Hold').order('order_date', { ascending: false }).limit(1);
   const rcNbr: string | null = sample.data?.[0]?.order_nbr ?? null;
   out.sample_rc = rcNbr;
+  const E = `/entity/Default/${ACU.version}`;
 
   await withAcuRead(timings, async (get) => {
-    // 1. the API's own description (actions and field names)
-    for (const [label, path] of [['swagger', `/entity/Default/${ACU.version}/swagger.json`], ['swagger_company', `/entity/Default/${ACU.version}/swagger.json?company=${encodeURIComponent(ACU.tenant)}`]] as const) {
-      const r = await get(path, label);
-      const a: any = { label, status: r.status, bytes: r.text.length };
-      if (r.ok) { try { out.spec = summariseSpec(JSON.parse(r.text)); a.parsed = true; } catch (e: any) { a.parse_error = String(e?.message ?? e).slice(0, 120); } }
-      else a.error = r.text.slice(0, 200);
-      out.attempts.push(a);
-      if (out.spec) break;
+    const r = await get(`${E}/swagger.json`, 'swagger');
+    const a: any = { label: 'swagger', status: r.status, bytes: r.text.length };
+    if (r.ok) { try { out.spec = summariseSpec(JSON.parse(r.text)); a.parsed = true; } catch (e: any) { a.parse_error = String(e?.message ?? e).slice(0, 120); } } else a.error = r.text.slice(0, 200);
+    out.attempts.push(a);
+
+    // Real documents (read-only samples) so the field names are certain.
+    const samples: [string, string, string[]][] = [
+      ['rc', rcNbr ? `${E}/SalesOrder?$filter=${encodeURIComponent(`OrderType eq 'RC' and OrderNbr eq '${rcNbr}'`)}&$top=1&$expand=Details` : '', ['OrderNbr', 'Status', 'Hold', 'Approved', 'OrderTotal', 'TaxTotal']],
+      ['receipt_shipment', `${E}/Shipment?$filter=${encodeURIComponent("Operation eq 'Receipt'")}&$top=1&$expand=Details`, ['ShipmentNbr', 'Type', 'Operation', 'Status', 'Hold', 'ControlQty', 'ShippedQty', 'Description', 'WarehouseID']],
+      ['credit_memo', `${E}/Invoice?$filter=${encodeURIComponent("Type eq 'Credit Memo' and Status eq 'Open'")}&$top=1&$expand=Details`, ['ReferenceNbr', 'Type', 'Status', 'Hold', 'Amount', 'Balance', 'Description', 'TaxTotal', 'DetailTotal', 'PostPeriod']],
+      ['credit_memo_payment', `${E}/Payment?$filter=${encodeURIComponent("Type eq 'Credit Memo'")}&$top=1&$expand=DocumentsToApply`, ['ReferenceNbr', 'Type', 'Status', 'Hold', 'PaymentAmount', 'AppliedToDocuments', 'UnappliedBalance']],
+    ];
+    for (const [label, path, pick] of samples) {
+      if (!path) { out.samples[label] = { skipped: 'no sample available' }; continue; }
+      const g = await get(path, `sample_${label}`);
+      if (!g.ok) { out.samples[label] = { status: g.status, error: g.text.slice(0, 300) }; continue; }
+      try { out.samples[label] = { status: g.status, ...shapeOf(JSON.parse(g.text)?.[0] ?? {}, pick) }; } catch (e: any) { out.samples[label] = { parse_error: String(e?.message ?? e).slice(0, 120) }; }
     }
-    // 2. one real RC, read-only: the shape of its lines and its approval state
-    if (rcNbr) {
-      const f = encodeURIComponent(`OrderType eq 'RC' and OrderNbr eq '${rcNbr}'`);
-      const base = `/entity/Default/${ACU.version}/SalesOrder?$filter=${f}&$top=1`;
-      const r1 = await get(`${base}&$expand=Details`, 'rc_details');
-      if (r1.ok) {
-        try {
-          const o = JSON.parse(r1.text)?.[0] ?? {}; const d0 = o.Details?.[0] ?? {};
-          out.rc_shape = { header_fields: Object.keys(o).filter(k => !['custom', 'files', '_links', 'id', 'rowNumber', 'note', 'Details'].includes(k)),
-            status: val(o, 'Status'), hold: val(o, 'Hold'), approved: val(o, 'Approved'),
-            detail_fields: Object.keys(d0).filter(k => !['custom', 'files', '_links', 'id', 'rowNumber', 'note'].includes(k)),
-            detail_sample: Object.fromEntries(['InventoryID', 'OrderQty', 'UOM', 'UnitPrice', 'FreeItem', 'InvoiceNbr', 'WarehouseID', 'LineNbr'].map(k => [k, val(d0, k)])) };
-        } catch (e: any) { out.rc_shape = { parse_error: String(e?.message ?? e).slice(0, 120) }; }
-      } else out.rc_shape = { status: r1.status, error: r1.text.slice(0, 200) };
-      const r2 = await get(`${base}&$expand=Approvals`, 'rc_approvals');
-      out.rc_approvals_probe = { status: r2.status, sample: r2.text.slice(0, 600) };
-    }
+    // Credit memos in this API may show their applications under a different detail name; try the ones the spec hinted at.
+    const g2 = await get(`${E}/Invoice?$filter=${encodeURIComponent("Type eq 'Credit Memo' and Status eq 'Open'")}&$top=1&$expand=Applications`, 'sample_credit_memo_apps');
+    out.samples.credit_memo_applications_expand = { status: g2.status, text: g2.ok ? undefined : g2.text.slice(0, 200), ...(g2.ok ? shapeOf(JSON.parse(g2.text)?.[0] ?? {}, ['ReferenceNbr']) : {}) };
   });
   out.timings = timings; out.total_ms = Date.now() - started;
-  const { data: row, error } = await admin.from('rc_probe').insert({ kind: 'setup_check', created_by_name: who, data: out }).select('id').single();
+  const { data: row, error } = await admin.from('rc_probe').insert({ kind: 'setup_check_2', created_by_name: who, data: out }).select('id').single();
   if (error) throw new Error(`could not save the result: ${error.message}`);
-  const sp = out.spec;
-  return { id: row.id, summary: {
-    spec_found: !!sp, actions: sp?.actions ?? null, rc_status: out.rc_shape?.status ?? null, sample_rc: rcNbr,
-    timings_ms: { login: timings.login_ms, logout: timings.logout_ms, total: out.total_ms, swagger: timings.get_swagger_ms, rc_read: timings.get_rc_details_ms },
-  } };
+  return { id: row.id, summary: { spec_found: !!out.spec, sample_rc: rcNbr, timings_ms: { login: timings.login_ms, logout: timings.logout_ms, total: out.total_ms, swagger: timings.get_swagger_ms } } };
 }
 
 Deno.serve(async (req) => {
