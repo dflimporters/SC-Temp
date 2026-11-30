@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>RC Check</title>
+<style>
+  :root {
+    --bg:#f5f6f8; --card:#fff; --text:#1c2230; --muted:#667085; --line:#e3e6ec; --brand:#1f5fbf; --brand-text:#fff;
+    --ok:#18794e; --ok-bg:#e6f6ee; --warn:#9a5b00; --warn-bg:#fff4dc; --bad:#b42318; --bad-bg:#fde8e6; --info-bg:#eef1f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12151c; --card:#1b2029; --text:#e8ebf2; --muted:#98a2b3; --line:#2b3240; --brand:#5b9bff; --brand-text:#0b1220;
+      --ok:#4ade80; --ok-bg:#123325; --warn:#fbbf24; --warn-bg:#3a2d0c; --bad:#f87171; --bad-bg:#3b1816; --info-bg:#222936; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; -webkit-text-size-adjust:100%; }
+  header { position:sticky; top:0; z-index:5; background:var(--card); border-bottom:1px solid var(--line); padding:10px 16px; display:flex; align-items:center; gap:12px; }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  header .who { color:var(--muted); font-size:13px; }
+  main { max-width:760px; margin:0 auto; padding:12px 16px 220px; }
+  nav { display:flex; gap:8px; margin:4px 0 12px; }
+  nav button { flex:1; }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:10px; padding:12px 14px; min-height:46px; cursor:pointer; }
+  button.primary { background:var(--brand); color:var(--brand-text); border-color:var(--brand); font-weight:600; }
+  button.active { border-color:var(--brand); color:var(--brand); font-weight:600; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  button.small { min-height:36px; padding:6px 10px; font-size:14px; }
+  input[type=email], input[type=password], input[type=text], textarea { font:inherit; width:100%; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+  .row { display:flex; gap:10px; align-items:center; justify-content:space-between; }
+  .muted { color:var(--muted); font-size:14px; }
+  .chip { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; background:var(--info-bg); }
+  .chip.ok { background:var(--ok-bg); color:var(--ok); } .chip.warn { background:var(--warn-bg); color:var(--warn); } .chip.bad { background:var(--bad-bg); color:var(--bad); }
+  .banner { border-radius:12px; padding:14px; margin-bottom:12px; font-weight:600; }
+  .banner.clear { background:var(--ok-bg); color:var(--ok); } .banner.review { background:var(--warn-bg); color:var(--warn); } .banner.blocked { background:var(--bad-bg); color:var(--bad); }
+  .banner small { display:block; font-weight:400; margin-top:4px; }
+  .flag { padding:8px 10px; border-radius:8px; margin:6px 0; font-size:15px; }
+  .flag.block { background:var(--bad-bg); color:var(--bad); } .flag.review { background:var(--warn-bg); color:var(--warn); } .flag.info { background:var(--info-bg); color:var(--muted); }
+  h2 { font-size:15px; margin:18px 0 8px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .kv { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:14px; } .kv dt { color:var(--muted); } .kv dd { margin:0; word-break:break-word; }
+  .line .name { font-weight:600; }
+  .line .counts { display:flex; align-items:center; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .line input[type=number] { width:96px; font:inherit; font-size:20px; padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text); text-align:center; }
+  .marks { font-size:14px; color:var(--muted); margin-top:4px; }
+  .bar { position:fixed; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--line); padding:10px 16px calc(10px + env(safe-area-inset-bottom)); }
+  .bar .inner { max-width:760px; margin:0 auto; display:flex; flex-direction:column; gap:8px; }
+  .bar .btns { display:flex; gap:8px; } .bar .btns button { flex:1; }
+  label.ack { display:flex; gap:10px; align-items:flex-start; font-size:15px; }
+  label.ack input { width:22px; height:22px; margin-top:1px; }
+  img.photo { width:100%; max-height:300px; object-fit:contain; background:#000; border-radius:10px; }
+  .spinner { display:inline-block; width:18px; height:18px; border:3px solid var(--line); border-top-color:var(--brand); border-radius:50%; animation:spin 1s linear infinite; vertical-align:-3px; margin-right:8px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .hidden { display:none !important; }
+  .err { color:var(--bad); margin:8px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>RC Check</h1>
+  <span class="who" id="who"></span>
+  <button class="small hidden" id="signout">Sign out</button>
+</header>
+<main id="app"></main>
+<div class="bar hidden" id="bar"><div class="inner" id="barInner"></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(() => {
+'use strict';
+const SUPABASE_URL = 'https://hzagwndglwhcepsirafi.supabase.co';
+// Public anon key (safe to ship in a page; access is enforced by sign-in + the rc-check function).
+const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh6YWd3bmRnbHdoY2Vwc2lyYWZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMTA1OTcsImV4cCI6MjA5MTY4NjU5N30.ZtU8gCK4TqDMRyES0sOm8iWDOHjkWPwHQEjepvu7PP4';
+const sb = window.supabase.createClient(SUPABASE_URL, ANON_KEY);
+const app = document.getElementById('app'), bar = document.getElementById('bar'), barInner = document.getElementById('barInner');
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const money = n => n == null ? '–' : 'J$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const num = n => n == null ? '–' : Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const when = s => s ? new Date(s).toLocaleString('en-JM', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+let view = 'queue', current = null, scanRc = null, busy = false;
+
+async function api(action, body = {}) {
+  const { data, error } = await sb.functions.invoke('rc-check', { body: { action, ...body } });
+  if (error) {
+    let msg = error.message || 'Something went wrong', payload = null;
+    try { const j = await error.context.json(); if (j && j.error) msg = j.error; if (j && j.check_id) payload = j; } catch {}
+    const err = new Error(msg); err.payload = payload; throw err;   // payload = the refreshed check, when the server sent one
+  }
+  if (data && data.ok === false) throw new Error(data.error || 'Something went wrong');
+  return data;
+}
+function setBar(html) { barInner.innerHTML = html || ''; bar.classList.toggle('hidden', !html); }
+function loading(msg) { app.innerHTML = `<div class="card"><span class="spinner"></span>${esc(msg)}</div>`; setBar(''); }
+function fail(e) { alert(e.message || e); }
+
+// ---------- sign-in ----------
+function showLogin(msg) {
+  $('#who').textContent = ''; $('#signout').classList.add('hidden'); setBar('');
+  app.innerHTML = `<div class="card"><h2 style="margin-top:0">Sign in</h2>
+    <form id="lf"><p><input type="email" id="em" placeholder="Email" autocomplete="username" required></p>
+    <p><input type="password" id="pw" placeholder="Password" autocomplete="current-password" required></p>
+    <p class="err" id="le">${esc(msg || '')}</p><button class="primary" style="width:100%">Sign in</button></form></div>`;
+  $('#lf').onsubmit = async e => {
+    e.preventDefault();
+    const { error } = await sb.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
+    if (error) $('#le').textContent = 'Wrong email or password.'; else start();
+  };
+}
+$('#signout').onclick = async () => { await sb.auth.signOut(); showLogin(); };
+
+async function start() {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return showLogin();
+  try {
+    const me = await api('me');
+    $('#who').textContent = me.name; $('#signout').classList.remove('hidden');
+    go('queue');
+  } catch (e) { showLogin(e.message); }
+}
+
+// ---------- navigation ----------
+function navHtml() {
+  return `<nav><button data-v="queue" class="${view==='queue'?'active':''}">Waiting RCs</button>
+    <button data-v="scan" class="${view==='scan'?'active':''}">Scan invoice</button>
+    <button data-v="history" class="${view==='history'?'active':''}">History</button></nav>`;
+}
+function bindNav() { app.querySelectorAll('nav button').forEach(b => b.onclick = () => { scanRc = null; go(b.dataset.v); }); }
+async function go(v) {
+  view = v; setBar('');
+  if (v === 'queue') return showQueue();
+  if (v === 'scan') return showScan();
+  if (v === 'history') return showHistory();
+}
+
+// ---------- queue ----------
+async function showQueue() {
+  loading('Loading RCs…');
+  try {
+    const { rcs } = await api('queue');
+    app.innerHTML = navHtml() + (rcs.length ? rcs.map(r => {
+      const c = r.check;
+      const chip = c ? `<span class="chip ${c.status==='confirmed'?'ok':c.verdict==='blocked'?'bad':c.verdict==='review'?'warn':'ok'}">${c.status==='confirmed'?'confirmed':'checked: '+esc(c.verdict)}</span>` : '';
+      return `<div class="card"><div class="row"><div><b>${esc(r.order_nbr)}</b> <span class="chip">${esc(r.status)}</span> ${chip}</div>
+        <div class="muted">${esc(r.order_date)}</div></div>
+        <div>${esc(r.customer_name || r.customer)}</div>
+        <div class="muted">Invoice ${esc(r.invoice_ref || r.description || '?')} · ${esc(r.rc_return_codes || 'no reason')} · ${num(r.ordered_qty)} ${Number(r.ordered_qty) === 1 ? 'unit' : 'units'} · ${money(r.order_total)}</div>
+        <div class="row" style="margin-top:10px;justify-content:flex-start">
+          <button class="small primary" data-scan="${esc(r.order_nbr)}">Scan invoice</button>
+          ${c ? `<button class="small" data-open="${esc(c.id)}">Open check</button>` : ''}</div></div>`;
+    }).join('') : '<div class="card muted">No RCs are waiting right now.</div>');
+    bindNav();
+    app.querySelectorAll('[data-scan]').forEach(b => b.onclick = () => { scanRc = b.dataset.scan; go('scan'); });
+    app.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openCheck(b.dataset.open));
+  } catch (e) { app.innerHTML = navHtml() + `<div class="card err">${esc(e.message)}</div>`; bindNav(); }
+}
+
+// ---------- history ----------
+async function showHistory() {
+  loading('Loading history…');
+  try {
+    const { checks } = await api('history');
+    app.innerHTML = navHtml() + (checks.length ? checks.map(c => `<div class="card"><div class="row"><div><b>${esc(c.rc_nbr || 'no RC')}</b>
+      <span class="chip ${c.status==='confirmed'?'ok':c.verdict==='blocked'?'bad':c.verdict==='review'?'warn':'ok'}">${c.status==='confirmed'?'confirmed':esc(c.verdict||'')}</span></div>
+      <div class="muted">${esc(when(c.created_at))}</div></div><div>${esc(c.customer_name || '')}</div>
+      <div class="muted">Invoice ${esc(c.invoice_ref || '?')} · by ${esc(c.created_by_name || '')}</div>
+      <div style="margin-top:8px"><button class="small" data-open="${esc(c.id)}">Open</button></div></div>`).join('') : '<div class="card muted">No checks yet.</div>');
+    bindNav(); app.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openCheck(b.dataset.open));
+  } catch (e) { app.innerHTML = navHtml() + `<div class="card err">${esc(e.message)}</div>`; bindNav(); }
+}
+
+// ---------- scan ----------
+function showScan() {
+  app.innerHTML = navHtml() + `<div class="card"><h2 style="margin-top:0">Photograph the marked-up invoice</h2>
+    <p class="muted">${scanRc ? `This will be checked against RC <b>${esc(scanRc)}</b>.` : 'The invoice number on the photo is used to find the RC.'}
+    Lay the invoice flat, in good light, with the whole page in view.</p>
+    <input type="file" id="file" accept="image/*" capture="environment" class="hidden">
+    <button class="primary" style="width:100%" id="take">Take or choose photo</button>
+    ${scanRc ? '<p><button class="small" id="anyrc">Don\'t pick an RC, find it from the photo</button></p>' : ''}
+    <p class="err" id="se"></p></div>`;
+  bindNav();
+  $('#take').onclick = () => $('#file').click();
+  const any = $('#anyrc'); if (any) any.onclick = () => { scanRc = null; showScan(); };
+  $('#file').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    loading('Reading the invoice… this takes about 15–30 seconds');
+    try {
+      const img = await shrink(f);
+      const r = await api('analyze', { photo_base64: img.b64, media_type: 'image/jpeg', rc_nbr: scanRc || undefined });
+      scanRc = null;
+      if (r.needs_choice) return showChoice(r);
+      current = r; showResult();
+    } catch (er) { showScan(); $('#se').textContent = er.message; }
+  };
+}
+async function shrink(file) {
+  const bmp = await createImageBitmap(file);
+  const max = 2000, k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  const url = c.toDataURL('image/jpeg', 0.85);
+  return { b64: url.split(',')[1] };
+}
+function showChoice(r) {
+  app.innerHTML = `<div class="card"><h2 style="margin-top:0">Which RC?</h2><p class="muted">Invoice ${esc(r.invoice_number || '')} has more than one RC waiting. Pick the one this paper belongs to.</p>
+    ${r.candidates.map(c => `<div class="card"><b>${esc(c.order_nbr)}</b> <span class="chip">${esc(c.status)}</span><div class="muted">${esc(c.order_date)} · ${esc(c.rc_return_codes || '')} · ${money(c.order_total)}</div>
+      <p><button class="small primary" data-pick="${esc(c.order_nbr)}">Use this RC</button></p></div>`).join('')}</div>`;
+  setBar('');
+  app.querySelectorAll('[data-pick]').forEach(b => b.onclick = async () => {
+    loading('Comparing…');
+    try { current = await api('attach_rc', { check_id: r.check_id, rc_nbr: b.dataset.pick }); showResult(); } catch (e) { fail(e); showChoice(r); }
+  });
+}
+async function openCheck(id) { loading('Opening…'); try { current = await api('get', { check_id: id }); showResult(); } catch (e) { fail(e); go('queue'); } }
+
+// ---------- result ----------
+function flagHtml(list, level) { return list.filter(f => f.level === level).map(f => `<div class="flag ${level}">${esc(f.text)}</div>`).join(''); }
+function showResult() {
+  const c = current, r = c.result, rc = c.rc, locked = c.status === 'confirmed';
+  const flags = r.flags || [];
+  const verdictText = { clear: ['All clear', 'Everything matches. Confirm the counts to finish.'], review: ['Needs your review', 'Look at the flags below before you confirm.'], blocked: ['Blocked', 'Fix the red items first. This cannot be confirmed as it stands.'] }[c.verdict] || ['', ''];
+  app.innerHTML = `<div style="margin:4px 0 12px"><button class="small" id="back">← Back</button></div>
+    <div class="banner ${esc(c.verdict)}">${locked ? 'Confirmed' : esc(verdictText[0])}<small>${locked ? `Counts confirmed by ${esc(c.confirmed_by_name)} on ${esc(when(c.confirmed_at))}. Nothing has been sent to Acumatica yet; processing the RC is a manual step for now.` : esc(verdictText[1])}</small></div>
+    <div class="card"><dl class="kv">
+      <dt>RC</dt><dd>${rc ? `<b>${esc(rc.nbr)}</b> · ${esc(rc.status)}` : '<b>None found</b>'}</dd>
+      <dt>Customer</dt><dd>${esc(rc?.customer_name || c.reading?.customer_name_on_page || '–')}</dd>
+      <dt>Invoice</dt><dd>${esc(c.invoice?.ref || '–')}${c.invoice?.found ? '' : ' (not found)'} ${c.invoice?.date ? '· ' + esc(c.invoice.date) : ''}</dd>
+      <dt>Reason</dt><dd>${esc(rc?.return_code || '–')}</dd>
+      <dt>RC total</dt><dd>${money(r.totals.rc_total)}</dd>
+      <dt>Credit if confirmed</dt><dd><b>${r.totals.credit_estimate == null ? 'enter counts below' : money(r.totals.credit_estimate)}</b> <span class="muted">(incl. tax, follows the count)</span></dd></dl></div>
+    ${flags.some(f => f.level !== 'info') || flags.length ? '<h2>Flags</h2>' + flagHtml(flags, 'block') + flagHtml(flags, 'review') + flagHtml(flags, 'info') : '<h2>Flags</h2><div class="flag info">No flags.</div>'}
+    <h2>Count what came back</h2>
+    ${(r.lines || []).map(l => `<div class="card line" data-key="${esc(l.key)}">
+      <div class="name">${esc(l.description)} ${l.free ? '<span class="chip">free goods</span>' : ''}</div>
+      <div class="muted">${esc(l.inventory_id)} · RC returns <b>${num(l.rc_qty)}</b> · invoiced ${num(l.invoiced_qty)}</div>
+      <div class="marks">On the paper: ${l.page.marked ? esc(l.page.marks.join('; ') || 'marked') + (l.page.handwritten_qty != null ? ` (reads ${num(l.page.handwritten_qty)})` : '') : '<i>no marking</i>'}</div>
+      ${l.flags.filter(f => f.level !== 'info').map(f => `<div class="flag ${f.level}">${esc(f.text)}</div>`).join('')}
+      <div class="counts"><span>Counted:</span><input type="number" inputmode="decimal" min="0" step="any" value="${l.counted_qty ?? ''}" ${locked ? 'disabled' : ''} data-in="${esc(l.key)}">
+        ${locked ? '' : `<button class="small" data-set="${esc(l.key)}" data-val="${l.rc_qty}">= ${num(l.rc_qty)}</button><button class="small" data-set="${esc(l.key)}" data-val="0">0</button>`}
+        ${l.credit_qty != null ? `<span class="muted">credit ${num(l.credit_qty)}</span>` : ''}</div></div>`).join('') || '<div class="card muted">The RC lines could not be loaded, so there is nothing to count.</div>'}
+    ${(r.extras || []).length ? '<h2>Also on the paper</h2>' + r.extras.map(x => `<div class="flag info">${esc(x.text)}</div>`).join('') : ''}
+    ${c.photo_url ? `<h2>Photo</h2><a href="${esc(c.photo_url)}" target="_blank" rel="noopener"><img class="photo" src="${esc(c.photo_url)}" alt="Invoice photo"></a>` : ''}
+    <h2>History</h2><div class="muted">${(c.events || []).map(e => `${esc(when(e.at))} · ${esc(e.by)} · ${esc(e.what)}`).join('<br>')}</div>`;
+  $('#back').onclick = () => go('queue');
+  if (locked) return setBar('');
+  const canConfirm = c.verdict !== 'blocked' && (r.lines || []).length > 0;
+  setBar(`${canConfirm ? '<label class="ack"><input type="checkbox" id="ack"><span>I have reviewed the flags and the photo.</span></label>' : ''}
+    <input type="text" id="note" placeholder="Note (optional)" maxlength="500">
+    <div class="btns"><button id="save">Save counts</button><button class="primary" id="confirm" ${canConfirm ? '' : 'disabled'}>Confirm counts</button></div>`);
+  app.querySelectorAll('[data-set]').forEach(b => b.onclick = () => { app.querySelector(`[data-in="${b.dataset.set}"]`).value = b.dataset.val; });
+  const collect = () => { const o = {}; app.querySelectorAll('[data-in]').forEach(i => { if (i.value !== '') o[i.dataset.in] = Number(i.value); }); return o; };
+  const run = async confirm => {
+    if (busy) return; busy = true;
+    try {
+      current = await api('save_counts', { check_id: c.check_id, counts: collect(), confirm, acknowledged: !!($('#ack') && $('#ack').checked), note: ($('#note') || {}).value || undefined });
+      const y = window.scrollY; showResult(); window.scrollTo(0, confirm ? 0 : y);
+    } catch (e) { fail(e); if (e.payload) { current = e.payload; showResult(); } } finally { busy = false; }
+  };
+  $('#save').onclick = () => run(false);
+  $('#confirm').onclick = () => {
+    if (!canConfirm) return;
+    const missing = [...app.querySelectorAll('[data-in]')].some(i => i.value === '');
+    if (missing) return alert('Enter a counted quantity for every line first.');
+    if (!($('#ack') && $('#ack').checked)) return alert('Tick the box to confirm you have reviewed the flags.');
+    run(true);   // saves the counts, re-checks everything on the server, and confirms only if it is still not blocked
+  };
+}
+start();
+})();
+</script>
+</body>
+</html>
