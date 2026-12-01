@@ -297,15 +297,25 @@ async function pickRc(reading: Reading, given: string | null): Promise<{ chosen:
   return { chosen, candidates };
 }
 
+// A scan can be deleted if it was never started in Acumatica, or if it failed / stopped before anything was created there
+// (no shipment and no credit memo recorded). Finished, queued and running ones are kept.
+const canDelete = (r: { process_status?: string | null; process_refs?: any }) => {
+  const ps = r.process_status ?? null;
+  if (!ps) return true;
+  if (!['failed', 'waiting', 'partial'].includes(ps)) return false;
+  const refs = r.process_refs ?? {};
+  return !refs.shipment && !refs.creditMemo;
+};
+
 // One check as the page needs it: who, how much, and the problems that matter.
-const CARD_COLS = 'id,created_at,created_by_name,rc_nbr,invoice_ref,customer_name,verdict,status,process_status,batch_id,result,confirmed_by_name,confirmed_at,inv_no:inputs->reading->>invoice_number';
+const CARD_COLS = 'id,created_at,created_by_name,rc_nbr,invoice_ref,customer_name,verdict,status,process_status,process_refs,batch_id,result,confirmed_by_name,confirmed_at,inv_no:inputs->reading->>invoice_number';
 function cardOf(r: any, candidates?: any[]) {
   const needsChoice = !r.rc_nbr && !r.result?.verdict;
   return {
     check_id: r.id, created_at: r.created_at, created_by_name: r.created_by_name, status: r.status, process_status: r.process_status ?? null, batch_id: r.batch_id ?? null,
     rc_nbr: r.rc_nbr, invoice_ref: r.invoice_ref ?? (r.inv_no ? String(r.inv_no).replace(/\D/g, '') || null : null), customer_name: r.customer_name,
     needs_choice: needsChoice, candidates: needsChoice ? (candidates ?? []) : undefined,
-    deletable: !r.process_status, ...summarise(needsChoice ? null : r.result),
+    deletable: canDelete(r), ...summarise(needsChoice ? null : r.result),
   };
 }
 async function loadCard(id: string) {
@@ -326,7 +336,7 @@ async function payload(checkId: string) {
   return {
     check_id: row.id, status: row.status, verdict: row.verdict, created_at: row.created_at, created_by_name: row.created_by_name,
     confirmed_at: row.confirmed_at, confirmed_by_name: row.confirmed_by_name, acknowledged: row.acknowledged, note: row.note,
-    process_status: row.process_status ?? null, deletable: !row.process_status,
+    process_status: row.process_status ?? null, deletable: canDelete(row),
     rc: inp.rc ?? null, invoice: inp.invoice ? { ref: inp.invoice.ref, found: inp.invoice.found, date: inp.invoice.date, amount: inp.invoice.amount, line_count: inp.invoice.lines?.length ?? 0 } : null,
     reading: inp.reading ?? null, result: row.result, counts: row.counts ?? {}, photo_urls, photo_url: photo_urls[0]?.url ?? null, events: row.events ?? [],
     ...summarise(row.result?.verdict ? row.result : null),
@@ -520,9 +530,9 @@ Deno.serve(async (req) => {
         if (!list.length) return json({ ok: false, error: 'Nothing to delete.' }, 400);
         const deleted: string[] = []; const skipped: { id: string; why: string }[] = [];
         for (const id of list) {
-          const { data: row } = await admin.from('rc_checks').select('id,process_status,photo_paths,photo_path').eq('id', id).maybeSingle();
+          const { data: row } = await admin.from('rc_checks').select('id,process_status,process_refs,photo_paths,photo_path').eq('id', id).maybeSingle();
           if (!row) { deleted.push(id); continue; }
-          if (row.process_status) { skipped.push({ id, why: row.process_status === 'done' ? 'it is already processed in Acumatica, so it is kept as a record' : 'it has already been started in Acumatica' }); continue; }
+          if (!canDelete(row)) { skipped.push({ id, why: row.process_status === 'done' ? 'it is already processed in Acumatica, so it is kept as a record' : row.process_status === 'queued' || row.process_status === 'running' ? 'it is being processed right now' : 'it has already been started in Acumatica' }); continue; }
           await admin.from('rc_runs').delete().eq('check_id', id);
           await admin.from('rc_checks').delete().eq('id', id);
           await dropPhotos(row, id);
@@ -564,9 +574,9 @@ Deno.serve(async (req) => {
       }
 
       case 'history': {
-        const { data } = await admin.from('rc_checks').select('id,created_at,rc_nbr,invoice_ref,customer_name,verdict,status,process_status,processed_at,created_by_name')
+        const { data } = await admin.from('rc_checks').select('id,created_at,rc_nbr,invoice_ref,customer_name,verdict,status,process_status,process_refs,processed_at,created_by_name')
           .order('created_at', { ascending: false }).limit(80);
-        return json({ ok: true, checks: (data ?? []).map(c => ({ ...c, deletable: !c.process_status })) });
+        return json({ ok: true, checks: (data ?? []).map(c => ({ id: c.id, created_at: c.created_at, rc_nbr: c.rc_nbr, invoice_ref: c.invoice_ref, customer_name: c.customer_name, verdict: c.verdict, status: c.status, process_status: c.process_status, processed_at: c.processed_at, created_by_name: c.created_by_name, deletable: canDelete(c) })) });
       }
 
       default: return json({ ok: false, error: `unknown action ${p.action}` }, 400);
