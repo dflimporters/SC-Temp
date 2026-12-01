@@ -252,3 +252,46 @@ describe('context checks', () => {
   });
   test('poor photo is flagged', () => { const i = baseA(); i.reading = { ...rd([], { page_quality: { legible: 'poor', problems: ['blurry'] } }), invoice_number: '1062608' }; expect(codes(analyse(i, { l1: 1 }))).toContain('PAGE_QUALITY'); });
 });
+
+// 1062975 / RC C092503: 50 cases printed, "49" circled beside it, "Damaged" written at the bottom. 49 kept, 1 returned.
+describe('1062975: circled 49 beside 50 = 49 kept, credit 1', () => {
+  const inv = [L(1, '10000678', 'Clean & White Bleach (475mlx24)', 50, 2400)];
+  const circled = (o: Partial<PageLine> = {}) => rd([pl(1, { item_code: '10000678', printed_qty: 50, circled_qty: 49, handwritten_numbers: ['49'], mark_description: '49 circled', ...o })], { reason_written: 'Damaged' });
+  test('RC credits 1: read as 1 credited, verdict clear (reason written but a line is marked, so not a whole-invoice void)', () => {
+    const rcl = [R(1, '10000678', 1, 2400)];
+    const r = analyse(mk({ ref: '1062975', rc: 'C092503', total: 2760, tax: 360, inv, rcl, reading: circled() }), { l1: 1 });
+    expect(r.paper!.mode).toBe('partial');
+    expect(r.lines[0].expected_qty).toBe(1);
+    expect(r.lines[0].suggested_qty).toBe(1);
+    expect(codes(r)).toEqual(['CIRCLED_KEPT']);
+    expect(r.verdict).toBe('clear');
+  });
+  test('the same with the 50 also marked as struck through', () => {
+    const rcl = [R(1, '10000678', 1, 2400)];
+    const r = analyse(mk({ ref: '1062975', rc: 'C092503', total: 2760, tax: 360, inv, rcl, reading: circled({ struck_through: true }) }), { l1: 1 });
+    expect(r.lines[0].expected_qty).toBe(1);
+    expect(r.verdict).toBe('clear');
+  });
+  test('if the RC credits 49 (the circled number), it is flagged for review, not silently accepted', () => {
+    const rcl = [R(1, '10000678', 49, 2400)];
+    const r = analyse(mk({ ref: '1062975', rc: 'C092503', total: 135240, tax: 17640, inv, rcl, reading: circled() }), { l1: 49 });
+    expect(codes(r)).toContain('CIRCLED_AMBIGUOUS');
+    expect(r.verdict).toBe('review');
+  });
+  test('a circled number equal to the printed quantity means nothing was returned', () => {
+    const rcl = [R(1, '10000678', 1, 2400)];
+    const r = analyse(mk({ ref: '1062975', rc: 'C092503', total: 2760, tax: 360, inv, rcl, reading: { ...circled({ circled_qty: 50, handwritten_numbers: ['50'] }), reason_written: null } }), { l1: 1 });
+    expect(r.paper!.mode).toBe('none');
+    expect(codes(r)).toContain('PAPER_SHOWS_NO_RETURN');
+  });
+  test('void still wins over a circled number', () => {
+    const rcl = [R(1, '10000678', 50, 2400)];
+    const r = analyse(mk({ ref: '1062975', rc: 'C092503', total: 138000, tax: 18000, inv, rcl, reading: { ...circled(), void_written: true } }), { l1: 50 });
+    expect(r.paper!.mode).toBe('void');
+    expect(r.lines[0].expected_qty).toBe(50);
+  });
+  test('cleanReading keeps circled_qty and merges it across two scans', () => {
+    const c = cleanReading({ lines: [{ position: 1, printed_qty: 50, struck_through: false, ticked: false, handwritten_numbers: [], confidence: 'high', mark_description: '', circled_qty: 49 }, { position: 1, printed_qty: 50, struck_through: false, ticked: false, handwritten_numbers: [], confidence: 'high', mark_description: '' }] });
+    expect(c.lines[0].circled_qty).toBe(49);
+  });
+});
