@@ -23,7 +23,8 @@ const ACU = {
   // Signs in ONLY with the ACU_SHIPVIA_USERNAME / ACU_SHIPVIA_PASSWORD secrets (chosen by Scott); there is no fallback to any other login.
   username: Deno.env.get('ACU_SHIPVIA_USERNAME') ?? '',
   password: Deno.env.get('ACU_SHIPVIA_PASSWORD') ?? '',
-  tenant: Deno.env.get('ACU_SHIPVIA_TENANT') ?? Deno.env.get('ACU_LIVE_TENANT') ?? '', gapMs: 300,
+  // Always the LIVE company. (ACU_SHIPVIA_TENANT is the TEST tenant, so it is deliberately not used.)
+  tenant: Deno.env.get('ACU_LIVE_TENANT') ?? '', gapMs: 300,
 };
 // Read fresh on every request, so changing a secret takes effect immediately (no restart needed).
 const isLive = () => Deno.env.get('RC_PROCESS_LIVE') === 'on';
@@ -37,6 +38,7 @@ type Raw = (method: string, path: string, body?: unknown) => Promise<{ status: n
 // One Acumatica session: takes the shared lease, signs in, runs fn, always signs out and lets go of the lease.
 async function withAcu<T>(job: string, timings: Record<string, number | string>, lease: 'required' | 'optional', fn: (raw: Raw) => Promise<T>): Promise<T> {
   if (!ACU.username || !ACU.password || !ACU.tenant) throw new Error('Acumatica login is not set up (ACU_SHIPVIA_USERNAME / ACU_SHIPVIA_PASSWORD)');
+  if (lease === 'required' && /test|sandbox|dev/i.test(ACU.tenant)) throw new Error(`Refusing to write: the Acumatica tenant is "${ACU.tenant}", which is not the live company.`);
   const holder = crypto.randomUUID();
   // Live runs WRITE, so they must hold the shared turn (wait up to a minute for the dispatch queue to finish).
   // Previews and the setup check only read, so they wait a few seconds and then read anyway.
