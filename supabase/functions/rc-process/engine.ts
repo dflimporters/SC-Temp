@@ -50,7 +50,8 @@ type Ship = { id: string; nbr: string; status: string; hold: boolean; controlQty
 type Cm = { id: string; ref: string; customer: string; status: string; amount: number; balance: number; description: string; shipments: string[]; orders: string[] };
 type State = { rc: Rc | null; ship: Ship | null; cm: Cm | null };
 
-const V = (o: any, k: string) => { const x = o?.[k]; return x && typeof x === 'object' && 'value' in x ? x.value : (x ?? null); };
+// Acumatica sends a blank field as {} (no value); that must read as null, never as an object that prints "[object Object]".
+const V = (o: any, k: string) => { const x = o?.[k]; if (x && typeof x === 'object') return 'value' in x && (x.value === null || typeof x.value !== 'object') ? x.value : null; return x ?? null; };
 const q = encodeURIComponent;
 const w = (v: unknown) => ({ value: v });
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -351,7 +352,7 @@ async function doStep(key: StepKey, acu: Acu, ctx: Ctx, opts: Opts, st: State): 
       const pg = await acu.get(`/Payment?$filter=${q(`Type eq 'Credit Memo' and ReferenceNbr eq '${cm.ref}'`)}&$expand=DocumentsToApply&$top=1`);
       const pay = pg.ok && Array.isArray(pg.data) ? pg.data[0] : null;
       const rows: any[] = Array.isArray(pay?.DocumentsToApply) ? pay.DocumentsToApply : [];
-      const state = pay ? `credit memo ${cm.ref}: status ${V(pay, 'Status')}, available J$${V(pay, 'AvailableBalance')}, applied J$${V(pay, 'AppliedToDocuments')}, application rows: ${rows.map(d => `${V(d, 'DocType')} ${V(d, 'ReferenceNbr')} J$${V(d, 'AmountPaid')}`).join('; ') || 'none'}` : `credit memo ${cm.ref}: could not be read as a payment (${errText(pg)})`;
+      const state = pay ? `credit memo ${cm.ref}: status ${V(pay, 'Status')}, available J$${V(pay, 'AvailableBalance') ?? 0}, applied J$${V(pay, 'AppliedToDocuments') ?? 0}, application rows: ${rows.map(d => `${V(d, 'DocType')} ${V(d, 'ReferenceNbr')} J$${V(d, 'AmountPaid')}`).join('; ') || 'none'}` : `credit memo ${cm.ref}: could not be read as a payment (${errText(pg)})`;
       const existing = rows.find(d => String(V(d, 'ReferenceNbr')) === ctx.invoiceRef && Number(V(d, 'AmountPaid') ?? 0) > 0.004);
       // Every field of an application row as Acumatica holds it (used to compare a row saved by hand with the one this tool sends).
       const dump = (d: any) => JSON.stringify(Object.fromEntries(Object.keys(d ?? {}).filter(k => !['id', 'rowNumber', 'note', 'custom', 'files', '_links', 'delete'].includes(k)).map(k => [k, V(d, k)]))).slice(0, 600);

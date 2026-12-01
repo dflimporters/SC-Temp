@@ -1,7 +1,7 @@
 // Run with: bun test supabase/functions/rc-check/logic.test.ts
 // Most fixtures are REAL invoices and RCs from the marked-up scans Scott supplied on 2026-11-30.
 import { describe, expect, test } from 'bun:test';
-import { analyse, cleanReading, extractInvoiceRef, mergePageLines, type Inputs, type InvLine, type PageLine, type RcLine, type Reading } from './logic.ts';
+import { analyse, cleanReading, extractInvoiceRef, fullCounts, mergePageLines, mergeReadings, summarise, type Inputs, type InvLine, type PageLine, type RcLine, type Reading } from './logic.ts';
 
 const L = (line_nbr: number, inventory_id: string, description: string, qty: number, unit_price: number): InvLine => ({ line_nbr, inventory_id, description, qty, unit_price });
 const R = (line_nbr: number, inventory_id: string, qty: number, unit_price: number, free = false): RcLine => ({ line_nbr, inventory_id, description: null, qty, unit_price, free });
@@ -293,5 +293,33 @@ describe('1062975: circled 49 beside 50 = 49 kept, credit 1', () => {
   test('cleanReading keeps circled_qty and merges it across two scans', () => {
     const c = cleanReading({ lines: [{ position: 1, printed_qty: 50, struck_through: false, ticked: false, handwritten_numbers: [], confidence: 'high', mark_description: '', circled_qty: 49 }, { position: 1, printed_qty: 50, struck_through: false, ticked: false, handwritten_numbers: [], confidence: 'high', mark_description: '' }] });
     expect(c.lines[0].circled_qty).toBe(49);
+  });
+});
+
+describe('batch helpers', () => {
+  const inv = [L(1, '10000678', 'Clean & White Bleach (475mlx24)', 50, 2400)];
+  const rcl = [R(1, '10000678', 1, 2400)];
+  const reading = rd([pl(1, { item_code: '10000678', printed_qty: 50, circled_qty: 49, handwritten_numbers: ['49'] })], { reason_written: 'Damaged' });
+  test('fullCounts uses the RC quantity for every line, so no count is needed and a clear check stays clear', () => {
+    expect(fullCounts(rcl)).toEqual({ l1: 1 });
+    const r = analyse(mk({ ref: '1062975', rc: 'C092503', total: 2760, tax: 360, inv, rcl, reading }), fullCounts(rcl));
+    expect(r.needs_counts).toBe(false);
+    expect(r.verdict).toBe('clear');
+    expect(r.totals.credit_estimate).toBe(2760);
+  });
+  test('summarise leaves out info notes and gives line amounts with tax', () => {
+    const r = analyse(mk({ ref: '1062975', rc: 'C092503', total: 2760, tax: 360, inv, rcl, reading }), fullCounts(rcl));
+    const s = summarise(r);
+    expect(s.issues).toEqual([]);
+    expect(s.lines).toEqual([{ name: 'Clean & White Bleach (475mlx24)', qty: 1, of: 50, amount: 2760, free: false }]);
+    expect(summarise(null).verdict).toBeNull();
+  });
+  test('mergeReadings joins two scans of one invoice: marks from either page count, reasons are joined', () => {
+    const a = rd([pl(1, { item_code: 'A', printed_qty: 5 }), pl(2, { item_code: 'B', printed_qty: 5 })], { reason_written: 'Damaged' });
+    const b = rd([pl(2, { item_code: 'B', printed_qty: 5, struck_through: true }), pl(3, { item_code: 'C', printed_qty: 2 })], { reason_written: 'Damaged', void_written: false });
+    const m = mergeReadings(a, b);
+    expect(m.lines.map(l => l.position)).toEqual([1, 2, 3]);
+    expect(m.lines[1].struck_through).toBe(true);
+    expect(m.reason_written).toBe('Damaged');
   });
 });

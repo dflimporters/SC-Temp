@@ -367,10 +367,10 @@ Deno.serve(async (req) => {
   const { data: ud, error: ue } = jwt ? await admin.auth.getUser(jwt) : { data: null, error: true } as any;
   if (ue || !ud?.user) return json({ ok: false, error: 'Please sign in again.' }, 401);
   const email = (ud.user.email ?? '').toLowerCase();
-  const { data: acc } = await admin.from('rc_access').select('email').eq('email', email).maybeSingle();
+  const { data: acc } = await admin.from('rc_access').select('email,display_name').eq('email', email).maybeSingle();
   if (!acc) return json({ ok: false, error: 'You do not have access.' }, 403);
   const { data: prof } = await admin.from('profiles').select('full_name').eq('id', ud.user.id).maybeSingle();
-  const who = (prof?.full_name ?? email) as string;
+  const who = (prof?.full_name ?? acc.display_name ?? email) as string;
   let p: any = {}; try { p = await req.json(); } catch { /* empty */ }
   const uuid = (x: unknown): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x);
   const upTo = STEPS.some(s => s[0] === p.up_to) ? p.up_to as StepKey : undefined;
