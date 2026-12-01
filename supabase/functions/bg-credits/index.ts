@@ -204,7 +204,7 @@ async function listAll() {
   return {
     live_enabled: isLive(), approve_endpoint: !!approveEndpoint(), approve_available: !!approve, history: hist, dup_days: DUP_DAYS,
     items: memos.map(m => ({ numbers: extractNumbers(m.badLines), no_number: extractNumbers(m.badLines).length === 0, dups: dupOf(m), ref: m.ref, status: m.status, customer_id: m.customerId, customer_name: names[m.customerId] ?? null, date: m.date, total: m.total, description: m.description,
-      bad_lines: m.badLines, line_count: m.lines.length, last_run: last[m.ref] ? { outcome: last[m.ref].outcome, message: last[m.ref].outcome === 'complete' ? null : last[m.ref].message, at: last[m.ref].finished_at ?? last[m.ref].started_at } : null })),
+      bad_lines: m.badLines, line_count: m.lines.length, lines: m.lines.slice(0, 60).map(l => ({ descr: l.descr, qty: l.qty, amount: l.amount })), last_run: last[m.ref] ? { outcome: last[m.ref].outcome, message: last[m.ref].outcome === 'complete' ? null : last[m.ref].message, at: last[m.ref].finished_at ?? last[m.ref].started_at } : null })),
     done,
   };
 }
