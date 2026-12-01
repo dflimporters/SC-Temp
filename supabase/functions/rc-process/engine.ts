@@ -55,7 +55,20 @@ const q = encodeURIComponent;
 const w = (v: unknown) => ({ value: v });
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
-const errText = (r: R) => `${r.status} ${typeof r.data === 'string' ? r.data : (r.data?.exceptionMessage ?? r.data?.message ?? JSON.stringify(r.data ?? '').slice(0, 160))}`.slice(0, 280);
+// Acumatica often answers with a generic message ("Operation failed") and puts the real reason in a nested field, so collect those too.
+const nestedReasons = (x: any, out: string[] = [], depth = 0): string[] => {
+  if (!x || typeof x !== 'object' || depth > 6) return out;
+  for (const [k, v] of Object.entries(x)) {
+    if ((k === 'error' || k === 'exceptionMessage' || k === 'innerException') && typeof v === 'string' && v.trim()) out.push(v.trim());
+    else if (v && typeof v === 'object') nestedReasons(v, out, depth + 1);
+  }
+  return out;
+};
+const errText = (r: R) => {
+  const base = `${r.status} ${typeof r.data === 'string' ? r.data : (r.data?.exceptionMessage ?? r.data?.message ?? JSON.stringify(r.data ?? '').slice(0, 160))}`;
+  const extra = [...new Set(nestedReasons(r.data))].filter(e => !base.includes(e)).slice(0, 3).join(' | ');
+  return (extra ? `${base} [${extra}]` : base).slice(0, 420);
+};
 class Waiting extends Error {}
 
 // The only writes the live connection may make. Anything else is refused in code, whatever the engine asks for.
