@@ -1,0 +1,204 @@
+// bg-credits
+// Bad Goods Credits: finds the credit memos in Acumatica's "Invoices and Memos" that have a line mentioning "bad" (Bad Goods ...)
+// and takes them through Remove hold -> Approve -> Release (not applied to an invoice), using engine.ts.
+//
+// Safety:
+//  - Live writes happen only when the secret RC_PROCESS_LIVE = 'on' (the same switch as the RC processing). Otherwise `run` only previews.
+//  - The connection can only make the exact writes allowed in engine.ts (writeAllowed); anything else is blocked in code.
+//  - The Approve action is the Invoice-entity approve action found in the custom endpoint named in RC_APPROVE_ENDPOINT (e.g. "DFL/1.0.001").
+//  - Every run is logged in bg_credit_runs.
+//
+// Who can call it: a signed-in user whose email is in public.rc_access (Scott and Jane).
+// Actions (POST JSON): me | list | run | discover
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { APPROVE_PATH, listMemos, processMemo, writeAllowed, STEPS, type Acu, type Outcome, type R, type StepLog } from './engine.ts';
+
+const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+const ACU = {
+  base: 'https://dflimporters.acumatica.com', version: '24.200.001',
+  // Same sign-in rule as rc-process and the back-order function: the ACU_LIVE_USERNAME / ACU_LIVE_PASSWORD pair if both are set,
+  // otherwise the ACU_SHIPVIA_USERNAME / ACU_SHIPVIA_PASSWORD pair. Always the LIVE company (ACU_LIVE_TENANT), never ACU_SHIPVIA_TENANT (TEST).
+  ...(Deno.env.get('ACU_LIVE_USERNAME') && Deno.env.get('ACU_LIVE_PASSWORD')
+    ? { username: Deno.env.get('ACU_LIVE_USERNAME')!, password: Deno.env.get('ACU_LIVE_PASSWORD')!, source: 'ACU_LIVE_USERNAME' }
+    : { username: Deno.env.get('ACU_SHIPVIA_USERNAME') ?? '', password: Deno.env.get('ACU_SHIPVIA_PASSWORD') ?? '', source: Deno.env.get('ACU_SHIPVIA_USERNAME') ? 'ACU_SHIPVIA_USERNAME' : 'none' }),
+  tenant: Deno.env.get('ACU_LIVE_TENANT') ?? '', gapMs: 300,
+};
+const isLive = () => Deno.env.get('RC_PROCESS_LIVE') === 'on';
+const approveEndpoint = (): string | null => { const r = Deno.env.get('RC_APPROVE_ENDPOINT') ?? ''; return /^[A-Za-z0-9_-]+\/[0-9.]+$/.test(r) ? r : null; };
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+type Raw = (method: string, path: string, body?: unknown) => Promise<{ status: number; ok: boolean; text: string; data: any; location: string | null; ms: number }>;
+
+// One Acumatica session: takes the shared lease, signs in, runs fn, always signs out and lets go of the lease.
+async function withAcu<T>(job: string, lease: 'required' | 'optional', fn: (raw: Raw) => Promise<T>): Promise<T> {
+  if (!ACU.username || !ACU.password || !ACU.tenant) throw new Error('Acumatica login is not set up (ACU_LIVE_USERNAME / ACU_LIVE_PASSWORD, or ACU_SHIPVIA_USERNAME / ACU_SHIPVIA_PASSWORD, plus ACU_LIVE_TENANT)');
+  if (lease === 'required' && /test|sandbox|dev/i.test(ACU.tenant)) throw new Error(`Refusing to write: the Acumatica tenant is "${ACU.tenant}", which is not the live company.`);
+  const holder = crypto.randomUUID();
+  const until = Date.now() + (lease === 'required' ? 60_000 : 6_000);
+  let leased = false;
+  for (;;) {
+    const { data, error } = await admin.rpc('acu_lease_take', { p_target: 'live', p_holder: holder, p_job: job });
+    if (error) throw new Error(`lease: ${error.message}`);
+    if (data) { leased = true; break; }
+    if (Date.now() > until) { if (lease === 'required') throw new Error('Acumatica is busy with another job (the dispatch queue). Try again in a minute.'); break; }
+    await sleep(lease === 'required' ? 2000 : 1000);
+  }
+  let cookie = ''; let last = 0; let renewed = Date.now();
+  const pace = async () => {
+    const wait = last + ACU.gapMs - Date.now(); if (wait > 0) await sleep(wait); last = Date.now();
+    if (leased && Date.now() - renewed > 40_000) { renewed = Date.now(); await admin.rpc('acu_lease_take', { p_target: 'live', p_holder: holder, p_job: job }); }
+  };
+  try {
+    await pace();
+    const login = await fetch(`${ACU.base}/entity/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ name: ACU.username, password: ACU.password, tenant: ACU.tenant }) });
+    if (!login.ok) throw new Error(`Acumatica sign-in failed (${login.status})`);
+    cookie = login.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
+    await login.body?.cancel();
+    const raw: Raw = async (method, path, body) => {
+      await pace();
+      const url = path.startsWith('http') ? path : path.startsWith('/entity/') ? `${ACU.base}${path}` : `${ACU.base}/entity/Default/${ACU.version}${path}`;
+      const t1 = Date.now();
+      const res = await fetch(url, { method, headers: { Cookie: cookie, Accept: 'application/json', 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+      const text = await res.text(); let data: any = null; try { data = text ? JSON.parse(text) : null; } catch { data = text.slice(0, 500); }
+      return { status: res.status, ok: res.ok, text, data, location: res.headers.get('Location'), ms: Date.now() - t1 };
+    };
+    try { return await fn(raw); }
+    finally { try { await pace(); const lo = await fetch(`${ACU.base}/entity/auth/logout`, { method: 'POST', headers: { Cookie: cookie } }); await lo.body?.cancel(); } catch { /* ignore */ } }
+  } finally { if (leased) await admin.rpc('acu_lease_drop', { p_target: 'live', p_holder: holder }); }
+}
+
+// The engine's view of Acumatica. Writes are limited to the allowlist; actions wait for long-running work to finish.
+function acuFor(raw: Raw, live: boolean, approvePath: () => string | null): Acu {
+  const asR = (r: { status: number; ok: boolean; data: any }): R => ({ status: r.status, ok: r.ok, data: r.data });
+  const guard = (kind: 'put' | 'action', path: string, body: unknown) => {
+    if (!live) throw new Error(`blocked: ${path} is a write and this is a preview`);
+    if (!writeAllowed(kind, path, body, approvePath())) throw new Error(`blocked: ${kind.toUpperCase()} ${path} is not one of the writes this tool may make`);
+  };
+  return {
+    get: async (p) => asR(await raw('GET', p)),
+    put: async (p, b) => { guard('put', p, b); return asR(await raw('PUT', p, b)); },
+    action: async (p, b) => {
+      guard('action', p, b);
+      const r = await raw('POST', p, b);
+      if (r.status === 200 || r.status === 204) return { status: r.status, ok: true, data: r.data };
+      if (r.status !== 202 || !r.location) return asR(r);
+      const end = Date.now() + 90_000;                         // 202 + Location while it runs, 204 when done
+      while (Date.now() < end) {
+        await sleep(350);
+        const pr = await raw('GET', r.location);
+        if (pr.status === 204 || pr.status === 200) return { status: 200, ok: true, data: pr.data };
+        if (pr.status !== 202) return asR(pr);
+      }
+      return { status: 408, ok: false, data: { message: 'Acumatica did not finish in time' } };
+    },
+  };
+}
+
+// The Approve action for Invoices and Memos in the custom endpoint (null if the admin has not added one yet).
+async function findApprovePath(raw: Raw): Promise<{ path: string | null; invoiceActions: string[] }> {
+  const ae = approveEndpoint(); if (!ae) return { path: null, invoiceActions: [] };
+  const r = await raw('GET', `/entity/${ae}/swagger.json`);
+  if (!r.ok) return { path: null, invoiceActions: [] };
+  let paths: string[] = []; try { paths = Object.keys(JSON.parse(r.text)?.paths ?? {}); } catch { /* ignore */ }
+  const invoiceActions = paths.filter(p => /^\/Invoice\/[A-Za-z]+$/.test(p));
+  const hit = invoiceActions.find(p => /Approve/i.test(p));
+  const full = hit ? `/entity/${ae}${hit}` : null;
+  return { path: full && APPROVE_PATH.test(full) ? full : null, invoiceActions };
+}
+
+const recentCutoff = () => new Date(Date.now() - 3 * 86_400_000).toISOString();
+
+// ------------------------------------------------------------------------------------------------
+async function listAll() {
+  const memos = await withAcu('bg-credits list', 'optional', async (raw) => listMemos(acuFor(raw, false, () => null)));
+  const refs = memos.map(m => m.ref);
+  const custIds = [...new Set(memos.map(m => m.customerId).filter(Boolean))];
+  const names: Record<string, string> = {};
+  if (custIds.length) { const { data } = await admin.from('invoices').select('customer_id,customer_name').in('customer_id', custIds).limit(2000); for (const r of data ?? []) if (r.customer_name && !names[r.customer_id]) names[r.customer_id] = r.customer_name; }
+  const last: Record<string, any> = {};
+  if (refs.length) { const { data } = await admin.from('bg_credit_runs').select('ref,outcome,message,started_at,finished_at').in('ref', refs).gte('started_at', recentCutoff()).order('started_at', { ascending: false }).limit(300); for (const r of data ?? []) if (!last[r.ref]) last[r.ref] = r; }
+  const { data: doneRows } = await admin.from('bg_credit_runs').select('ref,customer_id,customer_name,total,finished_at,by_name').eq('outcome', 'complete').gte('finished_at', recentCutoff()).order('finished_at', { ascending: false }).limit(60);
+  const seen = new Set<string>(); const done = (doneRows ?? []).filter(r => !seen.has(r.ref) && !!seen.add(r.ref));
+  return {
+    live_enabled: isLive(), approve_endpoint: !!approveEndpoint(),
+    items: memos.map(m => ({ ref: m.ref, status: m.status, customer_id: m.customerId, customer_name: names[m.customerId] ?? null, date: m.date, total: m.total, description: m.description,
+      bad_lines: m.badLines, line_count: m.lines.length, last_run: last[m.ref] ? { outcome: last[m.ref].outcome, message: last[m.ref].outcome === 'complete' ? null : last[m.ref].message, at: last[m.ref].finished_at ?? last[m.ref].started_at } : null })),
+    done,
+  };
+}
+
+async function runOne(ref: string, who: string) {
+  const live = isLive();
+  // One run per memo at a time.
+  const { data: busy } = await admin.from('bg_credit_runs').select('id').eq('ref', ref).is('finished_at', null).gte('started_at', new Date(Date.now() - 120_000).toISOString()).limit(1);
+  if (busy?.length) return { status: 'refused', message: 'This credit memo is already being processed. Wait a moment and look again.', steps: [] as StepLog[], memo: null, total_ms: 0, live_enabled: live } as Outcome & { live_enabled: boolean };
+  const { data: run } = await admin.from('bg_credit_runs').insert({ ref, by_name: who }).select('id').single();
+  let approve: string | null = null; let approveLooked = false;
+  let outcome: Outcome;
+  try {
+    outcome = await withAcu(`bg-credits ${ref}`, live ? 'required' : 'optional', async (raw) =>
+      processMemo(acuFor(raw, live, () => approve), ref, {
+        live,
+        getApprovePath: async () => { if (!approveLooked) { approveLooked = true; approve = (await findApprovePath(raw)).path; } return approve; },
+      }, async (steps) => { await admin.from('bg_credit_runs').update({ steps }).eq('id', run?.id); }));
+  } catch (e: any) {
+    outcome = { status: 'failed', message: String(e?.message ?? e).slice(0, 300), steps: [], memo: null, total_ms: 0 };
+  }
+  const m = outcome.memo;
+  await admin.from('bg_credit_runs').update({ finished_at: new Date().toISOString(), outcome: live ? outcome.status : 'preview', message: outcome.message, steps: outcome.steps, customer_id: m?.customerId ?? null, total: m?.total ?? null }).eq('id', run?.id);
+  if (m?.customerId) { const { data } = await admin.from('invoices').select('customer_name').eq('customer_id', m.customerId).limit(1); if (data?.[0]?.customer_name) await admin.from('bg_credit_runs').update({ customer_name: data[0].customer_name }).eq('id', run?.id); }
+  return { ...outcome, memo: m ? { ref: m.ref, status: m.status, total: m.total } : null, live_enabled: live } as any;
+}
+
+// Read-only setup check: what does Acumatica offer for Invoices and Memos, and what would be listed?
+async function discover(who: string) {
+  const out: any = { when: new Date().toISOString(), by: who, login: { username: ACU.username, source: ACU.source, tenant: ACU.tenant }, approve_endpoint: approveEndpoint() };
+  const started = Date.now();
+  await withAcu('bg-credits setup check', 'optional', async (raw) => {
+    const a = await findApprovePath(raw); out.invoice_actions = a.invoiceActions; out.approve_path = a.path;
+    const dflt = await raw('GET', `/entity/Default/${ACU.version}/swagger.json`);
+    if (dflt.ok) { try { out.default_invoice_actions = Object.keys(JSON.parse(dflt.text)?.paths ?? {}).filter(p => /^\/Invoice\/[A-Za-z]+$/.test(p)); } catch { /* ignore */ } }
+    const memos = await listMemos(acuFor(raw, false, () => null));
+    out.memos = { total: memos.length, by_status: Object.fromEntries(['On Hold', 'Pending Approval', 'Balanced'].map(s => [s, memos.filter(m => m.status === s).length])),
+      sample: memos.slice(0, 3).map(m => ({ ref: m.ref, status: m.status, customer: m.customerId, total: m.total, bad_lines: m.badLines })) };
+  });
+  out.total_ms = Date.now() - started;
+  const { data: row, error } = await admin.from('rc_probe').insert({ kind: 'bg_setup_1', created_by_name: who, data: out }).select('id').single();
+  if (error) throw new Error(`could not save the result: ${error.message}`);
+  return { id: row.id, summary: { login: out.login, approve_endpoint: out.approve_endpoint, approve_path: out.approve_path, invoice_actions: out.invoice_actions, memos: out.memos, total_ms: out.total_ms } };
+}
+
+// ------------------------------------------------------------------------------------------------
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return json({ ok: false, error: 'POST only' }, 405);
+  const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+  const { data: ud, error: ue } = jwt ? await admin.auth.getUser(jwt) : { data: null, error: true } as any;
+  if (ue || !ud?.user) return json({ ok: false, error: 'Please sign in again.' }, 401);
+  const email = (ud.user.email ?? '').toLowerCase();
+  const { data: acc } = await admin.from('rc_access').select('email,display_name').eq('email', email).maybeSingle();
+  if (!acc) return json({ ok: false, error: 'You do not have access to Bad Goods Credits.' }, 403);
+  const { data: prof } = await admin.from('profiles').select('full_name').eq('id', ud.user.id).maybeSingle();
+  const who = (prof?.full_name ?? acc.display_name ?? email) as string;
+  let p: any = {}; try { p = await req.json(); } catch { /* empty */ }
+  try {
+    switch (p.action) {
+      case 'me': return json({ ok: true, name: who, email, steps: STEPS.map(([key, label]) => ({ key, label })) });
+      case 'list': return json({ ok: true, ...(await listAll()) });
+      case 'run': {
+        if (typeof p.ref !== 'string' || !/^[A-Za-z0-9-]{3,20}$/.test(p.ref)) return json({ ok: false, error: 'Bad request' }, 400);
+        const out = await runOne(p.ref, who);
+        return json({ ok: true, ...out, note: isLive() ? undefined : 'Live processing is switched off, so this was a preview. Nothing was changed in Acumatica.' });
+      }
+      case 'discover': return json({ ok: true, ...(await discover(who)) });
+      default: return json({ ok: false, error: `unknown action ${p.action}` }, 400);
+    }
+  } catch (e: any) {
+    console.error('bg-credits', p.action, e);
+    return json({ ok: false, error: String(e?.message ?? e).slice(0, 300) }, 500);
+  }
+});
