@@ -357,7 +357,12 @@ async function doStep(key: StepKey, acu: Acu, ctx: Ctx, opts: Opts, st: State): 
       const dump = (d: any) => JSON.stringify(Object.fromEntries(Object.keys(d ?? {}).filter(k => !['id', 'rowNumber', 'note', 'custom', 'files', '_links', 'delete'].includes(k)).map(k => [k, V(d, k)]))).slice(0, 600);
       let payId: string | undefined = pay?.id;
       if (!existing) {
-        const pr = await acu.put('/Payment', { Type: w('Credit Memo'), ReferenceNbr: w(cm.ref), DocumentsToApply: [{ DocType: w('Invoice'), ReferenceNbr: w(ctx.invoiceRef), AmountPaid: w(amount) }] });
+        // The row Acumatica itself saves (checked on a real credit memo) also carries a write-off reason code and explicit zero write-off /
+        // cash-discount amounts; without them the row can be refused ("failed to commit the Adjustments row"). Try that row first, then the plain one.
+        const body = (row: Record<string, unknown>) => ({ Type: w('Credit Memo'), ReferenceNbr: w(cm.ref), DocumentsToApply: [row] });
+        const plain = { DocType: w('Invoice'), ReferenceNbr: w(ctx.invoiceRef), AmountPaid: w(amount) };
+        let pr = await acu.put('/Payment', body({ ...plain, CashDiscountTaken: w(0), BalanceWriteOff: w(0), WriteOffReasonCode: w('WRITEOFF') }));
+        if (!pr.ok && pr.status !== 403) pr = await acu.put('/Payment', body(plain));
         if (!pr.ok) throw new Error(pr.status === 403 ? `the API login has no access to Payments and Applications (${errText(pr)})` : `could not add the application (${errText(pr)}). ${state}`);
         payId = pr.data?.id;
       }   // else: the application to this invoice is already there but not released yet, so only release it
