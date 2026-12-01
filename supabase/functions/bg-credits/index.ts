@@ -114,7 +114,7 @@ const recentCutoff = () => new Date(Date.now() - 3 * 86_400_000).toISOString();
 
 // ------------------------------------------------------------------------------------------------
 async function listAll() {
-  const memos = await withAcu('bg-credits list', 'optional', async (raw) => listMemos(acuFor(raw, false, () => null)));
+  const { memos, approve } = await withAcu('bg-credits list', 'optional', async (raw) => ({ memos: await listMemos(acuFor(raw, false, () => null)), approve: (await findApprovePath(raw)).path }));
   const refs = memos.map(m => m.ref);
   const custIds = [...new Set(memos.map(m => m.customerId).filter(Boolean))];
   const names: Record<string, string> = {};
@@ -124,7 +124,7 @@ async function listAll() {
   const { data: doneRows } = await admin.from('bg_credit_runs').select('ref,customer_id,customer_name,total,finished_at,by_name').eq('outcome', 'complete').gte('finished_at', recentCutoff()).order('finished_at', { ascending: false }).limit(60);
   const seen = new Set<string>(); const done = (doneRows ?? []).filter(r => !seen.has(r.ref) && !!seen.add(r.ref));
   return {
-    live_enabled: isLive(), approve_endpoint: !!approveEndpoint(),
+    live_enabled: isLive(), approve_endpoint: !!approveEndpoint(), approve_available: !!approve,
     items: memos.map(m => ({ ref: m.ref, status: m.status, customer_id: m.customerId, customer_name: names[m.customerId] ?? null, date: m.date, total: m.total, description: m.description,
       bad_lines: m.badLines, line_count: m.lines.length, last_run: last[m.ref] ? { outcome: last[m.ref].outcome, message: last[m.ref].outcome === 'complete' ? null : last[m.ref].message, at: last[m.ref].finished_at ?? last[m.ref].started_at } : null })),
     done,
