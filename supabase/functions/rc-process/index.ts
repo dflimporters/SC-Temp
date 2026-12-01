@@ -213,7 +213,8 @@ function shapeOf(o: any, pick: string[]) {
 }
 async function discover(who: string) {
   const timings: Record<string, number | string> = {};
-  const out: any = { when: new Date().toISOString(), base: ACU.base, version: ACU.version, by: who, samples: {} as any, approve_endpoint: approveEndpoint() };
+  const loginSource = Deno.env.get('ACUMATICA_USERNAME') ? 'ACUMATICA_USERNAME' : Deno.env.get('ACU_LIVE_USERNAME') ? 'ACU_LIVE_USERNAME' : Deno.env.get('ACU_SHIPVIA_USERNAME') ? 'ACU_SHIPVIA_USERNAME' : 'none';
+  const out: any = { when: new Date().toISOString(), base: ACU.base, version: ACU.version, by: who, samples: {} as any, approve_endpoint: approveEndpoint(), login: { username: ACU.username, source: loginSource, tenant: ACU.tenant } };
   const started = Date.now();
   const E = `/entity/Default/${ACU.version}`;
   await withAcu('rc-process setup check', timings, 'optional', async (raw) => {
@@ -237,7 +238,7 @@ async function discover(who: string) {
   out.timings = timings; out.total_ms = Date.now() - started;
   const { data: row, error } = await admin.from('rc_probe').insert({ kind: 'setup_check_4', created_by_name: who, data: out }).select('id').single();
   if (error) throw new Error(`could not save the result: ${error.message}`);
-  return { id: row.id, summary: { spec_found: !!out.spec, approve_endpoint: approveEndpoint(), approve_endpoint_check: out.approve_endpoint_check ?? null, payment_access: out.samples.payment_access?.status, sales_invoice: out.samples.sales_invoice_c092512?.status, total_ms: out.total_ms } };
+  return { id: row.id, summary: { login: out.login, spec_found: !!out.spec, approve_endpoint: approveEndpoint(), approve_endpoint_check: out.approve_endpoint_check ?? null, payment_access: out.samples.payment_access?.status, sales_invoice: out.samples.sales_invoice_c092512?.status, total_ms: out.total_ms } };
 }
 
 // ------------------------------------------------------------------------------------------------
