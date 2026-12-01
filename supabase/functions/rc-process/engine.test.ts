@@ -11,7 +11,7 @@ const bad = (status: number, message: string): R => ({ status, ok: false, data: 
 
 class Sim implements Acu {
   calls: string[] = [];
-  approvalRequired = true; approveWorks = true; paymentForbidden = false; confirmFails = false; invoiceBalance = 1_000_000; rcHoldActionFails = false; blankCmDesc = false; autoApply = false;
+  approvalRequired = true; approveWorks = true; paymentForbidden = false; confirmFails = false; invoiceBalance = 1_000_000; rcHoldActionFails = false; blankCmDesc = false; autoApply = false; needsWriteOffCode = false;
   rc = { id: 'rc-1', nbr: 'C100', status: 'On Hold', wh: '71' };
   lines = [{ no: 1, item: 'A', qty: 5, price: 100 }, { no: 2, item: 'B', qty: 2, price: 0 }, { no: 3, item: 'C', qty: 3, price: 50 }];
   ships: any[] = []; cms: any[] = []; applied: any[] = [];
@@ -67,6 +67,7 @@ class Sim implements Acu {
     if (clean === '/Payment') {
       if (this.paymentForbidden) return bad(403, 'You have insufficient rights to access the Payment (AR302000) form.');
       const c = this.cms.find(x => x.ref === body.ReferenceNbr.value); if (!c) return bad(404, 'no such credit memo');
+      if (this.needsWriteOffCode && !body.DocumentsToApply?.[0]?.WriteOffReasonCode) return { status: 500, ok: false, data: { message: 'Operation failed', error: 'The system failed to commit the Adjustments row.' } };
       if (this.autoApply && c.pending) return { status: 500, ok: false, data: { message: 'Operation failed', error: 'The system failed to commit the Adjustments row.' } };
       c.pending = body.DocumentsToApply.map((d: any) => ({ ref: d.ReferenceNbr.value, amount: d.AmountPaid.value }));
       return ok({ id: 'pay-' + c.ref });
@@ -338,5 +339,22 @@ describe('a credit memo that Acumatica already applied to the invoice when it wa
     expect(out.status).toBe('failed');
     expect(out.message).toContain('The system failed to commit the Adjustments row.');
     expect(out.message).toContain('credit memo CM1: status Open');
+  });
+});
+
+describe('the application row', () => {
+  test('is sent with the write-off reason code and zero write-off / cash discount, like the row Acumatica saves', async () => {
+    const sim = new Sim(); sim.needsWriteOffCode = true;
+    const out = await runProcess(sim, ctxFor(FULL, FULL_EST), live());
+    expect(out.status).toBe('complete');
+    expect(sim.applied).toEqual([{ ref: '1062608', amount: FULL_EST }]);
+  });
+  test('falls back to the plain row if Acumatica refuses the enriched one', async () => {
+    const sim = new Sim(); const seen: any[] = [];
+    const orig = sim.put.bind(sim);
+    sim.put = async (p: string, b: any) => { if (p.split('?')[0] === '/Payment') { seen.push(b.DocumentsToApply[0]); if (b.DocumentsToApply[0].WriteOffReasonCode) return { status: 500, ok: false, data: { message: 'Operation failed' } }; } return orig(p, b); };
+    const out = await runProcess(sim, ctxFor(FULL, FULL_EST), live());
+    expect(out.status).toBe('complete');
+    expect(seen.length).toBe(2); expect(seen[1].WriteOffReasonCode).toBeUndefined();
   });
 });
