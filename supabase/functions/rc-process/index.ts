@@ -20,10 +20,10 @@ const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { sta
 
 const ACU = {
   base: 'https://dflimporters.acumatica.com', version: '24.200.001',
-  // The integration login with Edit rights to AR302000, SO301000, SO302000 and AR301000 (set up by the administrator) is preferred.
-  username: Deno.env.get('ACUMATICA_USERNAME') ?? Deno.env.get('ACU_LIVE_USERNAME') ?? Deno.env.get('ACU_SHIPVIA_USERNAME') ?? '',
-  password: Deno.env.get('ACUMATICA_PASSWORD') ?? Deno.env.get('ACU_LIVE_PASSWORD') ?? Deno.env.get('ACU_SHIPVIA_PASSWORD') ?? '',
-  tenant: Deno.env.get('ACU_LIVE_TENANT') ?? '', gapMs: 300,
+  // Signs in ONLY with the ACU_SHIPVIA_USERNAME / ACU_SHIPVIA_PASSWORD secrets (chosen by Scott); there is no fallback to any other login.
+  username: Deno.env.get('ACU_SHIPVIA_USERNAME') ?? '',
+  password: Deno.env.get('ACU_SHIPVIA_PASSWORD') ?? '',
+  tenant: Deno.env.get('ACU_SHIPVIA_TENANT') ?? Deno.env.get('ACU_LIVE_TENANT') ?? '', gapMs: 300,
 };
 // Read fresh on every request, so changing a secret takes effect immediately (no restart needed).
 const isLive = () => Deno.env.get('RC_PROCESS_LIVE') === 'on';
@@ -36,7 +36,7 @@ type Raw = (method: string, path: string, body?: unknown) => Promise<{ status: n
 
 // One Acumatica session: takes the shared lease, signs in, runs fn, always signs out and lets go of the lease.
 async function withAcu<T>(job: string, timings: Record<string, number | string>, lease: 'required' | 'optional', fn: (raw: Raw) => Promise<T>): Promise<T> {
-  if (!ACU.username || !ACU.password || !ACU.tenant) throw new Error('Acumatica login is not set up (ACU_LIVE_*)');
+  if (!ACU.username || !ACU.password || !ACU.tenant) throw new Error('Acumatica login is not set up (ACU_SHIPVIA_USERNAME / ACU_SHIPVIA_PASSWORD)');
   const holder = crypto.randomUUID();
   // Live runs WRITE, so they must hold the shared turn (wait up to a minute for the dispatch queue to finish).
   // Previews and the setup check only read, so they wait a few seconds and then read anyway.
@@ -213,7 +213,7 @@ function shapeOf(o: any, pick: string[]) {
 }
 async function discover(who: string) {
   const timings: Record<string, number | string> = {};
-  const loginSource = Deno.env.get('ACUMATICA_USERNAME') ? 'ACUMATICA_USERNAME' : Deno.env.get('ACU_LIVE_USERNAME') ? 'ACU_LIVE_USERNAME' : Deno.env.get('ACU_SHIPVIA_USERNAME') ? 'ACU_SHIPVIA_USERNAME' : 'none';
+  const loginSource = Deno.env.get('ACU_SHIPVIA_USERNAME') ? 'ACU_SHIPVIA_USERNAME' : 'none';
   const out: any = { when: new Date().toISOString(), base: ACU.base, version: ACU.version, by: who, samples: {} as any, approve_endpoint: approveEndpoint(), login: { username: ACU.username, source: loginSource, tenant: ACU.tenant } };
   const started = Date.now();
   const E = `/entity/Default/${ACU.version}`;
