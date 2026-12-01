@@ -353,6 +353,8 @@ async function doStep(key: StepKey, acu: Acu, ctx: Ctx, opts: Opts, st: State): 
       const rows: any[] = Array.isArray(pay?.DocumentsToApply) ? pay.DocumentsToApply : [];
       const state = pay ? `credit memo ${cm.ref}: status ${V(pay, 'Status')}, available J$${V(pay, 'AvailableBalance')}, applied J$${V(pay, 'AppliedToDocuments')}, application rows: ${rows.map(d => `${V(d, 'DocType')} ${V(d, 'ReferenceNbr')} J$${V(d, 'AmountPaid')}`).join('; ') || 'none'}` : `credit memo ${cm.ref}: could not be read as a payment (${errText(pg)})`;
       const existing = rows.find(d => String(V(d, 'ReferenceNbr')) === ctx.invoiceRef && Number(V(d, 'AmountPaid') ?? 0) > 0.004);
+      // Every field of an application row as Acumatica holds it (used to compare a row saved by hand with the one this tool sends).
+      const dump = (d: any) => JSON.stringify(Object.fromEntries(Object.keys(d ?? {}).filter(k => !['id', 'rowNumber', 'note', 'custom', 'files', '_links', 'delete'].includes(k)).map(k => [k, V(d, k)]))).slice(0, 600);
       let payId: string | undefined = pay?.id;
       if (!existing) {
         const pr = await acu.put('/Payment', { Type: w('Credit Memo'), ReferenceNbr: w(cm.ref), DocumentsToApply: [{ DocType: w('Invoice'), ReferenceNbr: w(ctx.invoiceRef), AmountPaid: w(amount) }] });
@@ -364,7 +366,7 @@ async function doStep(key: StepKey, acu: Acu, ctx: Ctx, opts: Opts, st: State): 
       st.cm = need(await findCm(acu, ctx, []), 'the credit memo');
       if (st.cm.balance > 0.004) throw new Error(`the credit memo still has a balance of J$${st.cm.balance} after applying J$${amount}. ${state}`);
       ctx.refs.applied = true;
-      return `applied J$${amount.toLocaleString('en-US')} to invoice ${ctx.invoiceRef}`;
+      return `applied J$${amount.toLocaleString('en-US')} to invoice ${ctx.invoiceRef}${existing ? ` (the application row was already saved: ${dump(existing)})` : ''}`;
     }
   }
 }
