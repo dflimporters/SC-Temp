@@ -117,7 +117,7 @@ async function findShip(acu: Acu, ctx: Ctx, statuses: string[]): Promise<Ship | 
 // A credit memo's Amount is empty until it is released, so before that take the total from the detail total plus tax, then the balance.
 const mapCm = (o: any): Cm => {
   const amount = Number(V(o, 'Amount') ?? 0), balance = Number(V(o, 'Balance') ?? 0), lines = Number(V(o, 'DetailTotal') ?? 0) + Number(V(o, 'TaxTotal') ?? 0);
-  return { id: o.id, ref: V(o, 'ReferenceNbr'), customer: String(V(o, 'CustomerID') ?? V(o, 'Customer') ?? ''), status: V(o, 'Status'), amount: amount > 0 ? amount : lines > 0 ? lines : balance, balance, description: String(V(o, 'Description') ?? ''),
+  return { id: o.id, ref: V(o, 'ReferenceNbr'), customer: String(V(o, 'CustomerID') ?? V(o, 'Customer') ?? ''), status: V(o, 'Status'), amount: amount > 0 ? amount : lines > 0 ? lines : balance, balance, description: typeof V(o, 'Description') === 'string' ? V(o, 'Description') : '',
     shipments: (Array.isArray(o.Details) ? o.Details : []).map((d: any) => String(V(d, 'ShipmentNbr') ?? '')).filter(Boolean),
     orders: (Array.isArray(o.Details) ? o.Details : []).map((d: any) => String(V(d, 'OrderNbr') ?? '')).filter(Boolean) };
 };
@@ -224,7 +224,7 @@ export async function runProcess(acu: Acu, ctx: Ctx, opts: Opts, onStep: (steps:
     } catch (e: any) {
       at(key).ms = Date.now() - t0;
       if (e instanceof Waiting) { at(key).status = 'waiting'; at(key).detail = e.message; await save(); return out('waiting', e.message); }
-      at(key).status = 'failed'; at(key).detail = String(e?.message ?? e).slice(0, 400); await save();
+      at(key).status = 'failed'; at(key).detail = String(e?.message ?? e).slice(0, 800); await save();
       return out('failed', `${at(key).label}: ${at(key).detail}`);
     }
     if (opts.upTo === key) return out('stopped', `Stopped after "${at(key).label}", as requested. Run again to continue.`);
@@ -346,12 +346,23 @@ async function doStep(key: StepKey, acu: Acu, ctx: Ctx, opts: Opts, st: State): 
       if (!inv) throw new Error(`invoice ${ctx.invoiceRef} was not found`);
       const amount = round2(Math.min(cm.balance, Number(V(inv, 'Balance') ?? 0)));
       if (!(amount > 0)) { ctx.refs.applied = 'skipped'; return `invoice ${ctx.invoiceRef} has no open balance, so the credit memo was left unapplied`; }
-      const pr = await acu.put('/Payment', { Type: w('Credit Memo'), ReferenceNbr: w(cm.ref), DocumentsToApply: [{ DocType: w('Invoice'), ReferenceNbr: w(ctx.invoiceRef), AmountPaid: w(amount) }] });
-      if (!pr.ok) throw new Error(pr.status === 403 ? `the API login has no access to Payments and Applications (${errText(pr)})` : `could not add the application (${errText(pr)})`);
-      const rr = await acu.action('/Payment/ReleasePayment', { entity: { id: pr.data?.id } });
-      if (!rr.ok) throw new Error(`could not release the application (${errText(rr)})`);
+      // What does Acumatica already hold for this credit memo? (A credit memo from an RC made with "Add Invoice" can be applied to its
+      // invoice automatically when it is released; adding a second application on top of that is refused.)
+      const pg = await acu.get(`/Payment?$filter=${q(`Type eq 'Credit Memo' and ReferenceNbr eq '${cm.ref}'`)}&$expand=DocumentsToApply&$top=1`);
+      const pay = pg.ok && Array.isArray(pg.data) ? pg.data[0] : null;
+      const rows: any[] = Array.isArray(pay?.DocumentsToApply) ? pay.DocumentsToApply : [];
+      const state = pay ? `credit memo ${cm.ref}: status ${V(pay, 'Status')}, available J$${V(pay, 'AvailableBalance')}, applied J$${V(pay, 'AppliedToDocuments')}, application rows: ${rows.map(d => `${V(d, 'DocType')} ${V(d, 'ReferenceNbr')} J$${V(d, 'AmountPaid')}`).join('; ') || 'none'}` : `credit memo ${cm.ref}: could not be read as a payment (${errText(pg)})`;
+      const existing = rows.find(d => String(V(d, 'ReferenceNbr')) === ctx.invoiceRef && Number(V(d, 'AmountPaid') ?? 0) > 0.004);
+      let payId: string | undefined = pay?.id;
+      if (!existing) {
+        const pr = await acu.put('/Payment', { Type: w('Credit Memo'), ReferenceNbr: w(cm.ref), DocumentsToApply: [{ DocType: w('Invoice'), ReferenceNbr: w(ctx.invoiceRef), AmountPaid: w(amount) }] });
+        if (!pr.ok) throw new Error(pr.status === 403 ? `the API login has no access to Payments and Applications (${errText(pr)})` : `could not add the application (${errText(pr)}). ${state}`);
+        payId = pr.data?.id;
+      }   // else: the application to this invoice is already there but not released yet, so only release it
+      const rr = await acu.action('/Payment/ReleasePayment', { entity: { id: payId } });
+      if (!rr.ok) throw new Error(`could not release the application (${errText(rr)}). ${state}`);
       st.cm = need(await findCm(acu, ctx, []), 'the credit memo');
-      if (st.cm.balance > 0.004) throw new Error(`the credit memo still has a balance of J$${st.cm.balance} after applying J$${amount}`);
+      if (st.cm.balance > 0.004) throw new Error(`the credit memo still has a balance of J$${st.cm.balance} after applying J$${amount}. ${state}`);
       ctx.refs.applied = true;
       return `applied J$${amount.toLocaleString('en-US')} to invoice ${ctx.invoiceRef}`;
     }
