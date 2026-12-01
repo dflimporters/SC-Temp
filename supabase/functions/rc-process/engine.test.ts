@@ -11,7 +11,7 @@ const bad = (status: number, message: string): R => ({ status, ok: false, data: 
 
 class Sim implements Acu {
   calls: string[] = [];
-  approvalRequired = true; approveWorks = true; paymentForbidden = false; confirmFails = false; invoiceBalance = 1_000_000; rcHoldActionFails = false; blankCmDesc = false; autoApply = false; needsWriteOffCode = false;
+  approvalRequired = true; approveWorks = true; paymentForbidden = false; confirmFails = false; invoiceBalance = 1_000_000; rcHoldActionFails = false; blankCmDesc = false; autoApply = false; needsWriteOffCode = false; blankPayFields = false;
   rc = { id: 'rc-1', nbr: 'C100', status: 'On Hold', wh: '71' };
   lines = [{ no: 1, item: 'A', qty: 5, price: 100 }, { no: 2, item: 'B', qty: 2, price: 0 }, { no: 3, item: 'C', qty: 3, price: 50 }];
   ships: any[] = []; cms: any[] = []; applied: any[] = [];
@@ -43,7 +43,7 @@ class Sim implements Acu {
     }
     if (p.startsWith('/Payment?')) {
       const ref = this.find(p, /ReferenceNbr eq '([^']+)'/); const c = this.cms.find(x => x.ref === ref); if (!c) return ok([]);
-      return ok([{ id: 'pay-' + c.ref, Status: w(c.status), AvailableBalance: w(c.balance), AppliedToDocuments: w(0),
+      return ok([{ id: 'pay-' + c.ref, Status: w(c.status), AvailableBalance: this.blankPayFields ? {} : w(c.balance), AppliedToDocuments: this.blankPayFields ? {} : w(0),
         DocumentsToApply: (c.pending ?? []).map((a: any) => ({ DocType: w('Invoice'), ReferenceNbr: w(a.ref), AmountPaid: w(a.amount) })) }]);
     }
     return bad(404, 'unknown GET ' + path);
@@ -356,5 +356,17 @@ describe('the application row', () => {
     const out = await runProcess(sim, ctxFor(FULL, FULL_EST), live());
     expect(out.status).toBe('complete');
     expect(seen.length).toBe(2); expect(seen[1].WriteOffReasonCode).toBeUndefined();
+  });
+});
+
+describe('blank Acumatica fields', () => {
+  test('a refused application reports the credit memo state without "[object Object]" when fields come back as {}', async () => {
+    const sim = new Sim(); sim.blankPayFields = true;
+    const orig = sim.put.bind(sim);
+    sim.put = async (p: string, b: any) => (p.split('?')[0] === '/Payment' ? { status: 500, ok: false, data: { message: 'Operation failed' } } : orig(p, b));
+    const out = await runProcess(sim, ctxFor(FULL, FULL_EST), live());
+    expect(out.status).toBe('failed');
+    expect(out.message).not.toContain('[object Object]');
+    expect(out.message).toContain('available J$0, applied J$0');
   });
 });

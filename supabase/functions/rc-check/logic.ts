@@ -384,3 +384,45 @@ export function analyse(inp: Inputs, counts: Record<string, number> = {}): Resul
     totals: { rc_total: rc?.order_total ?? null, credit_estimate: estimate, tax_rate: round2(taxRate * 1000) / 1000 },
   };
 }
+
+// ---------------------------------------------------------------------------
+// Batch helpers
+// ---------------------------------------------------------------------------
+// With no physical count step, the count is taken to be the RC quantity (the paper is checked against the RC by analyse()).
+export const fullCounts = (rcl: RcLine[] | null | undefined): Record<string, number> =>
+  Object.fromEntries((rcl ?? []).map(l => [`l${l.line_nbr}`, l.qty]));
+
+// Two readings of the same invoice (a second page or copy, scanned separately) become one reading.
+export function mergeReadings(a: Reading, b: Reading): Reading {
+  const rank = { good: 2, fair: 1, poor: 0 } as const;
+  const worst = rank[a.page_quality.legible] <= rank[b.page_quality.legible] ? a.page_quality : b.page_quality;
+  const join = (x?: string | null, y?: string | null) => { const parts = [x, y].filter(Boolean) as string[]; return parts.length ? [...new Set(parts)].join(' / ') : null; };
+  return {
+    document_type: a.document_type ?? b.document_type,
+    invoice_number: a.invoice_number ?? b.invoice_number,
+    invoice_number_confidence: confRank[a.invoice_number_confidence] >= confRank[b.invoice_number_confidence] ? a.invoice_number_confidence : b.invoice_number_confidence,
+    customer_name_on_page: a.customer_name_on_page ?? b.customer_name_on_page,
+    reason_written: join(a.reason_written, b.reason_written),
+    void_written: a.void_written === true || b.void_written === true,
+    page_quality: { legible: worst.legible, problems: [...new Set([...a.page_quality.problems, ...b.page_quality.problems])] },
+    lines: mergePageLines([...a.lines, ...b.lines].map(l => ({ ...l, handwritten_numbers: [...l.handwritten_numbers] }))),
+    handwritten_extra_lines: [...a.handwritten_extra_lines, ...b.handwritten_extra_lines],
+    general_notes: [...new Set([...a.general_notes, ...b.general_notes])],
+  };
+}
+
+// What a person needs to see about one check: who, how much, and only the problems that matter (no "info" notes).
+export type Summary = {
+  verdict: Result['verdict'] | null; credit_estimate: number | null;
+  lines: { name: string; qty: number; of: number; amount: number | null; free: boolean }[];
+  issues: { level: 'block' | 'review'; text: string; code: string }[];
+};
+export function summarise(result: Result | null | undefined): Summary {
+  if (!result) return { verdict: null, credit_estimate: null, lines: [], issues: [] };
+  const rate = result.totals?.tax_rate ?? 0;
+  return {
+    verdict: result.verdict, credit_estimate: result.totals?.credit_estimate ?? null,
+    lines: (result.lines ?? []).map(l => ({ name: l.description ?? l.inventory_id, qty: l.rc_qty, of: l.invoiced_qty, free: l.free, amount: l.rc_unit_price == null ? null : round2(l.rc_qty * l.rc_unit_price * (1 + rate)) })),
+    issues: (result.flags ?? []).filter(f => f.level !== 'info').map(f => ({ level: f.level as 'block' | 'review', text: f.text, code: f.code })),
+  };
+}
