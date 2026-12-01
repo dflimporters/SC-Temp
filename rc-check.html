@@ -132,14 +132,65 @@ async function start() {
 function navHtml() {
   return `<nav><button data-v="queue" class="${view==='queue'?'active':''}">Waiting RCs</button>
     <button data-v="scan" class="${view==='scan'?'active':''}">Scan invoice</button>
+    <button data-v="proc" class="${view==='proc'?'active':''}">Process</button>
     <button data-v="history" class="${view==='history'?'active':''}">History</button></nav>`;
 }
 function bindNav() { app.querySelectorAll('nav button').forEach(b => b.onclick = () => { scanRc = null; go(b.dataset.v); }); }
+let procTimer = null;
 async function go(v) {
-  view = v; setBar('');
+  view = v; setBar(''); clearTimeout(procTimer);
+  if (v === 'proc') return showProcess();
   if (v === 'queue') return showQueue();
   if (v === 'scan') return showScan();
   if (v === 'history') return showHistory();
+}
+
+// ---------- process tab (background queue) ----------
+const stepText = p => p && p.total ? `step ${Math.min(p.done + 1, p.total)} of ${p.total}${p.label ? ': ' + p.label : ''}` : 'starting…';
+async function showProcess(first = true) {
+  if (first) loading('Loading the processing queue…');
+  try {
+    const q = await procCall('queue_status');
+    if (view !== 'proc') return;
+    const it = q.items, c = q.counts;
+    const by = f => it.filter(f);
+    const running = by(i => i.process_status === 'running'), queued = by(i => i.process_status === 'queued');
+    const attention = by(i => ['failed', 'waiting', 'partial'].includes(i.process_status));
+    const ready = by(i => i.process_status == null && !i.blocked), done = by(i => i.process_status === 'done');
+    const readyTotal = ready.reduce((a, i) => a + i.credit_estimate, 0);
+    const mins = n => n <= 1 ? 'about a minute' : `about ${n} minutes`;
+    const row = (i, extra = '') => `<div class="card"><div class="row"><div><b>${esc(i.rc_nbr || 'no RC')}</b> <span class="muted">invoice ${esc(i.invoice_ref || '?')}</span></div><div>${money(i.credit_estimate)}</div></div>
+      <div class="muted">${esc(i.customer_name || '')}</div>${extra}</div>`;
+    const sec = (t, n) => n ? `<h2>${t} (${n})</h2>` : '';
+    let h = navHtml();
+    h += `<div class="card"><div class="row"><div><b>${c.running + c.queued ? `${c.running + c.queued} in the queue` : 'Nothing is running'}</b>
+      <div class="muted">${c.ready} ready · ${c.done} done recently · ${c.attention} need attention</div>
+      ${c.queued + c.running ? `<div class="muted">${mins(q.minutes_left || 1)} left, one at a time. You can close this page: the queue keeps going in the background.</div>` : ''}</div></div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+      <button class="primary" id="qAll" ${!q.live_enabled || !ready.length ? 'disabled' : ''}>Process all (${ready.length})</button>
+      ${c.queued ? '<button id="qStop">Stop the queue</button>' : ''}</div>
+      ${!q.live_enabled ? '<div class="err">Live processing is switched off, so nothing can be queued.</div>' : ''}
+      ${ready.length ? `<div class="muted" style="margin-top:8px">Each one takes about a minute: ${mins(Math.max(1, Math.ceil(ready.length * 55 / 60)))} for all ${ready.length}. Total credit ${money(readyTotal)}.</div>` : ''}</div>`;
+    h += sec('Running now', running.length) + running.map(i => row(i, `<div style="margin-top:6px"><span class="spinner"></span>${esc(stepText(i.progress))}</div>`)).join('');
+    h += sec('Waiting in the queue', queued.length) + queued.map((i, n) => row(i, `<div class="muted">#${n + 1} in line</div>`)).join('');
+    h += sec('Needs attention', attention.length) + attention.map(i => row(i, `<div class="flag ${i.process_status === 'failed' ? 'block' : 'review'}">${esc(i.message || (i.process_status === 'waiting' ? 'Waiting for an approval in Acumatica.' : 'Stopped part way.'))}</div>
+      <div style="display:flex;gap:8px;margin-top:6px"><button class="small primary" data-retry="${esc(i.check_id)}" ${q.live_enabled ? '' : 'disabled'}>Try again</button><button class="small" data-open="${esc(i.check_id)}">Open</button></div>`)).join('');
+    h += sec('Ready to process', ready.length) + ready.map(i => row(i, `<div style="margin-top:6px"><button class="small" data-open="${esc(i.check_id)}">Open</button></div>`)).join('');
+    h += sec('Done recently', done.length) + done.map(i => row(i, `<div class="muted">Done ${esc(when(i.processed_at))}</div>`)).join('');
+    if (!it.length) h += '<div class="card muted">Nothing to process. Confirm a check and it will show up here.</div>';
+    app.innerHTML = h; bindNav();
+    app.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openCheck(b.dataset.open));
+    const act = async (fn) => { try { await fn(); } catch (e) { fail(e); } showProcess(false); };
+    app.querySelectorAll('[data-retry]').forEach(b => b.onclick = () => act(() => procCall('queue', { check_ids: [b.dataset.retry] })));
+    const all = $('#qAll');
+    if (all) all.onclick = () => {
+      if (!confirm(`Process ${ready.length} RC${ready.length === 1 ? '' : 's'} in Acumatica now?\n\nTotal credit ${money(readyTotal)}.\nThis creates the receipts, shipments and credit memos, releases them and applies them to the invoices. It takes ${mins(Math.max(1, Math.ceil(ready.length * 55 / 60)))}, and keeps going if you close this page.`)) return;
+      all.disabled = true; act(() => procCall('queue'));
+    };
+    const stop = $('#qStop');
+    if (stop) stop.onclick = () => { if (confirm('Stop the queue? The one running now will finish; the rest go back to Ready.')) act(() => procCall('cancel_queue')); };
+    if (c.queued || c.running) procTimer = setTimeout(() => showProcess(false), 4000);
+  } catch (e) { if (view === 'proc') { app.innerHTML = navHtml() + `<div class="card err">${esc(e.message)}</div>`; bindNav(); } }
 }
 
 // ---------- queue ----------
@@ -249,7 +300,7 @@ function showChoice(r) {
     try { current = await api('attach_rc', { check_id: r.check_id, rc_nbr: b.dataset.pick }); showResult(); } catch (e) { fail(e); showChoice(r); }
   });
 }
-async function openCheck(id) { loading('Opening…'); try { current = await api('get', { check_id: id }); showResult(); } catch (e) { fail(e); go('queue'); } }
+async function openCheck(id) { clearTimeout(procTimer); view = 'result'; loading('Opening…'); try { current = await api('get', { check_id: id }); showResult(); } catch (e) { fail(e); go('queue'); } }
 
 // ---------- processing in Acumatica ----------
 async function procCall(action, extra = {}) {
