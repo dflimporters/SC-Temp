@@ -47,7 +47,7 @@ export type Outcome = { status: 'complete' | 'waiting' | 'stopped' | 'failed' | 
 
 type Rc = { id: string; status: string; hold: boolean };
 type Ship = { id: string; nbr: string; status: string; hold: boolean; controlQty: number; shippedQty: number; details: { id: string; line: number; orderLine: number; orderNbr: string; orderType: string | null; shipped: number }[] };
-type Cm = { id: string; ref: string; customer: string; status: string; amount: number; balance: number; description: string };
+type Cm = { id: string; ref: string; customer: string; status: string; amount: number; balance: number; description: string; shipments: string[]; orders: string[] };
 type State = { rc: Rc | null; ship: Ship | null; cm: Cm | null };
 
 const V = (o: any, k: string) => { const x = o?.[k]; return x && typeof x === 'object' && 'value' in x ? x.value : (x ?? null); };
@@ -104,7 +104,9 @@ async function findShip(acu: Acu, ctx: Ctx, statuses: string[]): Promise<Ship | 
 // A credit memo's Amount is empty until it is released, so before that take the total from the detail total plus tax, then the balance.
 const mapCm = (o: any): Cm => {
   const amount = Number(V(o, 'Amount') ?? 0), balance = Number(V(o, 'Balance') ?? 0), lines = Number(V(o, 'DetailTotal') ?? 0) + Number(V(o, 'TaxTotal') ?? 0);
-  return { id: o.id, ref: V(o, 'ReferenceNbr'), customer: String(V(o, 'CustomerID') ?? V(o, 'Customer') ?? ''), status: V(o, 'Status'), amount: amount > 0 ? amount : lines > 0 ? lines : balance, balance, description: String(V(o, 'Description') ?? '') };
+  return { id: o.id, ref: V(o, 'ReferenceNbr'), customer: String(V(o, 'CustomerID') ?? V(o, 'Customer') ?? ''), status: V(o, 'Status'), amount: amount > 0 ? amount : lines > 0 ? lines : balance, balance, description: String(V(o, 'Description') ?? ''),
+    shipments: (Array.isArray(o.Details) ? o.Details : []).map((d: any) => String(V(d, 'ShipmentNbr') ?? '')).filter(Boolean),
+    orders: (Array.isArray(o.Details) ? o.Details : []).map((d: any) => String(V(d, 'OrderNbr') ?? '')).filter(Boolean) };
 };
 // When the credit memo cannot be matched, say what WAS found so the problem can be seen.
 async function candidates(acu: Acu, ctx: Ctx): Promise<string> {
@@ -129,9 +131,11 @@ async function findCm(acu: Acu, ctx: Ctx, statuses: string[]): Promise<Cm | null
     return o ? mapCm(o) : null;
   }
   for (const st of statuses) {
-    const r = await acu.get(`/SalesInvoice?$filter=${q(`Type eq 'Credit Memo' and CustomerID eq '${ctx.customerId}' and Status eq '${st}'`)}`);
+    const r = await acu.get(`/SalesInvoice?$filter=${q(`Type eq 'Credit Memo' and CustomerID eq '${ctx.customerId}' and Status eq '${st}'`)}&$expand=Details`);
     if (!r.ok) throw new Error(`could not look for the credit memo (${errText(r)})`);
-    const hits = (Array.isArray(r.data) ? r.data : []).map(mapCm).filter(c => c.description.includes(ctx.invoiceRef) && Math.abs(c.amount - ctx.estimate) <= 0.05);
+    // Matched by the invoice number in its description, or (when the RC had no description) by the shipment / RC on its lines.
+    const mine = (c: Cm) => c.description.includes(ctx.invoiceRef) || (!!ctx.refs.shipment && c.shipments.includes(ctx.refs.shipment)) || c.orders.includes(ctx.rcNbr);
+    const hits = (Array.isArray(r.data) ? r.data : []).map(mapCm).filter(c => mine(c) && Math.abs(c.amount - ctx.estimate) <= 0.05);
     if (hits.length > 1) throw new Error(`more than one credit memo matches (${hits.map(h => h.ref).join(', ')}); check Acumatica by hand`);
     if (hits.length === 1) return hits[0];
   }
