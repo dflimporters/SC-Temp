@@ -1,6 +1,6 @@
 // Run with: bun test supabase/functions/bg-credits/engine.test.ts
 import { describe, expect, test } from 'bun:test';
-import { isBadText, listMemos, mapMemo, processMemo, writeAllowed, APPROVE_PATH, type Acu, type R } from './engine.ts';
+import { extractNumbers, findConflicts, halfMonthWindows, readWindow, isBadText, listMemos, mapMemo, processMemo, writeAllowed, APPROVE_PATH, type Acu, type R } from './engine.ts';
 
 const w = (v: unknown) => ({ value: v });
 const ok = (data: any): R => ({ status: 200, ok: true, data });
@@ -134,5 +134,70 @@ describe('the write allowlist', () => {
     expect(APPROVE_PATH.test('/entity/DFL/1.0.001/Invoice/ARInvApprove')).toBe(true);
     expect(APPROVE_PATH.test('/entity/DFL/1.0.001/Invoice/ReleaseInvoice')).toBe(false);
     expect(APPROVE_PATH.test('/entity/DFL/1.0.001/SalesInvoice/Approve')).toBe(false);
+  });
+});
+
+describe('the number after Bad Goods', () => {
+  test('is found in every format in use, and dates, years and short numbers are not numbers', () => {
+    expect(extractNumbers(['Bad Goods: 40101-Sept 01,2026'])).toEqual(['40101']);
+    expect(extractNumbers(['Bad goods #35488 16/06/25'])).toEqual(['35488']);
+    expect(extractNumbers(['Bad Goods#97130847'])).toEqual(['97130847']);
+    expect(extractNumbers(['BAD GOODS #32835 10/06/25', 'BAD GOODS'])).toEqual(['32835']);
+    expect(extractNumbers(['Bad  Goods 040103'])).toEqual(['40103']);
+    expect(extractNumbers(['Bad Goods: 40100', 'Bad Goods: 40101'])).toEqual(['40100', '40101']);
+    expect(extractNumbers(['BAD GOODS', 'Bad goods 16/06/25', 'Bad Goods 12', 'Ol Timez Mackerel', 'Bad Goods: 2026-09-01'])).toEqual([]);
+  });
+});
+
+describe('no two Bad Goods memos with the same number within 2 years', () => {
+  const row = (ref: string, date: string, numbers: string[]) => ({ ref, date, numbers });
+  test('a repeat inside two years is a conflict, outside two years is not, and a memo never conflicts with itself', () => {
+    const self = row('C2', '2026-12-01', ['40103']);
+    const others = [row('C1', '2026-03-01', ['40103']), row('C0', '2024-01-01', ['40103']), row('C9', '2026-02-01', ['99999']), row('C2', '2026-12-01', ['40103'])];
+    const c = findConflicts(self, others);
+    expect(c.map(x => x.ref)).toEqual(['C1']);
+    expect(c[0].number).toBe('40103');
+  });
+  test('works both ways around: an older pending memo conflicts with a newer one', () => {
+    expect(findConflicts(row('C1', '2025-01-10', ['500']), [row('C7', '2026-12-01', ['500'])]).length).toBe(1);
+    expect(findConflicts(row('C1', '2023-01-10', ['500']), [row('C7', '2026-12-01', ['500'])]).length).toBe(0);
+  });
+});
+
+describe('the precheck', () => {
+  test('a memo the precheck objects to is refused and nothing is written', async () => {
+    const sim = new Sim([memo()]);
+    const out = await processMemo(sim, 'C092536', { live: true, getApprovePath: async () => APPROVE, precheck: async () => 'The number 40101 is also on C1.' });
+    expect(out.status).toBe('refused'); expect(out.message).toContain('40101'); expect(sim.writes).toEqual([]);
+  });
+  test('a precheck that cannot run stops the memo as failed, nothing written; a precheck with no objection lets it through', async () => {
+    const a = new Sim([memo()]);
+    const oa = await processMemo(a, 'C092536', { live: true, getApprovePath: async () => APPROVE, precheck: async () => { throw new Error('db down'); } });
+    expect(oa.status).toBe('failed'); expect(a.writes).toEqual([]);
+    const b = new Sim([memo()]);
+    expect((await processMemo(b, 'C092536', { live: true, getApprovePath: async () => APPROVE, precheck: async () => null })).status).toBe('complete');
+  });
+});
+
+describe('the history scan windows', () => {
+  test('half-month windows from the first one that covers the start up to the one containing today, newest first', () => {
+    const w = halfMonthWindows('2026-12-01', 40);
+    expect(w[0]).toEqual({ from: '2026-12-01', to: '2026-12-16' });
+    expect(w[1]).toEqual({ from: '2026-11-16', to: '2026-12-01' });
+    expect(w[w.length - 1]).toEqual({ from: '2026-10-16', to: '2026-11-01' });
+    for (let i = 1; i < w.length; i++) expect(w[i].to).toBe(w[i - 1].from);          // no gaps, no overlaps
+  });
+  test('three years is about 72 windows and spans the year end', () => {
+    const w = halfMonthWindows('2026-12-20', 1100);
+    expect(w.length).toBeGreaterThan(68); expect(w.length).toBeLessThan(76);
+    expect(w[0]).toEqual({ from: '2026-12-16', to: '2027-01-01' });
+    expect(w.some(x => x.from === '2025-12-16' && x.to === '2026-01-01')).toBe(true);
+  });
+  test('readWindow asks Acumatica for credit memos in the window and returns all of them (not only bad ones)', async () => {
+    let asked = '';
+    const acu: any = { get: async (p: string) => { asked = decodeURIComponent(p); return { status: 200, ok: true, data: [new Sim([memo(), memo({ id: 'x', ref: 'C2', descr: ['Plain'] })]).obj(memo()), new Sim([]).obj(memo({ ref: 'C2', descr: ['Plain'] }))] }; } };
+    const out = await readWindow(acu, '2026-11-01', '2026-11-16');
+    expect(asked).toContain("Date ge datetimeoffset'2026-11-01T00:00:00Z'"); expect(asked).toContain("Date lt datetimeoffset'2026-11-16T00:00:00Z'");
+    expect(out.length).toBe(2);
   });
 });

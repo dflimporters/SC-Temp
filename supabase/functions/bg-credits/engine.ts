@@ -23,6 +23,37 @@ const RELEASED = ['Open', 'Closed'];
 
 export const isBadText = (s: unknown): boolean => typeof s === 'string' && /bad/i.test(s);
 
+// The number written after the words "Bad Goods" ("Bad Goods: 40101-Sept 01,2026" -> 40101, "Bad goods #35488 16/06/25" -> 35488,
+// "Bad Goods#97130847" -> 97130847). At least 3 digits; a date such as 16/06/25 or a year is not a number. Leading zeros are dropped.
+export function extractNumbers(lines: string[]): string[] {
+  const out = new Set<string>();
+  for (const l of lines) {
+    const re = /bad\s*goods?\s*(?:no\.?|number|nbr)?\s*[:#\-]*\s*#?\s*(\d{3,})(?![\d\/])/gi;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(l))) {
+      const nxt = l[re.lastIndex];
+      if (/^(19|20)\d\d$/.test(m[1]) && (nxt === '-' || nxt === '/')) continue;       // a year at the start of a date
+      out.add(m[1].replace(/^0+/, '') || '0');
+    }
+  }
+  return [...out];
+}
+
+// No two Bad Goods credit memos may carry the same number within 2 years of each other.
+export const DUP_DAYS = 730;
+export type NumRow = { ref: string; date: string | null; numbers: string[]; status?: string | null };
+export type Conflict = { ref: string; date: string | null; number: string; status: string | null };
+export function findConflicts(self: { ref: string; date: string | null; numbers: string[] }, others: NumRow[], days = DUP_DAYS): Conflict[] {
+  const out: Conflict[] = [];
+  for (const o of others) {
+    if (o.ref === self.ref) continue;
+    const shared = o.numbers.filter(n => self.numbers.includes(n)); if (!shared.length) continue;
+    if (self.date && o.date && Math.abs(Date.parse(self.date) - Date.parse(o.date)) / 86_400_000 > days) continue;
+    for (const n of shared) out.push({ ref: o.ref, date: o.date, number: n, status: o.status ?? null });
+  }
+  return out;
+}
+
 // Acumatica sends a blank field as {} (no value); that must read as null, never as an object that prints "[object Object]".
 const V = (o: any, k: string) => { const x = o?.[k]; if (x && typeof x === 'object') return 'value' in x && (x.value === null || typeof x.value !== 'object') ? x.value : null; return x ?? null; };
 const q = encodeURIComponent;
@@ -97,7 +128,7 @@ export async function readMemo(acu: Acu, ref: string): Promise<Memo | null> {
 
 export type StepLog = { step: StepKey; label: string; status: 'pending' | 'done' | 'ran' | 'next' | 'waiting' | 'failed'; ms?: number; detail?: string };
 export type Outcome = { status: 'complete' | 'waiting' | 'failed' | 'refused' | 'preview'; message: string; steps: StepLog[]; memo: Memo | null; total_ms: number };
-export type Opts = { live: boolean; getApprovePath: () => Promise<string | null> };
+export type Opts = { live: boolean; getApprovePath: () => Promise<string | null>; precheck?: (memo: Memo) => Promise<string | null> };   // precheck: a reason to leave the memo alone, or null
 
 export async function processMemo(acu: Acu, ref: string, opts: Opts, onStep: (steps: StepLog[]) => void | Promise<void> = () => {}): Promise<Outcome> {
   const t00 = Date.now();
@@ -108,6 +139,11 @@ export async function processMemo(acu: Acu, ref: string, opts: Opts, onStep: (st
   try { memo = await readMemo(acu, ref); } catch (e: any) { return out('failed', String(e?.message ?? e)); }
   if (!memo) return out('refused', `Credit memo ${ref} was not found in Acumatica.`);
   if (!memo.badLines.length) return out('refused', `Credit memo ${ref} has no line mentioning "bad", so it is not a Bad Goods credit and was left alone.`);
+  if (opts.precheck) {
+    let why: string | null = null;
+    try { why = await opts.precheck(memo); } catch (e: any) { return out('failed', `could not check the Bad Goods number (${String(e?.message ?? e).slice(0, 200)})`); }
+    if (why) return out('refused', why);
+  }
 
   const refresh = async () => { const m = await readMemo(acu, ref); if (!m) throw new Error('the credit memo disappeared'); memo = m; return m; };
   const markDoneBefore = (key: StepKey) => { for (const [k] of STEPS) { if (k === key) break; if (at(k).status === 'pending') at(k).status = 'done'; } };
@@ -153,4 +189,28 @@ export async function processMemo(acu: Acu, ref: string, opts: Opts, onStep: (st
     }
   }
   return out('failed', `Credit memo ${ref} did not reach Released after several steps. Check it in Acumatica.`);
+}
+
+// ---------------------------------------------------------------------------
+// History scan: every credit memo of the last few years is read in half-month windows so a reused number can be caught.
+// ---------------------------------------------------------------------------
+// Half-month windows [from, to) from `daysBack` days ago up to the one containing today, newest first.
+export function halfMonthWindows(today: string, daysBack: number): { from: string; to: string }[] {
+  const t = new Date(today + 'T00:00:00Z'); const start = new Date(t.getTime() - daysBack * 86_400_000);
+  let y = start.getUTCFullYear(), m = start.getUTCMonth(), half = start.getUTCDate() >= 16 ? 1 : 0;
+  const iso = (d: Date) => d.toISOString().slice(0, 10); const out: { from: string; to: string }[] = [];
+  for (;;) {
+    const from = new Date(Date.UTC(y, m, half ? 16 : 1)); const to = half ? new Date(Date.UTC(y, m + 1, 1)) : new Date(Date.UTC(y, m, 16));
+    if (from.getTime() > t.getTime()) break;
+    out.push({ from: iso(from), to: iso(to) });
+    if (half) { m++; half = 0; if (m > 11) { m = 0; y++; } } else half = 1;
+  }
+  return out.reverse();
+}
+// All credit memos (any status) dated in [from, to).
+export async function readWindow(acu: Acu, from: string, to: string): Promise<Memo[]> {
+  const f = `Type eq 'Credit Memo' and Date ge datetimeoffset'${from}T00:00:00Z' and Date lt datetimeoffset'${to}T00:00:00Z'`;
+  const r = await acu.get(`/Invoice?$filter=${q(f)}&$expand=Details`);
+  if (!r.ok) throw new Error(`could not read the credit memos dated ${from} to ${to} (${errText(r)})`);
+  return (Array.isArray(r.data) ? r.data : []).map(mapMemo).filter(m => m.type === 'Credit Memo');
 }

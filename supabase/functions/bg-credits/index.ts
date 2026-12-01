@@ -9,9 +9,11 @@
 //  - Every run is logged in bg_credit_runs.
 //
 // Who can call it: a signed-in user whose email is in public.rc_access (Scott and Jane).
+// No two Bad Goods credit memos may carry the same number (the number after "Bad Goods") within 2 years. A background history scan reads every
+// credit memo of the last 3 years into bg_credit_numbers; memos whose number repeats are flagged in the list and refused when processed.
 // Actions (POST JSON): me | list | run | queue | queue_status | cancel_queue | discover   (and 'work', which only the scheduled job may call)
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { APPROVE_PATH, listMemos, processMemo, writeAllowed, STEPS, type Acu, type Outcome, type R, type StepLog } from './engine.ts';
+import { APPROVE_PATH, extractNumbers, findConflicts, halfMonthWindows, listMemos, processMemo, readWindow, writeAllowed, DUP_DAYS, STEPS, type Acu, type Memo, type NumRow, type Outcome, type R, type StepLog } from './engine.ts';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
@@ -113,8 +115,84 @@ async function findApprovePath(raw: Raw): Promise<{ path: string | null; invoice
 const recentCutoff = () => new Date(Date.now() - 3 * 86_400_000).toISOString();
 
 // ------------------------------------------------------------------------------------------------
+// History scan + duplicate numbers
+// ------------------------------------------------------------------------------------------------
+const HISTORY_DAYS = 1100;                                   // about 3 years, so even an old pending memo can be compared with the 2 years around it
+const jmToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Jamaica' }).format(new Date());
+
+async function ensureWindows() {
+  const wins = halfMonthWindows(jmToday(), HISTORY_DAYS);
+  await admin.from('bg_harvest_windows').upsert(wins.map(w => ({ from_date: w.from, to_date: w.to })), { onConflict: 'from_date', ignoreDuplicates: true });
+  // the two newest windows change all the time, so they are read again when older than 30 minutes
+  await admin.from('bg_harvest_windows').update({ done_at: null }).in('from_date', wins.slice(0, 2).map(w => w.from)).lt('done_at', new Date(Date.now() - 30 * 60_000).toISOString());
+}
+async function historyStatus() {
+  const [t, never, todo, err] = await Promise.all([
+    admin.from('bg_harvest_windows').select('from_date', { count: 'exact', head: true }),
+    admin.from('bg_harvest_windows').select('from_date', { count: 'exact', head: true }).is('memos', null),
+    admin.from('bg_harvest_windows').select('from_date', { count: 'exact', head: true }).is('done_at', null),
+    admin.from('bg_harvest_windows').select('error').not('error', 'is', null).order('attempted_at', { ascending: false }).limit(1),
+  ]);
+  const total = t.count ?? 0, missing = never.count ?? 0;
+  return { total, done: total - missing, complete: total > 0 && missing === 0, working: (todo.count ?? 0) > 0, error: err.data?.[0]?.error ?? null };
+}
+const numberRow = (m: Memo) => ({ ref: m.ref, doc_date: m.date, status: m.status, customer_id: m.customerId, numbers: extractNumbers(m.badLines), bad_lines: m.badLines.slice(0, 10), scanned_at: new Date().toISOString() });
+
+// Reads windows that are still to do (newest first) until the time budget is used; each window is written to bg_credit_numbers.
+async function harvestStep(budgetMs: number, holder: string): Promise<void> {
+  if (budgetMs < 15_000) return;
+  const t0 = Date.now();
+  const { data: pending } = await admin.from('bg_harvest_windows').select('from_date,to_date').is('done_at', null).order('from_date', { ascending: false }).limit(80);
+  if (!pending?.length) return;
+  await withAcu('bg-credits history', 'optional', async (raw) => {
+    const acu = acuFor(raw, false, () => null);
+    for (const w of pending) {
+      if (Date.now() - t0 > budgetMs) break;
+      await refreshWorkerLock(holder);
+      try {
+        const memos = await readWindow(acu, w.from_date, w.to_date);
+        const bad = memos.filter(m => m.badLines.length);
+        if (bad.length) await admin.from('bg_credit_numbers').upsert(bad.map(numberRow), { onConflict: 'ref' });
+        // memos in this window that are no longer (or never were) bad-goods memos must not stay in the table
+        let del = admin.from('bg_credit_numbers').delete().gte('doc_date', w.from_date).lt('doc_date', w.to_date);
+        if (bad.length) del = del.not('ref', 'in', `(${bad.map(m => m.ref).join(',')})`);
+        await del;
+        await admin.from('bg_harvest_windows').update({ done_at: new Date().toISOString(), attempted_at: new Date().toISOString(), memos: memos.length, bad_memos: bad.length, error: null }).eq('from_date', w.from_date);
+      } catch (e: any) {
+        await admin.from('bg_harvest_windows').update({ attempted_at: new Date().toISOString(), error: String(e?.message ?? e).slice(0, 400) }).eq('from_date', w.from_date);
+        break;                                   // something is wrong with the reads; try again on the next run rather than hammering Acumatica
+      }
+    }
+  });
+}
+
+// Duplicate numbers for each memo: other memos (from the scanned history and from the current list) that carry the same number within 2 years.
+async function duplicatesFor(memos: Memo[]) {
+  const nums = [...new Set(memos.flatMap(m => extractNumbers(m.badLines)))];
+  const rows = new Map<string, NumRow>();
+  if (nums.length) {
+    const { data } = await admin.from('bg_credit_numbers').select('ref,doc_date,numbers,status').overlaps('numbers', nums).limit(5000);
+    for (const r of data ?? []) rows.set(r.ref, { ref: r.ref, date: r.doc_date, numbers: r.numbers, status: r.status });
+  }
+  for (const m of memos) rows.set(m.ref, { ref: m.ref, date: m.date, numbers: extractNumbers(m.badLines), status: m.status });     // the live list is more current than the table
+  const all = [...rows.values()];
+  return (m: Memo) => findConflicts({ ref: m.ref, date: m.date, numbers: extractNumbers(m.badLines) }, all);
+}
+const dupMessage = (c: { ref: string; date: string | null; number: string }) =>
+  `Bad Goods number ${c.number} is also on credit memo ${c.ref}${c.date ? ' (' + c.date + ')' : ''}. The same number cannot be used twice within 2 years. Fix the number on the memo in Acumatica, then refresh.`;
+
+async function requireHistory() {
+  const h = await historyStatus();
+  if (!h.complete) throw new Error(`Still checking the last 3 years of credit memos for repeated Bad Goods numbers (${h.done} of ${h.total} periods done). Try again in a few minutes.${h.error ? ' Last problem: ' + h.error : ''}`);
+}
+
+// ------------------------------------------------------------------------------------------------
 async function listAll() {
+  await ensureWindows();
   const { memos, approve } = await withAcu('bg-credits list', 'optional', async (raw) => ({ memos: await listMemos(acuFor(raw, false, () => null)), approve: (await findApprovePath(raw)).path }));
+  const dupOf = await duplicatesFor(memos);
+  const hist = await historyStatus();
+  if (!hist.complete || hist.working) background(workQueue());
   const refs = memos.map(m => m.ref);
   const custIds = [...new Set(memos.map(m => m.customerId).filter(Boolean))];
   const names: Record<string, string> = {};
@@ -124,8 +202,8 @@ async function listAll() {
   const { data: doneRows } = await admin.from('bg_credit_runs').select('ref,customer_id,customer_name,total,finished_at,by_name').eq('outcome', 'complete').gte('finished_at', recentCutoff()).order('finished_at', { ascending: false }).limit(60);
   const seen = new Set<string>(); const done = (doneRows ?? []).filter(r => !seen.has(r.ref) && !!seen.add(r.ref));
   return {
-    live_enabled: isLive(), approve_endpoint: !!approveEndpoint(), approve_available: !!approve,
-    items: memos.map(m => ({ ref: m.ref, status: m.status, customer_id: m.customerId, customer_name: names[m.customerId] ?? null, date: m.date, total: m.total, description: m.description,
+    live_enabled: isLive(), approve_endpoint: !!approveEndpoint(), approve_available: !!approve, history: hist, dup_days: DUP_DAYS,
+    items: memos.map(m => ({ numbers: extractNumbers(m.badLines), no_number: extractNumbers(m.badLines).length === 0, dups: dupOf(m), ref: m.ref, status: m.status, customer_id: m.customerId, customer_name: names[m.customerId] ?? null, date: m.date, total: m.total, description: m.description,
       bad_lines: m.badLines, line_count: m.lines.length, last_run: last[m.ref] ? { outcome: last[m.ref].outcome, message: last[m.ref].outcome === 'complete' ? null : last[m.ref].message, at: last[m.ref].finished_at ?? last[m.ref].started_at } : null })),
     done,
   };
@@ -136,9 +214,17 @@ type ApproveCache = { path: string | null; looked: boolean };
 async function runWith(raw: Raw, ref: string, who: string, live: boolean, cache: ApproveCache): Promise<Outcome> {
   const { data: run } = await admin.from('bg_credit_runs').insert({ ref, by_name: who }).select('id').single();
   let outcome: Outcome;
+  // The number after "Bad Goods" must not repeat within 2 years: checked against the scanned history at the moment of processing.
+  const precheck = async (m: Memo): Promise<string | null> => {
+    await admin.from('bg_credit_numbers').upsert(numberRow(m), { onConflict: 'ref' });
+    const nums = extractNumbers(m.badLines); if (!nums.length) return null;
+    const { data } = await admin.from('bg_credit_numbers').select('ref,doc_date,numbers,status').overlaps('numbers', nums).neq('ref', m.ref).limit(200);
+    const c = findConflicts({ ref: m.ref, date: m.date, numbers: nums }, (data ?? []).map(r => ({ ref: r.ref, date: r.doc_date, numbers: r.numbers, status: r.status })));
+    return c.length ? dupMessage(c[0]) : null;
+  };
   try {
     outcome = await processMemo(acuFor(raw, live, () => cache.path), ref, {
-      live,
+      live, precheck,
       getApprovePath: async () => { if (!cache.looked) { cache.looked = true; cache.path = (await findApprovePath(raw)).path; } return cache.path; },
     }, async (steps) => { await admin.from('bg_credit_runs').update({ steps }).eq('id', run?.id); });
   } catch (e: any) {
@@ -152,6 +238,7 @@ async function runWith(raw: Raw, ref: string, who: string, live: boolean, cache:
 
 async function runOne(ref: string, who: string) {
   const live = isLive();
+  if (live) await requireHistory();
   // One run per memo at a time.
   const { data: busy } = await admin.from('bg_credit_runs').select('id').eq('ref', ref).is('finished_at', null).gte('started_at', new Date(Date.now() - 120_000).toISOString()).limit(1);
   if (busy?.length) return { status: 'refused', message: 'This credit memo is already being processed. Wait a moment and look again.', steps: [] as StepLog[], memo: null, total_ms: 0, live_enabled: live } as Outcome & { live_enabled: boolean };
@@ -184,25 +271,28 @@ const dropWorkerLock = (holder: string) => admin.from('bg_worker').update({ lock
 async function workQueue(): Promise<void> {
   const holder = crypto.randomUUID();
   if (!(await takeWorkerLock(holder))) return;
+  const t0 = Date.now();
   try {
     await admin.from('bg_credit_queue').update({ status: 'queued', started_at: null }).eq('status', 'running').lt('started_at', new Date(Date.now() - STALE_RUN_MS).toISOString());
     const { count } = await admin.from('bg_credit_queue').select('ref', { count: 'exact', head: true }).eq('status', 'queued');
-    if (!count || !isLive()) return;
-    const t0 = Date.now(); const cache: ApproveCache = { path: null, looked: false };
-    await withAcu('bg-credits queue', 'required', async (raw) => {
-      while (isLive() && Date.now() - t0 < WORKER_BUDGET_MS) {
-        const { data: next } = await admin.from('bg_credit_queue').select('ref,queued_by').eq('status', 'queued').order('queued_at', { ascending: true }).limit(1);
-        const pick = next?.[0]; if (!pick) break;
-        const { data: got } = await admin.from('bg_credit_queue').update({ status: 'running', started_at: new Date().toISOString() }).eq('ref', pick.ref).eq('status', 'queued').select('ref');
-        if (!got?.length) continue;
-        await refreshWorkerLock(holder);
-        let out: Outcome;
-        try { out = await runWith(raw, pick.ref, pick.queued_by ?? 'Queue', true, cache); }
-        catch (e: any) { out = { status: 'failed', message: String(e?.message ?? e).slice(0, 300), steps: [], memo: null, total_ms: 0 }; }
-        await admin.from('bg_credit_queue').delete().eq('ref', pick.ref);
-        if (out.status === 'failed' && STOP_QUEUE.test(out.message ?? '')) break;      // Acumatica itself is the problem: the rest stay queued and the next minute's worker tries again
-      }
-    });
+    if (count && isLive()) {
+      const cache: ApproveCache = { path: null, looked: false };
+      await withAcu('bg-credits queue', 'required', async (raw) => {
+        while (isLive() && Date.now() - t0 < WORKER_BUDGET_MS) {
+          const { data: next } = await admin.from('bg_credit_queue').select('ref,queued_by').eq('status', 'queued').order('queued_at', { ascending: true }).limit(1);
+          const pick = next?.[0]; if (!pick) break;
+          const { data: got } = await admin.from('bg_credit_queue').update({ status: 'running', started_at: new Date().toISOString() }).eq('ref', pick.ref).eq('status', 'queued').select('ref');
+          if (!got?.length) continue;
+          await refreshWorkerLock(holder);
+          let out: Outcome;
+          try { out = await runWith(raw, pick.ref, pick.queued_by ?? 'Queue', true, cache); }
+          catch (e: any) { out = { status: 'failed', message: String(e?.message ?? e).slice(0, 300), steps: [], memo: null, total_ms: 0 }; }
+          await admin.from('bg_credit_queue').delete().eq('ref', pick.ref);
+          if (out.status === 'failed' && STOP_QUEUE.test(out.message ?? '')) break;      // Acumatica itself is the problem: the rest stay queued and the next minute's worker tries again
+        }
+      });
+    }
+    await harvestStep(90_000 - (Date.now() - t0), holder);                                   // the history scan uses whatever time is left
   } catch (e: any) { console.error('bg-credits worker', e?.message ?? e); }       // e.g. Acumatica busy or sign-in failed: everything stays queued
   finally { await dropWorkerLock(holder); }
 }
@@ -210,6 +300,7 @@ async function workQueue(): Promise<void> {
 async function queueRefs(refs: string[], who: string) {
   if (!isLive()) throw new Error('Live processing is switched off (RC_PROCESS_LIVE), so nothing can be queued.');
   if (!refs.length) throw new Error('Nothing to queue.');
+  await requireHistory();
   await admin.from('bg_credit_queue').upsert(refs.map(ref => ({ ref, queued_by: who, queued_at: new Date().toISOString(), status: 'queued' })), { onConflict: 'ref', ignoreDuplicates: true });
   background(workQueue());
   return { queued: refs.length };
@@ -225,7 +316,7 @@ async function queueStatus() {
   const { data: rec } = await admin.from('bg_credit_runs').select('ref,outcome,message,total,customer_name,finished_at,steps').not('finished_at', 'is', null).gte('finished_at', new Date(now - 20 * 60_000).toISOString()).order('finished_at', { ascending: false }).limit(300);
   const seen = new Set<string>(); const recent = (rec ?? []).filter((r: any) => !seen.has(r.ref) && !!seen.add(r.ref));
   const { data: w } = await admin.from('bg_worker').select('locked_at').eq('id', 1).maybeSingle();
-  return { live_enabled: isLive(), items: items.map(i => ({ ...i, steps: steps[i.ref] ?? null })), recent, worker_active: !!w?.locked_at && now - Date.parse(w.locked_at) < WORKER_LOCK_MS };
+  return { live_enabled: isLive(), items: items.map(i => ({ ...i, steps: steps[i.ref] ?? null })), recent, history: await historyStatus(), worker_active: !!w?.locked_at && now - Date.parse(w.locked_at) < WORKER_LOCK_MS };
 }
 
 async function cancelQueue() {
@@ -246,9 +337,10 @@ async function discover(who: string) {
       sample: memos.slice(0, 3).map(m => ({ ref: m.ref, status: m.status, customer: m.customerId, total: m.total, bad_lines: m.badLines })) };
   });
   out.total_ms = Date.now() - started;
+  out.history = await historyStatus();
   const { data: row, error } = await admin.from('rc_probe').insert({ kind: 'bg_setup_1', created_by_name: who, data: out }).select('id').single();
   if (error) throw new Error(`could not save the result: ${error.message}`);
-  return { id: row.id, summary: { login: out.login, approve_endpoint: out.approve_endpoint, approve_path: out.approve_path, invoice_actions: out.invoice_actions, memos: out.memos, total_ms: out.total_ms } };
+  return { id: row.id, summary: { login: out.login, approve_endpoint: out.approve_endpoint, approve_path: out.approve_path, invoice_actions: out.invoice_actions, memos: out.memos, history: out.history, total_ms: out.total_ms } };
 }
 
 // ------------------------------------------------------------------------------------------------
