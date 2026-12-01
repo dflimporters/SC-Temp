@@ -11,6 +11,8 @@
 //     * "Void" written, OR a written reason with nothing crossed out -> the WHOLE invoice is returned
 //     * ticks / dashes beside lines, and the tick top-right -> delivered fine; ignored for credit
 //     * a written positive number (e.g. 47 beside a struck 100) is information only
+//     * a number CIRCLED by hand beside a line (e.g. 49 circled by a crossed-out 50) is the quantity the customer KEPT: credit = invoiced - circled.
+//       Most of the time that is what a circle means, so the RC is the tiebreaker: if the RC credits the circled number itself, it is flagged for review.
 //     * the wording of the reason is free text; it is shown next to the RC's reason code, never flagged
 
 export type RcLine = {
@@ -27,6 +29,7 @@ export type PageLine = {
   ticked?: boolean;                       // a tick / check / dash beside the line (delivered fine)
   handwritten_numbers: string[]; handwritten_text: string | null;
   handwritten_qty: number | null;         // sign preserved: "-1" is -1
+  circled_qty?: number | null;            // a number circled by hand beside the line = the quantity kept
   confidence: 'high' | 'medium' | 'low'; mark_description: string;
 };
 export type Reading = {
@@ -61,7 +64,7 @@ export type Flag = { code: string; level: 'block' | 'review' | 'info'; text: str
 export type LineResult = {
   key: string; line_nbr: number; inventory_id: string; description: string | null; free: boolean;
   rc_qty: number; rc_unit_price: number | null; invoiced_qty: number; invoiced_price: number | null;
-  page: { returned: boolean; struck: boolean; ticked: boolean; handwritten_qty: number | null; marks: string[]; low_confidence: boolean };
+  page: { returned: boolean; struck: boolean; ticked: boolean; handwritten_qty: number | null; circled_qty?: number | null; marks: string[]; low_confidence: boolean };
   expected_qty: number | null;            // what the paper says should be credited for this item
   suggested_qty: number | null;           // pre-fill for the count (= expected_qty when the paper is clear)
   counted_qty: number | null; credit_qty: number | null; flags: Flag[];
@@ -108,6 +111,7 @@ export function mergePageLines(lines: PageLine[]): PageLine[] {
     hit.printed_qty = hit.printed_qty ?? l.printed_qty; hit.printed_uom = hit.printed_uom ?? l.printed_uom;
     for (const n of l.handwritten_numbers) if (!hit.handwritten_numbers.includes(n)) hit.handwritten_numbers.push(n);
     if (l.handwritten_text && !(hit.handwritten_text ?? '').includes(l.handwritten_text)) hit.handwritten_text = [hit.handwritten_text, l.handwritten_text].filter(Boolean).join(' / ');
+    if (hit.circled_qty == null) hit.circled_qty = l.circled_qty ?? null;
     if (hit.handwritten_qty == null) hit.handwritten_qty = l.handwritten_qty;
     else if (l.handwritten_qty != null && l.handwritten_qty !== hit.handwritten_qty) hit.confidence = 'low';
     if (confRank[l.confidence] < confRank[hit.confidence]) hit.confidence = l.confidence;
@@ -126,7 +130,7 @@ export function cleanReading(raw: any): Reading {
     printed_qty: num(l?.printed_qty), printed_uom: str(l?.printed_uom, 20),
     struck_through: l?.struck_through === true, ticked: l?.ticked === true,
     handwritten_numbers: arr<unknown>(l?.handwritten_numbers).map(x => (typeof x === 'string' || typeof x === 'number' ? str(String(x), 30) : null)).filter(Boolean) as string[],
-    handwritten_text: str(l?.handwritten_text, 200), handwritten_qty: num(l?.handwritten_qty),
+    handwritten_text: str(l?.handwritten_text, 200), handwritten_qty: num(l?.handwritten_qty), circled_qty: num(l?.circled_qty),
     confidence: conf(l?.confidence), mark_description: str(l?.mark_description, 200) ?? '',
   }));
   return {
@@ -146,7 +150,9 @@ export function cleanReading(raw: any): Reading {
 // Matching and expectations
 // ---------------------------------------------------------------------------
 const returnQty = (p: PageLine): number | null => (p.handwritten_qty != null && p.handwritten_qty < 0 ? Math.abs(p.handwritten_qty) : null);
-const isReturnMark = (p: PageLine) => !!p.struck_through || returnQty(p) !== null;
+// A circled number smaller than the printed quantity: that many were kept, the rest came back.
+const keptLess = (p: PageLine, invQty: number | null) => p.circled_qty != null && p.circled_qty >= 0 && (invQty ?? p.printed_qty) != null && p.circled_qty < (invQty ?? p.printed_qty as number);
+const isReturnMark = (p: PageLine) => !!p.struck_through || returnQty(p) !== null || keptLess(p, null);
 
 // Which invoice line does each photographed line belong to (keyed by index in `page`)?
 function mapPage(page: PageLine[], inv: InvLine[]) {
@@ -189,7 +195,7 @@ function paperExpectation(reading: Reading | null, inv: InvLine[], page: PageLin
     page.forEach((p, i) => {
       if (!isReturnMark(p)) return;
       const m = pageMap.get(i); if (!m) return;
-      const q = p.struck_through ? m.qty : Math.min(returnQty(p) as number, m.qty);
+      const q = keptLess(p, m.qty) ? m.qty - (p.circled_qty as number) : p.struck_through ? m.qty : Math.min(returnQty(p) as number, m.qty);
       expected.set(m.line_nbr, Math.max(expected.get(m.line_nbr) ?? 0, q));
     });
   } else mode = 'none';
@@ -293,8 +299,15 @@ export function analyse(inp: Inputs, counts: Record<string, number> = {}): Resul
     const expectedQty = paperKnown ? grp.reduce((s, g) => s + (expected.get(g.line_nbr) ?? 0), 0) : null;
 
     if (reading && pls.length === 0 && page.length) lflag({ code: 'NOT_ON_PAGE', level: 'review', text: `${name}: this item could not be found on the photographed invoice.` });
+    const circled = pls.find(p => keptLess(p, grp.reduce((s, g) => s + g.qty, 0)));
+    if (expectedQty !== null && circled) {
+      const c = circled.circled_qty as number;
+      if (l.qty === expectedQty) lflag({ code: 'CIRCLED_KEPT', level: 'info', text: `${name}: ${fmt(c)} is circled by the ${fmt(invoicedQty)}, read as ${fmt(c)} kept, so ${fmt(expectedQty)} credited (matches the RC).` });
+      else if (l.qty === c) lflag({ code: 'CIRCLED_AMBIGUOUS', level: 'review', text: `${name}: ${fmt(c)} is circled on the paper. I read that as ${fmt(c)} kept (so ${fmt(expectedQty)} credited), but the RC credits ${fmt(l.qty)}. If the circle meant "credit ${fmt(c)}", the RC is right. Check the photo.` });
+    }
     if (expectedQty !== null) {
-      if (expectedQty === 0) lflag({ code: 'RC_LINE_NOT_MARKED', level: 'review', text: `${name}: the RC credits ${fmt(l.qty)} but the paper shows this item as kept (not crossed out).` });
+      if (circled && (l.qty === expectedQty || l.qty === (circled.circled_qty as number))) { /* explained by the circled-number flag above */ }
+      else if (expectedQty === 0) lflag({ code: 'RC_LINE_NOT_MARKED', level: 'review', text: `${name}: the RC credits ${fmt(l.qty)} but the paper shows this item as kept (not crossed out).` });
       else if (expectedQty !== l.qty) lflag({ code: 'QTY_DIFFERS_FROM_PAPER', level: 'review', text: paper!.mode === 'void'
         ? `${name}: the paper shows the whole invoice returned (${fmt(expectedQty)}) but the RC credits ${fmt(l.qty)}.`
         : `${name}: the paper shows ${fmt(expectedQty)} credited but the RC says ${fmt(l.qty)}.` });
@@ -314,7 +327,7 @@ export function analyse(inp: Inputs, counts: Record<string, number> = {}): Resul
     lines.push({
       key, line_nbr: l.line_nbr, inventory_id: l.inventory_id, description: name, free: l.free,
       rc_qty: l.qty, rc_unit_price: l.unit_price, invoiced_qty: invoicedQty, invoiced_price: invoicedPrice,
-      page: { returned: retMarks.length > 0, struck: retMarks.some(p => p.struck_through), ticked: pls.some(p => p.ticked),
+      page: { returned: retMarks.length > 0, struck: retMarks.some(p => p.struck_through), ticked: pls.some(p => p.ticked), circled_qty: pls.find(p => p.circled_qty != null)?.circled_qty ?? null,
               handwritten_qty: pageNeg.length ? pageNeg.reduce((s, p) => s + (returnQty(p) as number), 0) : null,
               marks: pls.filter(p => isReturnMark(p) || p.handwritten_numbers.length).map(p => p.mark_description).filter(Boolean), low_confidence: lowConf },
       expected_qty: expectedQty, suggested_qty: expectedQty, counted_qty: counted, credit_qty: creditQty, flags: lf,
@@ -341,7 +354,7 @@ export function analyse(inp: Inputs, counts: Record<string, number> = {}): Resul
       extras.push({ text: t }); add({ code: 'HANDWRITTEN_EXTRA', level: 'review', text: t });
     }
     page.forEach(p => {
-      if (p.handwritten_numbers.length && returnQty(p) === null)
+      if (p.handwritten_numbers.length && returnQty(p) === null && !keptLess(p, null))
         extras.push({ text: `Handwritten ${p.handwritten_numbers.join(', ')} beside ${p.description || p.item_code || 'line ' + p.position}. Not treated as a credit quantity.` });
     });
     for (const g of reading.general_notes) extras.push({ text: `Note on the paper: ${g}` });

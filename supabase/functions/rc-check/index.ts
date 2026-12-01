@@ -131,6 +131,7 @@ const READ_TOOL: any = {
         ticked: { type: 'boolean', description: 'true if there is a tick / check mark / short dash beside the line (often left of the line number or beside the quantity or price). A small hooked or curved squiggle that is clearly a check counts as a tick. A tick is NOT a strike-through.' },
         handwritten_numbers: { type: 'array', items: { type: 'string' }, description: 'Numbers written BY HAND on or beside this line, verbatim, including any minus sign (e.g. "-1")' },
         handwritten_text: { type: ['string', 'null'], description: 'Words written by hand on or beside this line, verbatim' },
+        circled_qty: { type: ['number', 'null'], description: 'A number that has been CIRCLED by hand on or beside this line (for example 49 in a circle beside a crossed-out 50). Just the number, positive. null if nothing is circled. Never guess.' },
         handwritten_qty: { type: ['number', 'null'], description: 'A quantity that handwriting clearly states for this line, WITH its sign: "-1" is -1, a plain "47" is 47. null if there is any doubt; never guess.' },
         confidence: { type: 'string', enum: ['high', 'medium', 'low'], description: 'How sure you are about the marks on this line (strike vs tick vs nothing, and any handwriting)' },
         mark_description: { type: 'string', description: 'Plain description of what is physically marked on this line, or an empty string if untouched' },
@@ -150,6 +151,7 @@ Your job is to TRANSCRIBE, by calling record_invoice_reading. Do not decide what
 - struck_through: a line drawn through the item text, or a diagonal slash across the row, crossing the line out.
 - ticked: a tick / check mark / short dash beside a line. A tick is not a strike-through. A small hooked or curved squiggle that is clearly a check is a tick.
 - handwritten_qty: a number written by hand for a line, keeping its sign ("-1" is -1; "47" is 47). Anything unclear is null, with the raw numbers in handwritten_numbers.
+- circled_qty: a number with a hand-drawn circle around it, on or beside the line (e.g. "49" in a circle next to a printed 50 that is crossed out). Report it here AND keep it in handwritten_numbers. A circled number is not a minus quantity.
 - reason_written: the words handwritten to explain the return, verbatim. void_written: true only if "void" is written as an instruction.
 - Keep printed text and handwriting strictly separate. printed_qty is only the printed number.
 - If you are unsure between a strike and a tick, or cannot read a mark, say so with a low confidence on that line.
