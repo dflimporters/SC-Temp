@@ -9,7 +9,7 @@
 //  - Every run is logged in bg_credit_runs.
 //
 // Who can call it: a signed-in user whose email is in public.rc_access (Scott and Jane).
-// Actions (POST JSON): me | list | run | discover
+// Actions (POST JSON): me | list | run | queue | queue_status | cancel_queue | discover   (and 'work', which only the scheduled job may call)
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { APPROVE_PATH, listMemos, processMemo, writeAllowed, STEPS, type Acu, type Outcome, type R, type StepLog } from './engine.ts';
 
@@ -131,27 +131,106 @@ async function listAll() {
   };
 }
 
-async function runOne(ref: string, who: string) {
-  const live = isLive();
-  // One run per memo at a time.
-  const { data: busy } = await admin.from('bg_credit_runs').select('id').eq('ref', ref).is('finished_at', null).gte('started_at', new Date(Date.now() - 120_000).toISOString()).limit(1);
-  if (busy?.length) return { status: 'refused', message: 'This credit memo is already being processed. Wait a moment and look again.', steps: [] as StepLog[], memo: null, total_ms: 0, live_enabled: live } as Outcome & { live_enabled: boolean };
+// Takes one memo through the steps inside an Acumatica session that is already open, and logs the run.
+type ApproveCache = { path: string | null; looked: boolean };
+async function runWith(raw: Raw, ref: string, who: string, live: boolean, cache: ApproveCache): Promise<Outcome> {
   const { data: run } = await admin.from('bg_credit_runs').insert({ ref, by_name: who }).select('id').single();
-  let approve: string | null = null; let approveLooked = false;
   let outcome: Outcome;
   try {
-    outcome = await withAcu(`bg-credits ${ref}`, live ? 'required' : 'optional', async (raw) =>
-      processMemo(acuFor(raw, live, () => approve), ref, {
-        live,
-        getApprovePath: async () => { if (!approveLooked) { approveLooked = true; approve = (await findApprovePath(raw)).path; } return approve; },
-      }, async (steps) => { await admin.from('bg_credit_runs').update({ steps }).eq('id', run?.id); }));
+    outcome = await processMemo(acuFor(raw, live, () => cache.path), ref, {
+      live,
+      getApprovePath: async () => { if (!cache.looked) { cache.looked = true; cache.path = (await findApprovePath(raw)).path; } return cache.path; },
+    }, async (steps) => { await admin.from('bg_credit_runs').update({ steps }).eq('id', run?.id); });
   } catch (e: any) {
     outcome = { status: 'failed', message: String(e?.message ?? e).slice(0, 300), steps: [], memo: null, total_ms: 0 };
   }
   const m = outcome.memo;
   await admin.from('bg_credit_runs').update({ finished_at: new Date().toISOString(), outcome: live ? outcome.status : 'preview', message: outcome.message, steps: outcome.steps, customer_id: m?.customerId ?? null, total: m?.total ?? null }).eq('id', run?.id);
   if (m?.customerId) { const { data } = await admin.from('invoices').select('customer_name').eq('customer_id', m.customerId).limit(1); if (data?.[0]?.customer_name) await admin.from('bg_credit_runs').update({ customer_name: data[0].customer_name }).eq('id', run?.id); }
+  return outcome;
+}
+
+async function runOne(ref: string, who: string) {
+  const live = isLive();
+  // One run per memo at a time.
+  const { data: busy } = await admin.from('bg_credit_runs').select('id').eq('ref', ref).is('finished_at', null).gte('started_at', new Date(Date.now() - 120_000).toISOString()).limit(1);
+  if (busy?.length) return { status: 'refused', message: 'This credit memo is already being processed. Wait a moment and look again.', steps: [] as StepLog[], memo: null, total_ms: 0, live_enabled: live } as Outcome & { live_enabled: boolean };
+  const cache: ApproveCache = { path: null, looked: false };
+  let outcome: Outcome;
+  try { outcome = await withAcu(`bg-credits ${ref}`, live ? 'required' : 'optional', async (raw) => runWith(raw, ref, who, live, cache)); }
+  catch (e: any) { outcome = { status: 'failed', message: String(e?.message ?? e).slice(0, 300), steps: [], memo: null, total_ms: 0 }; }
+  const m = outcome.memo;
   return { ...outcome, memo: m ? { ref: m.ref, status: m.status, total: m.total } : null, live_enabled: live } as any;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Queue: memos are put in a queue and one worker takes them through the steps one after another, many per Acumatica sign-in.
+// The worker is started right away when something is queued, and by pg_cron every minute while anything is waiting.
+// ------------------------------------------------------------------------------------------------
+const WORKER_LOCK_MS = 150_000;     // one worker at a time; a lock older than this belongs to a worker that was cut off
+const WORKER_BUDGET_MS = 100_000;   // do not START another memo after this long (one in progress takes under half a minute more)
+const STALE_RUN_MS = 4 * 60_000;    // a "running" row this old belongs to a worker that was cut off: it goes back in line
+const STOP_QUEUE = /busy with another job|sign-in failed|login is not set up|Refusing to write/i;   // problems with Acumatica itself, not with one memo
+const background = (p: Promise<unknown>) => { const er = (globalThis as any).EdgeRuntime; if (er?.waitUntil) er.waitUntil(p); else p.catch(() => {}); };
+
+async function takeWorkerLock(holder: string): Promise<boolean> {
+  const stale = new Date(Date.now() - WORKER_LOCK_MS).toISOString();
+  const { data } = await admin.from('bg_worker').update({ locked_at: new Date().toISOString(), holder }).eq('id', 1).or(`locked_at.is.null,locked_at.lt.${stale}`).select('id');
+  return !!data?.length;
+}
+const refreshWorkerLock = (holder: string) => admin.from('bg_worker').update({ locked_at: new Date().toISOString() }).eq('id', 1).eq('holder', holder);
+const dropWorkerLock = (holder: string) => admin.from('bg_worker').update({ locked_at: null, holder: null }).eq('id', 1).eq('holder', holder);
+
+async function workQueue(): Promise<void> {
+  const holder = crypto.randomUUID();
+  if (!(await takeWorkerLock(holder))) return;
+  try {
+    await admin.from('bg_credit_queue').update({ status: 'queued', started_at: null }).eq('status', 'running').lt('started_at', new Date(Date.now() - STALE_RUN_MS).toISOString());
+    const { count } = await admin.from('bg_credit_queue').select('ref', { count: 'exact', head: true }).eq('status', 'queued');
+    if (!count || !isLive()) return;
+    const t0 = Date.now(); const cache: ApproveCache = { path: null, looked: false };
+    await withAcu('bg-credits queue', 'required', async (raw) => {
+      while (isLive() && Date.now() - t0 < WORKER_BUDGET_MS) {
+        const { data: next } = await admin.from('bg_credit_queue').select('ref,queued_by').eq('status', 'queued').order('queued_at', { ascending: true }).limit(1);
+        const pick = next?.[0]; if (!pick) break;
+        const { data: got } = await admin.from('bg_credit_queue').update({ status: 'running', started_at: new Date().toISOString() }).eq('ref', pick.ref).eq('status', 'queued').select('ref');
+        if (!got?.length) continue;
+        await refreshWorkerLock(holder);
+        let out: Outcome;
+        try { out = await runWith(raw, pick.ref, pick.queued_by ?? 'Queue', true, cache); }
+        catch (e: any) { out = { status: 'failed', message: String(e?.message ?? e).slice(0, 300), steps: [], memo: null, total_ms: 0 }; }
+        await admin.from('bg_credit_queue').delete().eq('ref', pick.ref);
+        if (out.status === 'failed' && STOP_QUEUE.test(out.message ?? '')) break;      // Acumatica itself is the problem: the rest stay queued and the next minute's worker tries again
+      }
+    });
+  } catch (e: any) { console.error('bg-credits worker', e?.message ?? e); }       // e.g. Acumatica busy or sign-in failed: everything stays queued
+  finally { await dropWorkerLock(holder); }
+}
+
+async function queueRefs(refs: string[], who: string) {
+  if (!isLive()) throw new Error('Live processing is switched off (RC_PROCESS_LIVE), so nothing can be queued.');
+  if (!refs.length) throw new Error('Nothing to queue.');
+  await admin.from('bg_credit_queue').upsert(refs.map(ref => ({ ref, queued_by: who, queued_at: new Date().toISOString(), status: 'queued' })), { onConflict: 'ref', ignoreDuplicates: true });
+  background(workQueue());
+  return { queued: refs.length };
+}
+
+async function queueStatus() {
+  const { data: rows } = await admin.from('bg_credit_queue').select('ref,status,queued_at,started_at,queued_by').order('queued_at', { ascending: true }).limit(400);
+  const now = Date.now();
+  const items = (rows ?? []).map((r: any) => ({ ref: r.ref, status: r.status === 'running' && r.started_at && now - Date.parse(r.started_at) > STALE_RUN_MS ? 'queued' : r.status, queued_by: r.queued_by }));
+  const runningRefs = items.filter(i => i.status === 'running').map(i => i.ref);
+  const steps: Record<string, any> = {};
+  if (runningRefs.length) { const { data } = await admin.from('bg_credit_runs').select('ref,steps,started_at').in('ref', runningRefs).is('finished_at', null).order('started_at', { ascending: false }).limit(20); for (const r of data ?? []) if (!steps[r.ref]) steps[r.ref] = r.steps; }
+  const { data: rec } = await admin.from('bg_credit_runs').select('ref,outcome,message,total,customer_name,finished_at,steps').not('finished_at', 'is', null).gte('finished_at', new Date(now - 20 * 60_000).toISOString()).order('finished_at', { ascending: false }).limit(300);
+  const seen = new Set<string>(); const recent = (rec ?? []).filter((r: any) => !seen.has(r.ref) && !!seen.add(r.ref));
+  const { data: w } = await admin.from('bg_worker').select('locked_at').eq('id', 1).maybeSingle();
+  return { live_enabled: isLive(), items: items.map(i => ({ ...i, steps: steps[i.ref] ?? null })), recent, worker_active: !!w?.locked_at && now - Date.parse(w.locked_at) < WORKER_LOCK_MS };
+}
+
+async function cancelQueue() {
+  const { data } = await admin.from('bg_credit_queue').delete().eq('status', 'queued').select('ref');
+  return { cancelled: data?.length ?? 0 };
 }
 
 // Read-only setup check: what does Acumatica offer for Invoices and Memos, and what would be listed?
@@ -176,6 +255,16 @@ async function discover(who: string) {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ ok: false, error: 'POST only' }, 405);
+  // The scheduled job (pg_cron) starts the queue worker with a private token kept in the vault; it returns at once and works in the background.
+  const wt = req.headers.get('x-bg-worker');
+  if (wt) {
+    const { data: okTok } = await admin.rpc('bg_worker_token_ok', { p_token: wt });
+    if (okTok !== true) return json({ ok: false, error: 'Not allowed.' }, 403);
+    let wp: any = {}; try { wp = await req.json(); } catch { /* empty */ }
+    if (wp.action !== 'work') return json({ ok: false, error: 'Not allowed.' }, 403);
+    background(workQueue());
+    return json({ ok: true, started: true }, 202);
+  }
   const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   const { data: ud, error: ue } = jwt ? await admin.auth.getUser(jwt) : { data: null, error: true } as any;
   if (ue || !ud?.user) return json({ ok: false, error: 'Please sign in again.' }, 401);
@@ -194,6 +283,12 @@ Deno.serve(async (req) => {
         const out = await runOne(p.ref, who);
         return json({ ok: true, ...out, note: isLive() ? undefined : 'Live processing is switched off, so this was a preview. Nothing was changed in Acumatica.' });
       }
+      case 'queue': {
+        const refs = (Array.isArray(p.refs) ? p.refs : []).filter((x: unknown) => typeof x === 'string' && /^[A-Za-z0-9-]{3,20}$/.test(x)).slice(0, 300) as string[];
+        return json({ ok: true, ...(await queueRefs([...new Set(refs)], who)) });
+      }
+      case 'queue_status': return json({ ok: true, ...(await queueStatus()) });
+      case 'cancel_queue': return json({ ok: true, ...(await cancelQueue()) });
       case 'discover': return json({ ok: true, ...(await discover(who)) });
       default: return json({ ok: false, error: `unknown action ${p.action}` }, 400);
     }
