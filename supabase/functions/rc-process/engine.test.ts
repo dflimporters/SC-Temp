@@ -11,7 +11,7 @@ const bad = (status: number, message: string): R => ({ status, ok: false, data: 
 
 class Sim implements Acu {
   calls: string[] = [];
-  approvalRequired = true; approveWorks = true; paymentForbidden = false; confirmFails = false; invoiceBalance = 1_000_000; rcHoldActionFails = false;
+  approvalRequired = true; approveWorks = true; paymentForbidden = false; confirmFails = false; invoiceBalance = 1_000_000; rcHoldActionFails = false; blankCmDesc = false;
   rc = { id: 'rc-1', nbr: 'C100', status: 'On Hold', wh: '71' };
   lines = [{ no: 1, item: 'A', qty: 5, price: 100 }, { no: 2, item: 'B', qty: 2, price: 0 }, { no: 3, item: 'C', qty: 3, price: 50 }];
   ships: any[] = []; cms: any[] = []; applied: any[] = [];
@@ -24,7 +24,7 @@ class Sim implements Acu {
   private cmObj(c: any) {
     const released = ['Open', 'Closed'].includes(c.status);          // like the real thing: Amount is empty until the credit memo is released
     const detail = Math.round((c.amount / 1.15) * 100) / 100;
-    return { id: c.id, ReferenceNbr: w(c.ref), Status: w(c.status), Amount: w(released ? c.amount : 0), Balance: w(c.balance), DetailTotal: w(detail), TaxTotal: w(Math.round((c.amount - detail) * 100) / 100), Description: w(c.desc), Type: w('Credit Memo'), CustomerID: w('CUST1') };
+    return { id: c.id, ReferenceNbr: w(c.ref), Status: w(c.status), Amount: w(released ? c.amount : 0), Balance: w(c.balance), DetailTotal: w(detail), TaxTotal: w(Math.round((c.amount - detail) * 100) / 100), Description: w(c.desc), Type: w('Credit Memo'), CustomerID: w('CUST1'), Details: [{ ShipmentNbr: w('S1'), OrderNbr: w('C100'), OrderType: w('RC') }] };
   }
   private find(path: string, re: RegExp) { return decodeURIComponent(path).match(re)?.[1]; }
 
@@ -94,7 +94,7 @@ class Sim implements Acu {
       if (ship?.status === 'Invoiced') return bad(500, 'Operation failed');          // already invoiced
       if (!ship || ship.status !== 'Confirmed') return bad(409, 'shipment not confirmed');
       const amount = Math.round(ship.details.reduce((t: number, d: any) => t + d.shipped * (this.lines.find(l => l.no === d.no)!.price), 0) * 1.15 * 100) / 100;
-      this.cms.push({ id: 'cm-1', ref: 'CM1', status: 'On Hold', amount, balance: amount, desc: '1062608 - found item after delivery' }); ship.status = 'Invoiced'; this.rc.status = 'Completed'; return ok();
+      this.cms.push({ id: 'cm-1', ref: 'CM1', status: 'On Hold', amount, balance: amount, desc: this.blankCmDesc ? '' : '1062608 - found item after delivery' }); ship.status = 'Invoiced'; this.rc.status = 'Completed'; return ok();
     }
     const cm = this.cms.find(c => c.id === id);
     if (path.endsWith('/SalesInvoice/ARInvApprove')) { if (!this.approveWorks) return bad(403, 'not an approver'); if (!cm || cm.status !== 'Pending Approval') return bad(409, 'not pending'); cm.status = 'Balanced'; return ok(); }
@@ -293,5 +293,25 @@ describe('regressions from the first live test (2026-11-30)', () => {
     const out = await runProcess(sim, ctxFor(FULL, 100, { shipment: first.refs.shipment }), live());       // wrong expected amount
     expect(out.status).toBe('failed'); expect(out.message).toContain('CM1'); expect(out.message).toContain('expected J$100');
     expect(sim.calls.filter(c => c.includes('PrepareInvoice')).length).toBe(before);
+  });
+});
+
+describe('RC with a blank description', () => {
+  test('the credit memo has no invoice number in its description, so it is found through its shipment and runs to the end', async () => {
+    const sim = new Sim(); sim.blankCmDesc = true;
+    const out = await runProcess(sim, ctxFor(FULL, FULL_EST), live());
+    expect(out.status).toBe('complete');
+    expect(out.refs.creditMemo).toBe('CM1');
+    expect(sim.applied).toEqual([{ ref: '1062608', amount: FULL_EST }]);
+  });
+  test('a blank-description credit memo for another shipment is not taken', async () => {
+    const sim = new Sim(); sim.blankCmDesc = true;
+    const ctx = ctxFor(FULL, FULL_EST); ctx.rcNbr = 'C100';
+    // another customer's memo with the same amount but different shipment/order must not match
+    sim.cms.push({ id: 'cm-x', ref: 'CMX', status: 'On Hold', amount: FULL_EST, balance: FULL_EST, desc: '' });
+    const orig = sim.get.bind(sim);
+    sim.get = async (p: string) => { const r = await orig(p); if (decodeURIComponent(p).startsWith('/SalesInvoice?') && Array.isArray(r.data)) r.data = r.data.map((o: any) => o.ReferenceNbr.value === 'CMX' ? { ...o, Details: [{ ShipmentNbr: w('S99'), OrderNbr: w('C999') }] } : o); return r; };
+    const out = await runProcess(sim, ctx, live());
+    expect(out.refs.creditMemo).toBe('CM1');
   });
 });

@@ -224,6 +224,14 @@ describe('blocking checks', () => {
     const m = baseA(); m.invoice = { ref: '1062608', found: false, date: null, amount: null, lines: [] }; expect(codes(analyse(m, { l1: 1 }))).toContain('INVOICE_NOT_FOUND');
     const d = baseA(); d.rc!.description = 'customer rejected'; d.invoice = { ref: null, found: false, date: null, amount: null, lines: [] }; expect(codes(analyse(d, { l1: 1 }))).toContain('RC_NO_INVOICE');
   });
+  test('RC with a blank description: matched through the photo when the invoice belongs to the same customer (review), otherwise blocked', () => {
+    const same = baseA(); same.rc!.description = null; same.invoice = { ...same.invoice, customer_id: 'C1' };
+    const r = analyse(same, { l1: 1 }); expect(codes(r)).toContain('RC_NO_INVOICE_IN_DESC'); expect(codes(r)).not.toContain('RC_NO_INVOICE'); expect(r.verdict).toBe('review');
+    const other = baseA(); other.rc!.description = null; other.invoice = { ...other.invoice, customer_id: 'C2' };
+    const b = analyse(other, { l1: 1 }); expect(codes(b)).toContain('RC_NO_INVOICE'); expect(b.verdict).toBe('blocked');
+    const none = baseA(); none.rc!.description = null;     // invoice customer unknown
+    expect(analyse(none, { l1: 1 }).verdict).toBe('blocked');
+  });
 });
 describe('context checks', () => {
   test('duplicate RC, prior credit, old invoice, high value, pattern', () => {

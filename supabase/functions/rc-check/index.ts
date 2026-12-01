@@ -201,7 +201,7 @@ async function loadContext(ref: string | null, rcNbr: string | null, customerId:
   const d90 = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
   const [items, hdr, others, credits, snap, cust] = await Promise.all([
     ref ? admin.from('invoiced_items').select('line_nbr,inventory_id,description,quantity,unit_price').eq('reference_number', ref).eq('tran_type', 'INV').order('line_nbr') : Promise.resolve({ data: [] as any[] }),
-    ref ? admin.from('invoices').select('invoice_date,invoice_amount').eq('reference_number', ref).maybeSingle() : Promise.resolve({ data: null as any }),
+    ref ? admin.from('invoices').select('invoice_date,invoice_amount,customer_id').eq('reference_number', ref).maybeSingle() : Promise.resolve({ data: null as any }),
     ref ? admin.from('sales_orders').select('order_nbr,status,order_date,order_total,description').eq('order_type', 'RC').like('description', `${ref}%`) : Promise.resolve({ data: [] as any[] }),
     ref ? admin.from('ar_payments').select('adjg_ref_nbr,applied_amount,is_missing').eq('invoice_ref', ref).eq('payment_type', 'Credit Memo') : Promise.resolve({ data: [] as any[] }),
     admin.from('ar_aging_snapshots').select('id,snapshot_date').eq('status', 'complete').order('snapshot_date', { ascending: false }).limit(1),
@@ -209,7 +209,7 @@ async function loadContext(ref: string | null, rcNbr: string | null, customerId:
   ]);
   const lines: InvLine[] = (items.data ?? []).map((r: any) => ({ line_nbr: r.line_nbr, inventory_id: String(r.inventory_id ?? '').trim(), description: r.description, qty: Number(r.quantity) || 0, unit_price: n(r.unit_price) }));
   const h: any = hdr.data;
-  const invoice = { ref, found: lines.length > 0 || !!h, date: h?.invoice_date ?? null, amount: n(h?.invoice_amount), lines };
+  const invoice = { ref, found: lines.length > 0 || !!h, date: h?.invoice_date ?? null, amount: n(h?.invoice_amount), lines, customer_id: (h?.customer_id ?? null) as string | null };
 
   const other_rcs = (others.data ?? []).filter((o: any) => o.order_nbr !== rcNbr && extractInvoiceRef(o.description) === ref && !['Canceled', 'Rejected'].includes(o.status))
     .map((o: any) => ({ order_nbr: o.order_nbr, status: o.status, order_date: o.order_date, order_total: n(o.order_total) }));
@@ -242,7 +242,8 @@ async function loadContext(ref: string | null, rcNbr: string | null, customerId:
 async function build(reading: Reading | null, rcNbr: string | null) {
   const rcRow: any = rcNbr ? await loadRcHeader(rcNbr) : null;
   const refFromPhoto = reading?.invoice_number ? reading.invoice_number.replace(/\D/g, '') || null : null;
-  const ref = extractInvoiceRef(rcRow?.description) ?? (rcRow ? null : refFromPhoto);
+  // The invoice number normally comes from the RC description. If the RC has none, use the number read from the photo (logic.ts then checks the customer matches).
+  const ref = extractInvoiceRef(rcRow?.description) ?? refFromPhoto;
   const { invoice, context } = await loadContext(ref, rcNbr, rcRow?.customer ?? null);
   const rc = rcRow ? { nbr: rcRow.order_nbr, status: rcRow.status, order_date: rcRow.order_date, description: rcRow.description, return_code: rcRow.rc_return_codes,
     order_total: n(rcRow.order_total), tax_total: n(rcRow.tax_total), customer_id: rcRow.customer, customer_name: rcRow.customer_name } : null;
@@ -344,6 +345,18 @@ Deno.serve(async (req) => {
             const open = candidates.filter(o => OPEN_STATUSES.includes(o.status));
             if (open.length === 1) chosen = open[0].order_nbr;
             else if (open.length === 0 && candidates.length) chosen = candidates[0].order_nbr;
+            // No RC mentions this invoice number: try this customer's recent open RCs that have no invoice number in the description.
+            if (!chosen && candidates.length === 0) {
+              const { data: invRow } = await admin.from('invoices').select('customer_id').eq('reference_number', ref).maybeSingle();
+              if (invRow?.customer_id) {
+                const since = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10);
+                const { data: rcs } = await admin.from('sales_orders').select('order_nbr,status,order_date,customer_name,order_total,description,rc_return_codes')
+                  .eq('order_type', 'RC').eq('customer', invRow.customer_id).in('status', OPEN_STATUSES).gte('order_date', since).order('order_date', { ascending: false });
+                const free = (rcs ?? []).filter(o => !extractInvoiceRef(o.description));
+                if (free.length === 1) chosen = free[0].order_nbr;
+                else if (free.length > 1) candidates = free;
+              }
+            }
           }
         }
         const { data: ins, error: ie } = await admin.from('rc_checks').insert({

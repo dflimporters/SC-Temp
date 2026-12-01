@@ -48,7 +48,7 @@ export type Inputs = {
   rc: RcHeader | null;
   rc_lines: RcLine[] | null;            // null = could not be read from Acumatica
   rc_lines_error?: string | null;
-  invoice: { ref: string | null; found: boolean; date: string | null; amount: number | null; lines: InvLine[] };
+  invoice: { ref: string | null; found: boolean; date: string | null; amount: number | null; lines: InvLine[]; customer_id?: string | null };
   reading: Reading | null;
   context: {
     other_rcs: { order_nbr: string; status: string | null; order_date: string | null; order_total: number | null }[];
@@ -208,7 +208,13 @@ export function analyse(inp: Inputs, counts: Record<string, number> = {}): Resul
   // ---- header-level checks ----
   if (!rc) add({ code: 'NO_RC', level: 'block', text: ref ? `No RC found for invoice ${ref}. Make sure the RC has been entered.` : 'No RC could be matched to this photo.' });
   if (rc && !OPEN_STATUSES.includes(rc.status ?? '')) add({ code: 'RC_NOT_OPEN', level: 'block', text: `RC ${rc.nbr} is ${rc.status ?? 'in an unknown status'}, so it is not waiting to be processed.` });
-  if (rc && !rcRef) add({ code: 'RC_NO_INVOICE', level: 'block', text: `RC ${rc.nbr} has no invoice number in its description, so it cannot be matched to an invoice.` });
+  if (rc && !rcRef) {
+    // No invoice number in the RC description. If the invoice read from the photo exists and belongs to the same customer as the RC,
+    // use it (but ask for a review); otherwise the RC cannot be matched to an invoice.
+    const sameCustomer = !!invoice.ref && invoice.found && !!invoice.customer_id && invoice.customer_id === rc.customer_id;
+    if (sameCustomer) add({ code: 'RC_NO_INVOICE_IN_DESC', level: 'review', text: `RC ${rc.nbr} has no invoice number in its description. It was matched to invoice ${invoice.ref} using the photo and the customer (${rc.customer_name ?? rc.customer_id}). Check the items and amounts, and add the invoice number to the RC description in Acumatica.` });
+    else add({ code: 'RC_NO_INVOICE', level: 'block', text: `RC ${rc.nbr} has no invoice number in its description, so it cannot be matched to an invoice.` });
+  }
   if (ref && !invoice.found) add({ code: 'INVOICE_NOT_FOUND', level: 'block', text: `Invoice ${ref} was not found in the system.` });
 
   if (reading) {
