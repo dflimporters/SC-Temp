@@ -10,9 +10,10 @@
 //  - One run per check at a time (process_lock_at); every run is logged in rc_runs.
 //
 // Who can call it: a signed-in user whose email is in public.rc_access.
-// Actions (POST JSON): discover | status | preview | run
+// Actions (POST JSON): discover | status | preview | run | queue | queue_status | cancel_queue   (and 'work', which only the scheduled job may call)
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { runProcess, STEPS, writeAllowed, type Acu, type Ctx, type Opts, type Outcome, type R, type StepKey } from './engine.ts';
+import { canQueue, minutesFor, progressOf, RESUME_AFTER_MS, STALE_LOCK_MS } from './queue.ts';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
@@ -177,6 +178,110 @@ async function status(checkId: string | null) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// Background queue: confirmed checks are put in the queue and one worker processes them one after another.
+// The worker is kicked right away when something is queued, and by pg_cron every minute while anything waits.
+// ------------------------------------------------------------------------------------------------
+const WORKER_LOCK_MS = 150_000;     // one worker at a time; a lock older than this belongs to a worker that was cut off
+const WORKER_BUDGET_MS = 55_000;    // do not START another check after this long (the one in progress takes ~1 min more)
+const background = (p: Promise<unknown>) => { const er = (globalThis as any).EdgeRuntime; if (er?.waitUntil) er.waitUntil(p); else p.catch(() => {}); };
+
+async function takeWorkerLock(holder: string): Promise<boolean> {
+  const stale = new Date(Date.now() - WORKER_LOCK_MS).toISOString();
+  const { data } = await admin.from('rc_worker').update({ locked_at: new Date().toISOString(), holder }).eq('id', 1).or(`locked_at.is.null,locked_at.lt.${stale}`).select('id');
+  return !!data?.length;
+}
+const refreshWorkerLock = (holder: string) => admin.from('rc_worker').update({ locked_at: new Date().toISOString() }).eq('id', 1).eq('holder', holder);
+const dropWorkerLock = (holder: string) => admin.from('rc_worker').update({ locked_at: null, holder: null }).eq('id', 1).eq('holder', holder);
+const STOP_QUEUE = /busy with another job|sign-in failed|login is not set up|Refusing to write/i;   // problems with Acumatica itself, not with one check
+
+async function workQueue(): Promise<void> {
+  const holder = crypto.randomUUID();
+  if (!(await takeWorkerLock(holder))) return;
+  const t0 = Date.now();
+  try {
+    // A queued run that was cut off (the function stopped mid-check) goes back in the queue and resumes where it stopped.
+    const cut = new Date(Date.now() - RESUME_AFTER_MS).toISOString();
+    await admin.from('rc_checks').update({ process_status: 'queued' }).eq('process_status', 'running').not('queued_at', 'is', null).lt('process_lock_at', cut);
+    const seen = new Set<string>();
+    while (isLive() && Date.now() - t0 < WORKER_BUDGET_MS) {
+      const { data: next } = await admin.from('rc_checks').select('id,queued_by').eq('process_status', 'queued').order('queued_at', { ascending: true }).limit(25);
+      const pick = (next ?? []).find((r: any) => !seen.has(r.id));
+      if (!pick) break;
+      seen.add(pick.id);
+      await refreshWorkerLock(holder);
+      let out: Outcome | null = null;
+      try { out = await processCheck(pick.id, pick.queued_by ?? 'Queue', 'live', undefined); }
+      catch (e: any) { await admin.from('rc_checks').update({ process_status: 'failed', process_lock_at: null }).eq('id', pick.id); await admin.from('rc_runs').insert({ check_id: pick.id, by_name: pick.queued_by ?? 'Queue', mode: 'live', outcome: 'failed', message: String(e?.message ?? e).slice(0, 300), finished_at: new Date().toISOString() }); continue; }
+      if (out.status === 'failed' && STOP_QUEUE.test(out.message ?? '')) {
+        // Acumatica itself is the problem: put this one back and stop; the next minute's worker tries again.
+        await admin.from('rc_checks').update({ process_status: 'queued' }).eq('id', pick.id);
+        break;
+      }
+      if (out.status === 'refused') continue;     // being processed by someone else right now; it stays queued for the next worker
+      await admin.from('rc_checks').update({ queued_at: null }).eq('id', pick.id).neq('process_status', 'queued');
+    }
+  } finally { await dropWorkerLock(holder); }
+}
+
+async function queueChecks(who: string, ids: string[] | null) {
+  if (!isLive()) throw new Error('Live processing is switched off (RC_PROCESS_LIVE), so nothing can be queued.');
+  const explicit = !!ids?.length;
+  let q = admin.from('rc_checks').select('id,status,verdict,process_status,process_lock_at').eq('status', 'confirmed');
+  q = explicit ? q.in('id', ids!) : q.or('process_status.is.null,process_status.in.(waiting,partial)');
+  const { data: rows, error } = await q.limit(500);
+  if (error) throw new Error(error.message);
+  const ok: string[] = []; const skipped: { id: string; why: string }[] = [];
+  for (const r of rows ?? []) { const c = canQueue(r as any, Date.now(), explicit); if (c.ok) ok.push(r.id); else skipped.push({ id: r.id, why: c.why ?? '' }); }
+  if (ok.length) await admin.from('rc_checks').update({ process_status: 'queued', queued_at: new Date().toISOString(), queued_by: who }).in('id', ok);
+  if (ok.length) background(workQueue());
+  return { queued: ok.length, skipped, minutes: minutesFor(ok.length) };
+}
+
+async function cancelQueue() {
+  const { data } = await admin.from('rc_checks').update({ process_status: null, queued_at: null, queued_by: null }).eq('process_status', 'queued').select('id');
+  return { cancelled: data?.length ?? 0 };
+}
+
+async function queueStatus() {
+  const since = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  const cols = 'id,rc_nbr,customer_name,invoice_ref,verdict,process_status,process_lock_at,queued_at,queued_by,processed_at,process_refs,result,updated_at';
+  const [open, done] = await Promise.all([
+    admin.from('rc_checks').select(cols).eq('status', 'confirmed').or('process_status.is.null,process_status.in.(queued,running,failed,waiting,partial)').order('queued_at', { ascending: true, nullsFirst: false }).limit(300),
+    admin.from('rc_checks').select(cols).eq('status', 'confirmed').eq('process_status', 'done').gte('processed_at', since).order('processed_at', { ascending: false }).limit(15),
+  ]);
+  const rows: any[] = [...(open.data ?? []), ...(done.data ?? [])];
+  const need = rows.filter(r => ['queued', 'running', 'failed', 'waiting', 'partial'].includes(r.process_status)).map(r => r.id);
+  const lastRun: Record<string, any> = {};
+  if (need.length) {
+    const { data: runs } = await admin.from('rc_runs').select('check_id,outcome,message,steps,total_ms,started_at,finished_at').in('check_id', need).eq('mode', 'live').order('started_at', { ascending: false }).limit(400);
+    for (const r of runs ?? []) if (!lastRun[r.check_id]) lastRun[r.check_id] = r;
+  }
+  const now = Date.now();
+  const items = rows.map(r => {
+    const lr = lastRun[r.id];
+    const stale = r.process_status === 'running' && (!r.process_lock_at || now - Date.parse(r.process_lock_at) > STALE_LOCK_MS);
+    return {
+      check_id: r.id, rc_nbr: r.rc_nbr, customer_name: r.customer_name, invoice_ref: r.invoice_ref, verdict: r.verdict,
+      credit_estimate: Number(r.result?.totals?.credit_estimate ?? 0), process_status: stale ? 'queued' : r.process_status,
+      blocked: r.verdict === 'blocked', queued_at: r.queued_at, queued_by: r.queued_by, processed_at: r.processed_at,
+      message: ['failed', 'waiting', 'partial'].includes(r.process_status) ? lr?.message ?? null : null,
+      progress: r.process_status === 'running' ? progressOf(lr?.steps) : null, total_ms: lr?.total_ms ?? null,
+      refs: r.process_refs ?? null,
+    };
+  });
+  const count = (f: (i: any) => boolean) => items.filter(f).length;
+  const ready = (i: any) => i.process_status == null && !i.blocked;
+  const { data: w } = await admin.from('rc_worker').select('locked_at').eq('id', 1).maybeSingle();
+  const queuedN = count(i => i.process_status === 'queued');
+  return {
+    live_enabled: isLive(), items,
+    counts: { ready: count(ready), queued: queuedN, running: count(i => i.process_status === 'running'), attention: count(i => ['failed', 'waiting', 'partial'].includes(i.process_status)), done: count(i => i.process_status === 'done') },
+    worker_active: !!w?.locked_at && now - Date.parse(w.locked_at) < WORKER_LOCK_MS,
+    minutes_left: queuedN ? minutesFor(queuedN) : 0,
+  };
+}
+
+// ------------------------------------------------------------------------------------------------
 // Read-only setup check (kept from step 1)
 // ------------------------------------------------------------------------------------------------
 const ENTITIES = ['SalesOrder', 'Shipment', 'Invoice', 'SalesInvoice', 'Payment'];
@@ -248,6 +353,16 @@ async function discover(who: string) {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ ok: false, error: 'POST only' }, 405);
+  // The scheduled job (pg_cron) starts the queue worker with a private token kept in the vault; it returns at once and works in the background.
+  const wt = req.headers.get('x-rc-worker');
+  if (wt) {
+    const { data: okTok } = await admin.rpc('rc_worker_token_ok', { p_token: wt });
+    if (okTok !== true) return json({ ok: false, error: 'Not allowed.' }, 403);
+    let wp: any = {}; try { wp = await req.json(); } catch { /* empty */ }
+    if (wp.action !== 'work') return json({ ok: false, error: 'Not allowed.' }, 403);
+    background(workQueue());
+    return json({ ok: true, started: true }, 202);
+  }
   const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   const { data: ud, error: ue } = jwt ? await admin.auth.getUser(jwt) : { data: null, error: true } as any;
   if (ue || !ud?.user) return json({ ok: false, error: 'Please sign in again.' }, 401);
@@ -269,6 +384,9 @@ Deno.serve(async (req) => {
         const out = await processCheck(p.check_id, who, 'live', upTo);
         return json({ ok: true, ...out, note: isLive() ? undefined : 'Live processing is switched off, so this was a preview. Nothing was changed in Acumatica.' });
       }
+      case 'queue': return json({ ok: true, ...(await queueChecks(who, Array.isArray(p.check_ids) ? p.check_ids.filter(uuid) : null)) });
+      case 'queue_status': return json({ ok: true, ...(await queueStatus()) });
+      case 'cancel_queue': return json({ ok: true, ...(await cancelQueue()) });
       default: return json({ ok: false, error: `unknown action ${p.action}` }, 400);
     }
   } catch (e: any) {
