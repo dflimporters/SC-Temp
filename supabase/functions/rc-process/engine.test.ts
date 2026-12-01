@@ -11,7 +11,7 @@ const bad = (status: number, message: string): R => ({ status, ok: false, data: 
 
 class Sim implements Acu {
   calls: string[] = [];
-  approvalRequired = true; approveWorks = true; paymentForbidden = false; confirmFails = false; invoiceBalance = 1_000_000; rcHoldActionFails = false; blankCmDesc = false;
+  approvalRequired = true; approveWorks = true; paymentForbidden = false; confirmFails = false; invoiceBalance = 1_000_000; rcHoldActionFails = false; blankCmDesc = false; autoApply = false;
   rc = { id: 'rc-1', nbr: 'C100', status: 'On Hold', wh: '71' };
   lines = [{ no: 1, item: 'A', qty: 5, price: 100 }, { no: 2, item: 'B', qty: 2, price: 0 }, { no: 3, item: 'C', qty: 3, price: 50 }];
   ships: any[] = []; cms: any[] = []; applied: any[] = [];
@@ -41,6 +41,11 @@ class Sim implements Acu {
       if (ref) return ok(this.cms.filter(c => c.ref === ref).map(c => this.cmObj(c)));
       const st = this.find(p, /Status eq '([^']+)'/); return ok(this.cms.filter(c => c.status === st).map(c => this.cmObj(c)));
     }
+    if (p.startsWith('/Payment?')) {
+      const ref = this.find(p, /ReferenceNbr eq '([^']+)'/); const c = this.cms.find(x => x.ref === ref); if (!c) return ok([]);
+      return ok([{ id: 'pay-' + c.ref, Status: w(c.status), AvailableBalance: w(c.balance), AppliedToDocuments: w(0),
+        DocumentsToApply: (c.pending ?? []).map((a: any) => ({ DocType: w('Invoice'), ReferenceNbr: w(a.ref), AmountPaid: w(a.amount) })) }]);
+    }
     return bad(404, 'unknown GET ' + path);
   }
   async put(path: string, body: any): Promise<R> {
@@ -62,6 +67,7 @@ class Sim implements Acu {
     if (clean === '/Payment') {
       if (this.paymentForbidden) return bad(403, 'You have insufficient rights to access the Payment (AR302000) form.');
       const c = this.cms.find(x => x.ref === body.ReferenceNbr.value); if (!c) return bad(404, 'no such credit memo');
+      if (this.autoApply && c.pending) return { status: 500, ok: false, data: { message: 'Operation failed', error: 'The system failed to commit the Adjustments row.' } };
       c.pending = body.DocumentsToApply.map((d: any) => ({ ref: d.ReferenceNbr.value, amount: d.AmountPaid.value }));
       return ok({ id: 'pay-' + c.ref });
     }
@@ -98,7 +104,7 @@ class Sim implements Acu {
     }
     const cm = this.cms.find(c => c.id === id);
     if (path.endsWith('/SalesInvoice/ARInvApprove')) { if (!this.approveWorks) return bad(403, 'not an approver'); if (!cm || cm.status !== 'Pending Approval') return bad(409, 'not pending'); cm.status = 'Balanced'; return ok(); }
-    if (path === '/SalesInvoice/ReleaseSalesInvoice') { if (!cm || cm.status !== 'Balanced') return bad(409, 'not balanced'); cm.status = 'Open'; return ok(); }
+    if (path === '/SalesInvoice/ReleaseSalesInvoice') { if (!cm || cm.status !== 'Balanced') return bad(409, 'not balanced'); cm.status = 'Open'; if (this.autoApply) cm.pending = [{ ref: '1062608', amount: cm.balance }]; return ok(); }
     if (path === '/Payment/ReleasePayment') {
       const c = this.cms.find(x => 'pay-' + x.ref === id); if (!c?.pending) return bad(409, 'nothing to release');
       for (const a of c.pending) { c.balance = Math.round((c.balance - a.amount) * 100) / 100; this.invoiceBalance = Math.round((this.invoiceBalance - a.amount) * 100) / 100; this.applied.push(a); }
@@ -313,5 +319,24 @@ describe('RC with a blank description', () => {
     sim.get = async (p: string) => { const r = await orig(p); if (decodeURIComponent(p).startsWith('/SalesInvoice?') && Array.isArray(r.data)) r.data = r.data.map((o: any) => o.ReferenceNbr.value === 'CMX' ? { ...o, Details: [{ ShipmentNbr: w('S99'), OrderNbr: w('C999') }] } : o); return r; };
     const out = await runProcess(sim, ctx, live());
     expect(out.refs.creditMemo).toBe('CM1');
+  });
+});
+
+describe('a credit memo that Acumatica already applied to the invoice when it was released', () => {
+  test('the pending application is released, not added a second time', async () => {
+    const sim = new Sim(); sim.autoApply = true;
+    const out = await runProcess(sim, ctxFor(FULL, FULL_EST), live());
+    expect(out.status).toBe('complete');
+    expect(sim.writes.filter(c => c === 'PUT /Payment').length).toBe(0);
+    expect(sim.applied).toEqual([{ ref: '1062608', amount: FULL_EST }]);
+  });
+  test('when adding the application is refused, the error says what Acumatica holds for the credit memo', async () => {
+    const sim = new Sim(); sim.paymentForbidden = false;
+    const orig = sim.put.bind(sim);
+    sim.put = async (p: string, b: any) => p.split('?')[0] === '/Payment' ? { status: 500, ok: false, data: { message: 'Operation failed', error: 'The system failed to commit the Adjustments row.' } } : orig(p, b);
+    const out = await runProcess(sim, ctxFor(FULL, FULL_EST), live());
+    expect(out.status).toBe('failed');
+    expect(out.message).toContain('The system failed to commit the Adjustments row.');
+    expect(out.message).toContain('credit memo CM1: status Open');
   });
 });
