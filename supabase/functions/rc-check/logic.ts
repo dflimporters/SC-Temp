@@ -53,6 +53,7 @@ export type Inputs = {
   rc_lines_error?: string | null;
   invoice: { ref: string | null; found: boolean; date: string | null; amount: number | null; lines: InvLine[]; customer_id?: string | null };
   reading: Reading | null;
+  rc_scan?: { confidence: 'high' | 'medium' | 'low' } | null;   // set when the RC was found by scanning the RC paper itself (no invoice scanned)
   context: {
     other_rcs: { order_nbr: string; status: string | null; order_date: string | null; order_total: number | null }[];
     prior_credit_total: number; prior_credit_refs: string[];
@@ -221,6 +222,8 @@ export function analyse(inp: Inputs, counts: Record<string, number> = {}): Resul
     if (sameCustomer) add({ code: 'RC_NO_INVOICE_IN_DESC', level: 'review', text: `RC ${rc.nbr} has no invoice number in its description. It was matched to invoice ${invoice.ref} using the photo and the customer (${rc.customer_name ?? rc.customer_id}). Check the items and amounts, and add the invoice number to the RC description in Acumatica.` });
     else add({ code: 'RC_NO_INVOICE', level: 'block', text: `RC ${rc.nbr} has no invoice number in its description, so it cannot be matched to an invoice.` });
   }
+  if (rc && !reading) add({ code: 'RC_ONLY', level: 'info', text: 'No invoice was scanned for this RC. The credit uses the RC quantities as they are.' });
+  if (rc && inp.rc_scan && inp.rc_scan.confidence !== 'high') add({ code: 'RC_NUMBER_UNSURE', level: 'review', text: `The RC number on the paper was not clear. Check that this is the right RC (${rc.nbr}) before approving.` });
   if (ref && !invoice.found) add({ code: 'INVOICE_NOT_FOUND', level: 'block', text: `Invoice ${ref} was not found in the system.` });
 
   if (reading) {

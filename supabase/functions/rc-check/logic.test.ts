@@ -323,3 +323,26 @@ describe('batch helpers', () => {
     expect(m.reason_written).toBe('Damaged');
   });
 });
+
+// ---------------------------------------------------------------- RC scanned or searched without an invoice
+describe('RC only (no invoice scanned)', () => {
+  test('stays clear, with a quiet note that the RC quantities are used as they are', () => {
+    const i = baseA(); const r = analyse(i, fullCounts(i.rc_lines));
+    expect(r.flags.map(f => f.code)).toContain('RC_ONLY');
+    expect(r.flags.find(f => f.code === 'RC_ONLY')!.level).toBe('info');
+    expect(r.verdict).toBe('clear');
+    expect(summarise(r).issues.map(x => x.code)).not.toContain('RC_ONLY');     // info flags are not shown as issues
+  });
+  test('an RC number read from paper with low confidence must be checked by a person', () => {
+    const i = { ...baseA(), rc_scan: { confidence: 'medium' as const } }; const r = analyse(i, fullCounts(i.rc_lines));
+    expect(r.verdict).toBe('review');
+    expect(r.flags.find(f => f.code === 'RC_NUMBER_UNSURE')!.level).toBe('review');
+  });
+  test('a clearly read RC number is not flagged', () => {
+    const i = { ...baseA(), rc_scan: { confidence: 'high' as const } }; const r = analyse(i, fullCounts(i.rc_lines));
+    expect(r.flags.map(f => f.code)).not.toContain('RC_NUMBER_UNSURE'); expect(r.verdict).toBe('clear');
+  });
+  test('an RC that is not open is still blocked', () => {
+    const i = { ...baseA(), rc: { ...baseA().rc!, status: 'Completed' } }; expect(analyse(i, fullCounts(i.rc_lines)).verdict).toBe('blocked');
+  });
+});
