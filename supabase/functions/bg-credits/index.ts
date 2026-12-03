@@ -187,6 +187,21 @@ async function requireHistory() {
 }
 
 // ------------------------------------------------------------------------------------------------
+// Customer names come from the customers table (one row per customer). The invoices table has many rows per customer, so a capped read of it misses most names.
+async function customerNames(ids: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await admin.from('customers').select('customer_id,customer_name').in('customer_id', ids.slice(i, i + 200));
+    for (const r of data ?? []) if (r.customer_name && !out[r.customer_id]) out[r.customer_id] = r.customer_name;
+  }
+  const missing = ids.filter(id => !out[id]);
+  for (const id of missing.slice(0, 50)) {          // rare: a customer not in the customers table; take its name from any invoice
+    const { data } = await admin.from('invoices').select('customer_name').eq('customer_id', id).not('customer_name', 'is', null).limit(1);
+    if (data?.[0]?.customer_name) out[id] = data[0].customer_name;
+  }
+  return out;
+}
+
 async function listAll() {
   await ensureWindows();
   const { memos, approve } = await withAcu('bg-credits list', 'optional', async (raw) => ({ memos: await listMemos(acuFor(raw, false, () => null)), approve: (await findApprovePath(raw)).path }));
@@ -195,12 +210,13 @@ async function listAll() {
   if (!hist.complete || hist.working) background(workQueue());
   const refs = memos.map(m => m.ref);
   const custIds = [...new Set(memos.map(m => m.customerId).filter(Boolean))];
-  const names: Record<string, string> = {};
-  if (custIds.length) { const { data } = await admin.from('invoices').select('customer_id,customer_name').in('customer_id', custIds).limit(2000); for (const r of data ?? []) if (r.customer_name && !names[r.customer_id]) names[r.customer_id] = r.customer_name; }
+  const names = await customerNames(custIds);
   const last: Record<string, any> = {};
   if (refs.length) { const { data } = await admin.from('bg_credit_runs').select('ref,outcome,message,started_at,finished_at').in('ref', refs).gte('started_at', recentCutoff()).order('started_at', { ascending: false }).limit(300); for (const r of data ?? []) if (!last[r.ref]) last[r.ref] = r; }
   const { data: doneRows } = await admin.from('bg_credit_runs').select('ref,customer_id,customer_name,total,finished_at,by_name').eq('outcome', 'complete').gte('finished_at', recentCutoff()).order('finished_at', { ascending: false }).limit(60);
   const seen = new Set<string>(); const done = (doneRows ?? []).filter(r => !seen.has(r.ref) && !!seen.add(r.ref));
+  const doneMissing = done.filter(r => !r.customer_name && r.customer_id);
+  if (doneMissing.length) { const nm = await customerNames([...new Set(doneMissing.map(r => r.customer_id as string))]); for (const r of doneMissing) r.customer_name = nm[r.customer_id] ?? null; }
   return {
     live_enabled: isLive(), approve_endpoint: !!approveEndpoint(), approve_available: !!approve, history: hist, dup_days: DUP_DAYS,
     items: memos.map(m => ({ numbers: extractNumbers(m.badLines), no_number: extractNumbers(m.badLines).length === 0, dups: dupOf(m), ref: m.ref, status: m.status, customer_id: m.customerId, customer_name: names[m.customerId] ?? null, date: m.date, total: m.total, description: m.description,
@@ -232,7 +248,7 @@ async function runWith(raw: Raw, ref: string, who: string, live: boolean, cache:
   }
   const m = outcome.memo;
   await admin.from('bg_credit_runs').update({ finished_at: new Date().toISOString(), outcome: live ? outcome.status : 'preview', message: outcome.message, steps: outcome.steps, customer_id: m?.customerId ?? null, total: m?.total ?? null }).eq('id', run?.id);
-  if (m?.customerId) { const { data } = await admin.from('invoices').select('customer_name').eq('customer_id', m.customerId).limit(1); if (data?.[0]?.customer_name) await admin.from('bg_credit_runs').update({ customer_name: data[0].customer_name }).eq('id', run?.id); }
+  if (m?.customerId) { const nm = (await customerNames([m.customerId]))[m.customerId]; if (nm) await admin.from('bg_credit_runs').update({ customer_name: nm }).eq('id', run?.id); }
   return outcome;
 }
 
