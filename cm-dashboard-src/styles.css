@@ -294,3 +294,12 @@ button.prow:hover{background:var(--blue-t)}
 .crow .cb small{margin-top:4px;color:var(--ink2)}
 .hcard .chips{margin-top:0}
 @media (max-width:760px){.chead{display:none}.crow{grid-template-columns:minmax(0,1fr) 60px 64px}.crow .cb{grid-column:1/-1}}
+
+.ftiles.big .ft{padding:18px 16px 12px}
+.ftiles.big .ft .ic{display:grid;width:36px;height:36px;margin-bottom:6px}
+.ftiles.big .ft .n{font-size:25px}
+.ftiles.big{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.chead,.crow{grid-template-columns:minmax(0,1.05fr) 84px 64px minmax(0,1.25fr)}
+.crow{box-shadow:inset 4px 0 0 var(--rc,transparent)}
+.crow .cm span{white-space:nowrap}
+@media (max-width:760px){.crow{grid-template-columns:minmax(0,1fr) 84px 60px}}

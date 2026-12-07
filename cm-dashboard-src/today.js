@@ -76,13 +76,13 @@ function catGlance(){
     const col=r2==null?COL.grey:r2>=.97?COL.green:r2>=.85?COL.amber:COL.red,dgp=y.gpp!=null&&y.lgpp!=null?y.gpp-y.lgpp:null;
     const lines=D.lines.filter(l=>l.c===c),below=lines.filter(l=>!l.nocost&&!l.zero&&l.p<l.uc).length,low=lines.filter(l=>openFlag(l)&&l.p>=l.uc).length;
     const out=D.sku.filter(s=>s.c===c&&stockInfo(s).out).length,flags=below+low+out;
-    return`<button type="button" class="crow" data-cat="${esc(c)}"><div class="cn"><b>${esc(c)}</b><small>${esc(cmOf(c))}${flags?` · <b style="color:${COL.red}">${flags} flagged</b>`:''}</small></div>
-     <div class="cm"><span class="${cl(y.yoy)}">${y.yoy==null?'New':SP(y.yoy)}</span><small>sales vs LY</small></div>
+    return`<button type="button" class="crow" style="--rc:${col}" data-cat="${esc(c)}"><div class="cn"><b>${esc(c)}</b><small>${esc(cmOf(c))}${flags?` · <b style="color:${COL.red}">${flags} flagged</b>`:''}</small></div>
+     <div class="cm"><span>${J(y.rev)}</span><small class="${cl(y.yoy)}">${y.yoy==null?'New':SP(y.yoy)} vs LY</small></div>
      <div class="cm"><span>${P(y.gpp)}</span><small class="${cl(dgp)}">${dgp==null?'':PTS(dgp)}</small></div>
-     <div class="cb"><div class="bt"><i style="width:${Math.min(100,(done||0)*100).toFixed(1)}%;background:${col}"></i><u style="left:${Math.min(100,el*100).toFixed(1)}%"></u></div><small><b style="color:${col}">${r2==null?'–':P(r2,0)}</b> of budget</small></div></button>`;}).join('');
-  return`<div class="hcard"><header><div><h2>Categories at a glance</h2><p>Year to date against last year, GP %, and where ${mn} is heading. Click one to focus on it.</p></div>
+     <div class="cb"><div class="bt"><i style="width:${Math.min(100,(done||0)*100).toFixed(1)}%;background:${col}"></i><u style="left:${Math.min(100,el*100).toFixed(1)}%"></u></div><small><b>${J(p.mtd)}</b> so far · <b style="color:${col}">${r2==null?'–':P(r2,0)}</b></small></div></button>`;}).join('');
+  return`<div class="hcard"><header><div><h2>Categories at a glance</h2><p>Sales and GP year to date, and how ${mn} is tracking against budget. Click one to focus on it.</p></div>
    <div class="hact">${segi('ui.proj.method',[['pace','Pace'],['seas','Last year']],UI.proj.method)}</div></header>
-   <div class="chead"><span>Category</span><span>Sales</span><span>GP %</span><span>${mn} pace</span></div>${rows}</div>`;
+   <div class="chead"><span>Category</span><span>Sales YTD</span><span>GP %</span><span>${mn} so far</span></div>${rows}</div>`;
 }
 function vToday(){
   const X=computeExc(),cats=scopeCats(),pr=projFor(cats),pj=projVal(pr,UI.proj.method),mn=MONTHS[D.curM-1],y=X.y,tk=TICKS();
@@ -96,11 +96,13 @@ function vToday(){
     <div class="go"><span class="amt ${a.type==='fix'&&a.amt.startsWith('−')?'dn':''}">${a.amt}</span><button type="button" class="btn pri sm" ${a.att}>${a.btn}</button><button type="button" class="tick" data-tick="${esc(a.id)}" aria-pressed="${dn}">${dn?'↺ Undo':'✓ Done'}</button></div></div>`;}).join('')
     :`<div class="empty" style="margin:0 20px 16px">Nothing urgent for ${esc(scopeName())} today. Orders are priced above the floor, nothing important is out of stock and no Key or Chain store has dropped.</div>`}
    ${f==='all'&&list.length>8?`<div style="padding:10px 20px 14px;border-top:1px solid var(--line)"><button type="button" class="btn ghost sm" data-all="todo">${UI.all.todo?'Show fewer':`Show ${list.length-8} more`}</button></div>`:''}</div>`;
-  return`<div class="kstrip">
-   <div><span>${mn} budget</span><b>${pr.bud?J(pr.bud):'–'}</b><small>day ${pr.we} of ${pr.wt}</small></div>
-   <div><span>Sales this month</span><b>${J(pr.mtd)}</b><small>${pr.bud?P(pr.mtd/pr.bud,0)+' of budget':''}${pr.ly?' · LY same days '+J(pr.ly):''}</small></div>
-   <div><span>Projected month-end</span><b style="color:${pcol}">${pj==null?'–':J(pj)}</b><small>${pc==null?'no budget':P(pc,0)+' of budget'}${pr.we/pr.wt<.3?' · early in the month':''}</small></div>
-   <div><span>GP % year to date</span><b>${P(y.gpp)}</b><small>${y.lgpp==null?'':PTS(y.gpp-y.lgpp)+' vs last year'}</small></div></div>
+  const st='data-static="1" tabindex="-1"';
+  return`<div class="ftiles big">
+   ${ftile(COL.purple,'margin',`${mn} budget`,pr.bud?J(pr.bud):'–',`day ${pr.we} of ${pr.wt} working days`,st)}
+   ${ftile(COL.blue,'sales','Sales this month',J(pr.mtd),`${pr.bud?P(pr.mtd/pr.bud,0)+' of budget':''}${pr.ly?' · LY same days '+J(pr.ly):''}`,st)}
+   ${ftile(pcol,'today','Projected month-end',pj==null?'–':J(pj),`${pc==null?'no budget':P(pc,0)+' of budget'}${pr.bud&&pj!=null&&pj<pr.bud?' · '+J(pr.bud-pj)+' short':''}${pr.we/pr.wt<.3?' · early in the month':''}`,st)}
+   ${ftile(y.lgpp!=null&&y.gpp<y.lgpp?COL.amber:COL.teal,'margin','GP % year to date',P(y.gpp),y.lgpp==null?'':PTS(y.gpp-y.lgpp)+' vs last year',st)}
+   ${ftile(COL.navy,'sales','Sales year to date',J(y.rev),y.yoy==null?'':SP(y.yoy,1)+' vs last year, same days',st)}</div>
   <div class="tcols">${left}${catGlance()}</div>`;
 }
 
