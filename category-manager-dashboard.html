@@ -257,6 +257,34 @@ button.prow:hover{background:var(--blue-t)}
  .prow{grid-template-columns:minmax(0,1fr) 48px}.prow>div:nth-child(2){grid-column:1/-1;grid-row:2}.topbar{padding-top:14px}.topbar h1{font-size:19px}.search{max-width:none}}
 .prow .sm2 b{display:inline;overflow:visible;white-space:normal}
 
+/* ===== calmer: money strip, catch card, pills, smaller tiles ===== */
+.kstrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));background:var(--card);border:1px solid #E8ECF3;border-radius:var(--r);box-shadow:var(--shadow);margin:2px 0 14px}
+.kstrip>div{padding:12px 18px;border-left:1px solid var(--line2);min-width:0}
+.kstrip>div:first-child{border-left:0}
+.kstrip span{display:block;font-family:var(--head);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--ink3)}
+.kstrip b{display:block;font-family:var(--head);font-weight:800;font-size:20px;font-variant-numeric:tabular-nums}
+.kstrip small{display:block;color:var(--ink2);font-size:11.5px}
+.hcard.catch.bad{border-color:color-mix(in srgb,var(--red) 30%,#fff);background:color-mix(in srgb,var(--red) 4%,#fff);box-shadow:inset 0 5px 0 var(--red),var(--shadow)}
+.hcard.catch.ok{box-shadow:inset 0 5px 0 var(--green),var(--shadow)}
+.hcard.catch>header{padding-top:20px}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.pill2{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:999px;background:color-mix(in srgb,var(--c) 9%,#fff);border:1px solid color-mix(in srgb,var(--c) 28%,#fff);font-size:12.5px;color:var(--ink2)}
+.pill2 b{font-family:var(--head);font-weight:800;font-size:14px;color:var(--c)}
+.pill2 span{font-weight:600;color:var(--ink)}
+.pill2 small{color:var(--ink3);font-size:11.5px}
+.pill2:hover{background:color-mix(in srgb,var(--c) 16%,#fff)}
+.pill2:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.ft{padding:12px 14px 10px}
+.ft .ic{display:none}
+.ft .l{font-size:12px}
+.ft .n{font-size:21px}
+.ft .x{margin-top:5px;padding-top:5px}
+.ftiles{gap:10px;margin:2px 0 12px}
+.segrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 6px}
+.segrow .seg{margin:0}
+.segrow .info{margin-left:auto}
+.infobox{margin:0 0 12px}
+
 </style></head><body>
 <div class="ldr" id="ldr"><div><div class="spin"></div><p id="ldrMsg">Loading…</p></div></div>
 <div class="wrap">
@@ -469,7 +497,8 @@ const chip=(path,val,label,cnt,cur)=>`<button type="button" class="chip" data-se
 const sel=(path,opts,cur,label,num)=>`<label>${label?esc(label):''}<select data-sel="${path}" ${num?'data-num="1"':''}>${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(v)===String(cur)?'selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
 const search=(id,val,ph)=>`<input type="search" id="${id}" data-in="${id}" value="${esc(val)}" placeholder="${esc(ph)}" aria-label="${esc(ph)}">`;
 const tile=(k,v,s,cls)=>`<div class="tile"><div class="k">${esc(k)}</div><div class="v ${cls||''}">${v}</div>${s?`<div class="s">${s}</div>`:''}</div>`;
-const info=(id,text,more)=>`<div class="lead1"><span>${text}</span>${more?`<button type="button" class="info" data-info="${id}" aria-expanded="${!!UI.info[id]}" aria-label="More about this">i</button>`:''}</div>${more&&UI.info[id]?`<div class="infobox">${more}</div>`:''}`;
+let CUR_INFO=null;
+const info=(id,text,more)=>{CUR_INFO={id,text};return UI.info[id]?`<div class="infobox"><b>${text}</b>${more?' '+more:''}</div>`:'';};
 const segi=(path,opts,cur)=>`<div class="seg mini">${opts.map(([v,l,n])=>`<button type="button" data-set="${path}" data-val="${esc(v)}" aria-selected="${String(cur)===String(v)}">${esc(l)}${n!=null?` <span>${n}</span>`:''}</button>`).join('')}</div>`;
 const ftf=(color,ic,label,n,x,path,val,cur)=>`<button type="button" class="ft" style="--ftc:${color}" ${path?`data-set="${path}" data-val="${esc(val)}" aria-pressed="${String(cur)===String(val)}"`:'tabindex="-1" data-static="1"'}><span class="ic">${ico(ic)}</span><span class="l">${label}</span><span class="n">${n}</span><span class="x">${x}</span></button>`;
 const gpPills=[[.05,'5%'],[.10,'10%'],[.15,'15%'],[.20,'20%'],[.25,'25%']];
@@ -573,6 +602,8 @@ function vSlip(){
 }
 
 /* ===== DECLINES (customers, areas, reps) ===== */
+function vMap(){UI.decl.sub='map';return vDecl();}
+function vStores(){UI.decl.sub='stores';return vDecl();}
 function vDecl(){
   const u=UI.decl,per=periodYms(u.per),cats=scopeCats();
   const cell=(dim,c,k)=>{const a=dimSum(dim,c,k,per.cur),b=dimSum(dim,c,k,per.prev);return{a:a.rev,b:b.rev,d:a.rev-b.rev,pc:b.rev>=50000?a.rev/b.rev-1:null,gpa:a.gp,gpb:b.gp};};
@@ -593,10 +624,9 @@ function vDecl(){
   const areas=['All',...new Set(D.cust.map(r=>r.area).filter(Boolean))].sort(),reps=['All',...new Set(D.cust.map(r=>r.rep).filter(Boolean))].sort();
   const dsum=list.reduce((a,r)=>a+r.d,0);
   return`${info('decl',`Who is down and who is growing: areas, reps, segments and Key and Chain stores. ${esc(scopeName())}.`,`Areas and reps use finished months so every comparison is like for like: <b>${esc(per.label)}</b>. The store list is day-aligned to today. Each heat-map cell is the change in sales against the same months last year, with the J$ change underneath. Red is down, green is up.`)}
-  <div class="ctl">${segi('ui.decl.sub',[['map','Areas, reps and segments'],['stores','Key and Chain stores']],u.sub)}${u.sub==='map'?sel('ui.decl.per',Object.entries(PERS),u.per,'Compare'):''}${sel('ui.decl.show',[['down','Declines'],['up','Growth'],['both','Both']],u.show,'Show')}</div>
-  ${u.sub==='map'?`<div class="cols2"><div class="card"><h3>Biggest ${u.show==='up'?'gains':'drops'}</h3>${hot.length?`<div class="bars">${hot.map(s=>`<div class="br" style="grid-template-columns:minmax(0,210px) minmax(0,1fr) 120px"><span class="nm" title="${esc(s.c+' · '+s.k)}"><b>${esc(s.c)}</b> · ${esc(s.k)} <span class="mut">(${s.dim})</span></span><span class="tr"><i style="width:${Math.min(100,Math.abs(s.pc??0)*250)}%;background:${s.d<0?'#D63B3B':'#1A8F4C'}"></i></span><span class="v ${cl(s.d)}">${SJ(s.d)} · ${s.pc==null?'new':SP(s.pc)}</span></div>`).join('')}</div>`:'<div class="empty">No standout moves in this period.</div>'}</div>
-   <div class="card"><h3>By customer segment</h3>${grid('seg','Category',6)}</div></div>
-  <div style="margin-top:14px"><div class="ctl" style="margin:0 0 8px"><h3 style="margin:0">Category by</h3>${segi('ui.decl.dim',[['area','Area'],['rep','Rep']],u.dim)}</div>${grid(u.dim,'Category',u.dim==='area'?10:14)}</div>`:''}
+  <div class="ctl">${u.sub==='map'?segi('ui.decl.dim',[['area','By area'],['rep','By rep'],['seg','By segment']],u.dim)+sel('ui.decl.per',Object.entries(PERS),u.per,'Compare'):''}${sel('ui.decl.show',[['down','Declines'],['up','Growth'],['both','Both']],u.show,'Show')}</div>
+  ${u.sub==='map'?`${hot.length?`<div class="pills" style="margin-bottom:12px"><span class="note" style="margin:0 4px 0 0;align-self:center">Biggest ${u.show==='up'?'gains':'drops'}:</span>${hot.slice(0,4).map(s=>`<span class="pill2" style="--c:${s.d<0?COL.red:COL.green};cursor:default"><span>${esc(s.c)} · ${esc(s.k)}</span><b>${SJ(s.d)}</b><small>${s.pc==null?'new':SP(s.pc)}</small></span>`).join('')}</div>`:''}
+  <div>${grid(u.dim,'Category',u.dim==='area'?10:u.dim==='rep'?14:6)}</div>`:''}
   ${u.sub==='stores'?`<div class="ftiles">${ftf(COL.red,'sales','Stores shown',list.length,`${rows.length} in this filter`)}
    ${ftf(dsum<0?COL.amber:COL.green,'undo','Net change',SJ(dsum),`${esc({ytd:'year to date',d90:'last 90 days',d30:'last 30 days'}[bk])} vs last year`)}
    ${ftf(COL.red,'users','Stopped buying',rows.filter(r=>r.stopped).length,'bought last year, nothing this period','ui.decl.status',u.status==='stopped'?'all':'stopped',u.status==='stopped'?'x':'y')}</div>
@@ -788,15 +818,13 @@ function keyDown(cs,minDrop){ // Key and Chain customer x category lines that ar
 const tickKey=()=>`cmd.ticks.${D.max}`;
 const TICKS=()=>{try{return JSON.parse(localStorage.getItem(tickKey())||'{}');}catch(e){return{};}};
 const saveTicks=t=>{try{localStorage.setItem(tickKey(),JSON.stringify(t));}catch(e){}};
+function fixOrders(cs){
+  const byO=new Map();D.lines.filter(l=>cs.has(l.c)&&!l.nocost&&!l.zero&&(l.p<l.uc||openFlag(l))).forEach(l=>(byO.get(l.ord)||byO.set(l.ord,[]).get(l.ord)).push(l));
+  return[...byO.entries()].map(([o,a])=>{const below=a.filter(l=>l.p<l.uc),loss=-below.reduce((x,l)=>x+l.gp,0),short=a.reduce((x,l)=>x+Math.max(0,l.val*S.t.gp-l.gp),0),worst=a.slice().sort((x,y)=>(x.gpp??9)-(y.gpp??9))[0];return{o,a,below,loss,short,h:a[0],worst};})
+   .sort((x,y)=>(y.loss*3+y.short)-(x.loss*3+x.short));
+}
 function todayItems(X){
   const cs=new Set(scopeCats()),it=[],we=N(D.meta.wd_elapsed);
-  /* 1. open orders that would lose money or sit under the floor */
-  const byO=new Map();D.lines.filter(l=>cs.has(l.c)&&!l.nocost&&!l.zero&&(l.p<l.uc||openFlag(l))).forEach(l=>(byO.get(l.ord)||byO.set(l.ord,[]).get(l.ord)).push(l));
-  [...byO.entries()].map(([o,a])=>{const below=a.filter(l=>l.p<l.uc),loss=-below.reduce((x,l)=>x+l.gp,0),short=a.reduce((x,l)=>x+Math.max(0,l.val*S.t.gp-l.gp),0);return{o,a,below,loss,short,h:a[0]};})
-   .sort((x,y)=>(y.loss*3+y.short)-(x.loss*3+x.short)).slice(0,4).forEach(x=>it.push({type:'fix',color:x.below.length?COL.red:COL.amber,score:x.loss*3+x.short,
-    t:`${x.o} · ${tc(x.h.cn)} ${x.below.length?'is priced below cost':'is under '+P(S.t.gp,0)+' GP'}`,
-    w:`${esc(x.h.rep)} · ${esc(x.h.st)} · ${x.below.length||x.a.length} line${(x.below.length||x.a.length)===1?'':'s'} flagged. ${x.below.length?`<b>Shipping as keyed loses ${J(x.loss)}.</b>`:`<b>${J(x.short)}</b> short of ${P(S.t.gp,0)} GP.`} Fix the price before it ships.`,
-    amt:x.below.length?'−'+J(x.loss).replace(MIN,''):J(x.short)+' short',btn:'Review order',att:goA('orders','fix','ui.ord.q',x.o)}));
   /* 2. slipped through in the last 7 days */
   const byR=new Map();D.slip.filter(r=>cs.has(r.c)&&days0(r.dt)<7&&N(r.gp)<0).forEach(r=>(byR.get(r.ref)||byR.set(r.ref,[]).get(r.ref)).push(r));
   [...byR.entries()].map(([ref,a])=>({ref,a,loss:-a.reduce((x,r)=>x+N(r.gp),0)})).sort((x,y)=>y.loss-x.loss).slice(0,2).forEach(x=>it.push({type:'slip',color:COL.amber,score:x.loss*2,
@@ -809,7 +837,7 @@ function todayItems(X){
   /* 4. Key and Chain stores going backwards */
   keyDown(cs).slice(0,3).forEach(({r,drop})=>it.push({type:'down',color:COL.blue,score:drop,
     t:`${tc(r.cn)} (${r.seg}) is down in ${r.c}`,w:`<b>${J(N(r.ytd))}</b> this year against ${J(N(r.lytd))} last year (${SP(N(r.ytd)/N(r.lytd)-1)}). ${esc(r.rep||'')} · ${esc(r.area||'')}${r.last_sale?` · last bought ${fmtD(String(r.last_sale).slice(0,10))}`:''}.`,
-    amt:'−'+J(drop).replace(MIN,''),btn:'See the store',att:goA('sales','down','ui.decl.q',tc(r.cn),null,'ui.decl.sub','stores')}));
+    amt:'−'+J(drop).replace(MIN,''),btn:'See the store',att:goA('sales','stores','ui.decl.q',tc(r.cn))}));
   /* 5. products in major decline */
   X.decl.map(x=>({x,drop:N(x.s.ly_rev)-N(x.s.ytd_rev)})).sort((a,b)=>b.drop-a.drop).slice(0,2).forEach(({x,drop})=>it.push({type:'decl',color:COL.blue,score:drop*.8,
     t:`${x.s.d} is down ${P(drop/N(x.s.ly_rev),0)} on last year`,w:`${esc(x.s.c)} · ${J(N(x.s.ytd_rev))} against ${J(N(x.s.ly_rev))}. <span class="why">${whyChips(x.s,x.i).slice(0,3).map(([c,m])=>`<span class="pill ${c}">${esc(m)}</span>`).join('')}</span>`,
@@ -845,18 +873,24 @@ function vToday(){
       <div class="sm2"><b>${J(p.mtd)}</b> so far${pv!=null?` · projected <b>${J(pv)}</b>`:''}</div>
       <div class="pf">${below?`<span class="pill red">${below} below cost</span>`:''}${low?`<span class="pill amber">${low} under ${P(S.t.gp,0)}</span>`:''}${out?`<span class="pill purple">${out} out of stock</span>`:''}${dn?`<span class="pill blue">${dn} key/chain down</span>`:''}${!(below||low||out||dn)?'<span class="pill green">Nothing flagged</span>':''}</div></div>
      <div class="pct" style="color:${col}">${r2==null?'–':P(r2,0)}</div></button>`;}).join('');
-  return`<div class="ftiles">
-   ${ftile(COL.purple,'margin',`${mn} budget`,pr.bud?J(pr.bud):'–',`${pr.wt} working days · day ${pr.we}`,'data-static="1" tabindex="-1"')}
-   ${ftile(COL.blue,'sales','Sales this month',J(pr.mtd),`${pr.bud?P(pr.mtd/pr.bud,0)+' of budget · ':''}${pr.ly?'last year same days '+J(pr.ly):'no comparison'}`,'data-static="1" tabindex="-1"')}
-   ${ftile(pcol,'today','Projected month-end',pj==null?'–':J(pj),pc==null?'no budget':`${P(pc,0)} of budget${pr.bud>pj?' · '+J(pr.bud-pj)+' short':''}`,'data-static="1" tabindex="-1"')}
-   ${ftile(COL.teal,'margin','GP % year to date',P(y.gpp),y.lgpp==null?'':`${PTS(y.gpp-y.lgpp)} vs last year`,'data-static="1" tabindex="-1"')}
-  </div>
-  <div class="ftiles">
-   ${ftile(X.below.length?COL.red:COL.green,'orders','Orders to fix before they ship',ordN,`${X.below.length} lines below cost · ${J(X.belowLoss)} at stake`,goA('orders','fix','ui.ord.q',''))}
-   ${ftile(sl7n.length?COL.amber:COL.green,'undo','Slipped through (7 days)',sl7n.length,`${J(sl7loss)} lost below cost`,goA('orders','slip','ui.slip.q',''))}
-   ${ftile(X.out.length?COL.purple:COL.green,'stock','Out of stock',X.out.length,`${X.lowStock.length} more under ${S.t.cover} weeks of cover`,goA('stock','low','ui.stock.q',''))}
-   ${ftile(kd.length?COL.blue:COL.green,'sales','Key and Chain stores down',kd.length,`${J(kdSum)} less than last year`,goA('sales','down','ui.decl.q','',null,'ui.decl.sub','stores'))}
-   ${ftile(X.retBig.length?COL.navy:COL.green,'margin','Big returns (30 days)',X.retBig.length,`${J(retS)} in credits`,goA('margin','ret','ui.ret.q',''))}
+  const fo=fixOrders(cs),foLoss=fo.reduce((a,x)=>a+x.loss,0),ready=X.bo.filter(l=>l.oh>=l.q&&l.q>0),readyV=ready.reduce((a,l)=>a+l.val,0);
+  const pill=(color,n,label,sub,att)=>`<button type="button" class="pill2" style="--c:${color}" ${att}><b>${n}</b><span>${label}</span>${sub?`<small>${sub}</small>`:''}</button>`;
+  return`<div class="kstrip">
+   <div><span>${mn} budget</span><b>${pr.bud?J(pr.bud):'–'}</b><small>day ${pr.we} of ${pr.wt}</small></div>
+   <div><span>Sales this month</span><b>${J(pr.mtd)}</b><small>${pr.bud?P(pr.mtd/pr.bud,0)+' of budget':''}${pr.ly?' · LY same days '+J(pr.ly):''}</small></div>
+   <div><span>Projected month-end</span><b style="color:${pcol}">${pj==null?'–':J(pj)}</b><small>${pc==null?'no budget':P(pc,0)+' of budget'}</small></div>
+   <div><span>GP % year to date</span><b>${P(y.gpp)}</b><small>${y.lgpp==null?'':PTS(y.gpp-y.lgpp)+' vs last year'}</small></div></div>
+  <div class="hcard catch ${fo.length?'bad':'ok'}"><header><div><h2>Catch before it ships</h2><p>${fo.length?`<b>${fo.length}</b> open order${fo.length===1?'':'s'} priced under ${P(S.t.gp,0)} GP or below cost${foLoss?` · <b>${J(foLoss)}</b> lost if shipped as keyed`:''}. Fix the price while it can still be changed.`:`No open order is under ${P(S.t.gp,0)} GP right now.`}</p></div>
+   ${fo.length?`<div class="hact"><button type="button" class="btn ghost sm" ${goA('orders','fix','ui.ord.q','')}>See all ${fo.length}</button></div>`:''}</header>
+   ${fo.slice(0,4).map((x,i)=>{const w=x.worst,need=w.uc/(1-S.t.gp);return`<div class="row" style="--ac:${x.below.length?COL.red:COL.amber}"><span class="num">${i+1}</span><div class="t">${esc(x.o)} · ${esc(tc(x.h.cn))} ${segPill(x.h.seg)}</div>
+    <div class="w">${esc(x.h.rep)} · ${esc(x.h.st)} · worst line <b>${esc(w.d)}</b>: price ${Jf(w.p)}, cost ${Jf(w.uc)}, GP ${P(w.gpp)}${w.p<w.uc?'':''}. Needs <b>${Jf(need)}</b> for ${P(S.t.gp,0)}.</div>
+    <div class="go"><span class="amt ${x.below.length?'dn':''}">${x.below.length?'−'+J(x.loss):J(x.short)+' short'}</span><button type="button" class="btn pri sm" ${goA('orders','fix','ui.ord.q',x.o)}>Review order</button></div></div>`;}).join('')}</div>
+  <div class="pills">
+   ${pill(sl7n.length?COL.amber:COL.green,sl7n.length,'slipped through (7 days)',`${J(sl7loss)} lost`,goA('orders','slip','ui.slip.q',''))}
+   ${pill(X.out.length?COL.purple:COL.green,X.out.length,'out of stock',`${X.lowStock.length} more running low`,goA('stock','low','ui.stock.q',''))}
+   ${pill(kd.length?COL.blue:COL.green,kd.length,'Key and Chain stores down',`${J(kdSum)} vs last year`,goA('sales','stores','ui.decl.q',''))}
+   ${pill(X.retBig.length?COL.navy:COL.green,X.retBig.length,'big returns (30 days)',`${J(retS)} in credits`,goA('margin','ret','ui.ret.q',''))}
+   ${pill(ready.length?COL.teal:COL.grey,ready.length,'back-order lines can ship now',`${J(readyV)} waiting`,goA('orders','bo'))}
   </div>
   <div class="hcard"><header><div><h2>Do these first</h2><p>Ranked by money at stake. Each one opens the exact thing to look at.</p></div>${items.length>6?`<div class="hact"><button type="button" class="btn ghost sm" data-all="todo">${UI.all.todo?'Show fewer':`Show ${items.length-6} more`}</button></div>`:''}</header>
    ${items.length?show.map((a,i)=>{a.id=a.type+'|'+a.t;const dn=!!tk[a.id];return`<div class="row ${dn?'done':''}" style="--ac:${a.color}"><span class="num">${i+1}</span><div class="t">${a.t}</div><div class="w">${a.w}</div>
@@ -941,9 +975,9 @@ function vPen(){
 
 /* ===== shell ===== */
 const NAV=[['today','Today'],['orders','Orders'],['sales','Sales'],['stock','Stock'],['margin','Margin & returns']];
-const SEGS={orders:[['fix','Fix before shipping'],['slip','Slipped through'],['bo','Back orders']],sales:[['down','Down & growing'],['prod','Products'],['pen','Penetration'],['reps','Rep briefs']],
+const SEGS={orders:[['fix','Fix before shipping'],['slip','Slipped through'],['bo','Back orders']],sales:[['down','Areas & reps'],['stores','Key & Chain stores'],['prod','Products'],['pen','Penetration'],['reps','Rep briefs']],
   stock:[['low','Low & out of stock'],['slow','Slow movers']],margin:[['gp','GP tracker'],['ret','Returns']]};
-const VIEWS={today:vToday,'orders.fix':vOrders,'orders.slip':vSlip,'orders.bo':vBo,'sales.down':vDecl,'sales.prod':vProd,'sales.pen':vPen,'sales.reps':vReps,'stock.low':vStock,'stock.slow':vSlow,'margin.gp':vGp,'margin.ret':vRet};
+const VIEWS={today:vToday,'orders.fix':vOrders,'orders.slip':vSlip,'orders.bo':vBo,'sales.down':vMap,'sales.stores':vStores,'sales.prod':vProd,'sales.pen':vPen,'sales.reps':vReps,'stock.low':vStock,'stock.slow':vSlow,'margin.gp':vGp,'margin.ret':vRet};
 const INPUTS={ord_q:['ord','q'],slip_q:['slip','q'],decl_q:['decl','q'],stock_q:['stock','q'],slow_q:['slow','q'],prod_q:['prod','q'],bo_q:['bo','q'],ret_q:['ret','q'],reps_q:['reps','q'],pen_q:['pen','q']};
 const curSeg=t=>S.seg[t]||(SEGS[t]||[[]])[0][0];
 const viewKey=()=>S.tab==='today'?'today':S.tab+'.'+curSeg(S.tab);
@@ -951,7 +985,7 @@ function setPath(path,val){const ROOT={ui:UI,s:S},p=path.split('.');let o=ROOT[p
 function parseVal(v,num){if(v==='true')return true;if(v==='false')return false;return num?Number(v):v;}
 function segCounts(X){
   const ordN=new Set([...X.below,...X.low].map(l=>l.ord)).size,cs=new Set(scopeCats()),sl=X.slipNeg.length;
-  return{fix:ordN,slip:sl,bo:X.bo.length,low:X.out.length+X.lowStock.length,slow:X.slow.length,ret:X.retBig.length,prod:X.decl.length};
+  return{fix:ordN,slip:sl,bo:X.bo.length,low:X.out.length+X.lowStock.length,slow:X.slow.length,ret:X.retBig.length,prod:X.decl.length,stores:keyDown(new Set(scopeCats())).length};
 }
 const TITLES={today:'Today',orders:'Orders',sales:'Sales',stock:'Stock',margin:'Margin & returns'};
 const SUBS={today:'The most urgent things for your categories, and where to start',orders:'Fix prices before goods ship, and look back at what slipped through',sales:'Who is down, which products, who has not bought, and a brief for each rep',stock:'What is running out and what is not moving',margin:'Why margin moves, and what is coming back'};
@@ -963,19 +997,19 @@ function render(){
   if(SEGS[S.tab]&&!SEGS[S.tab].some(x=>x[0]===curSeg(S.tab)))S.seg[S.tab]=SEGS[S.tab][0][0];
   if(S.cat!=='All'&&!D.catSet.has(S.cat))S.cat='All';
   if(S.mgr!=='All'&&!D.mgrs.includes(S.mgr)&&S.mgr!=='No manager')S.mgr='All';
-  const X=computeExc(),C=segCounts(X);
+  CUR_INFO=null;const html=VIEWS[viewKey()](),X=computeExc(),C=segCounts(X);
     const badge={orders:C.fix,stock:X.out.length};
   $('#nav').innerHTML=NAV.map(([k,t])=>`<button type="button" role="tab" data-tab="${k}" aria-selected="${S.tab===k}">${ico(k)}<span>${t}</span>${badge[k]?`<span class="ct">${badge[k]}</span>`:''}</button>`).join('');
   const dw=d=>{const x=new Date(d+'T12:00:00');return`${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getDay()]} ${x.getDate()} ${MONTHS[x.getMonth()]}`;};
   const rt=(()=>{const d=new Date(D.meta.refreshed_at);return isNaN(d)?'':d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Jamaica'}).replace(' ','').toLowerCase();})();
   $('#pgS').textContent=`${dw(D.max)} · sales to ${dw(D.max)} · history refreshed ${rt}, orders live`;
   const wt=N(D.meta.wd_total),we=N(D.meta.wd_elapsed);
-  $('#asof').innerHTML=`<span>Day ${we} of ${wt} working days, ${Math.max(0,wt-we)} left</span><span class="dot"></span><span>${new Date(D.curY,D.curM,0).getDate()} calendar days in ${['January','February','March','April','May','June','July','August','September','October','November','December'][D.curM-1]}</span><span class="dot"></span><span>${esc(SUBS[S.tab])}</span>`;
+  $('#asof').innerHTML=`<span>Day ${we} of ${wt} working days, ${Math.max(0,wt-we)} left</span><span class="dot"></span><span>${new Date(D.curY,D.curM,0).getDate()} calendar days in ${['January','February','March','April','May','June','July','August','September','October','November','December'][D.curM-1]}</span>`;
   const mgrs=['All',...D.mgrs,...(D.cats.some(c=>cmOf(c)==='No manager')?['No manager']:[])],inMgr=D.cats.filter(c=>S.mgr==='All'||cmOf(c)===S.mgr);
   $('#scope').innerHTML=`<label>Category manager<select data-scope="mgr">${mgrs.map(m=>`<option value="${esc(m)}" ${m===S.mgr?'selected':''}>${m==='All'?'Everyone':esc(m)}</option>`).join('')}</select></label>
    <label>Category<select data-scope="cat"><option value="All">${S.mgr==='All'?'All categories':'All of '+esc(S.mgr)+"'s"}</option>${inMgr.map(c=>`<option ${c===S.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`;
-  $('#segs').innerHTML=SEGS[S.tab]?`<div class="seg" role="tablist">${SEGS[S.tab].map(([k,t])=>{const n=C[k];return`<button type="button" role="tab" data-seg="${S.tab}|${k}" aria-selected="${curSeg(S.tab)===k}">${t}${n?` <span>${n}</span>`:''}</button>`;}).join('')}</div>`:'';
-  app.innerHTML=VIEWS[viewKey()]();
+  $('#segs').innerHTML=SEGS[S.tab]?`<div class="segrow"><div class="seg" role="tablist">${SEGS[S.tab].map(([k,t])=>{const n=C[k];return`<button type="button" role="tab" data-seg="${S.tab}|${k}" aria-selected="${curSeg(S.tab)===k}">${t}${n?` <span>${n}</span>`:''}</button>`;}).join('')}</div>${CUR_INFO?`<button type="button" class="info" data-info="${CUR_INFO.id}" aria-expanded="${!!UI.info[CUR_INFO.id]}" aria-label="About this page" title="${esc(CUR_INFO.text)}">i</button>`:''}</div>`:'';
+  app.innerHTML=html;
   if(UI.focus){const e=document.getElementById(UI.focus);if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length);}catch(x){}}UI.focus=null;}
 }
 function errHtml(){
@@ -1036,7 +1070,7 @@ let QI=null,QR=[];
 function qIndex(){
   if(QI)return QI;const o=[],so=new Set(),sc=new Set(),sp=new Set(),sr=new Set();
   D.lines.forEach(l=>{if(!so.has(l.ord)){so.add(l.ord);o.push({t:'Order',l:l.ord,s:`${tc(l.cn)} · ${l.st} · ${l.rep}`,k:`${l.ord} ${l.cn} ${l.rep}`.toLowerCase(),go(){UI.bo.q=l.ord;UI.bo.st='all';UI.bo.view='ord';jump('orders','bo');}});}});
-  D.cust.forEach(r=>{if(!sc.has(r.cid)){sc.add(r.cid);o.push({t:'Customer',l:tc(r.cn),s:`${r.cid} · ${r.area||''}${r.seg==='Key'||r.seg==='Chain'?' · '+r.seg:''}`,k:`${r.cn} ${r.cid}`.toLowerCase(),go(){UI.decl.sub='stores';UI.decl.seg='all';UI.decl.area='All';UI.decl.rep='All';UI.decl.status='all';UI.decl.show='both';UI.decl.q=tc(r.cn);jump('sales','down');}});}});
+  D.cust.forEach(r=>{if(!sc.has(r.cid)){sc.add(r.cid);o.push({t:'Customer',l:tc(r.cn),s:`${r.cid} · ${r.area||''}${r.seg==='Key'||r.seg==='Chain'?' · '+r.seg:''}`,k:`${r.cn} ${r.cid}`.toLowerCase(),go(){UI.decl.seg='all';UI.decl.area='All';UI.decl.rep='All';UI.decl.status='all';UI.decl.show='both';UI.decl.q=tc(r.cn);jump('sales','stores');}});}});
   D.sku.forEach(s=>{if(!sp.has(s.sku)){sp.add(s.sku);o.push({t:'Product',l:s.d,s:`${s.sku} · ${s.c}`,k:`${s.d} ${s.sku}`.toLowerCase(),go(){UI.prod.q=s.sku;UI.prod.show='both';jump('sales','prod');}});}});
   [...D.cr.map(r=>r.rep),...D.cust.map(r=>r.rep),...D.lines.map(l=>l.rep)].forEach(r=>{if(r&&r!=='Unassigned'&&!sr.has(r)){sr.add(r);o.push({t:'Rep',l:r,s:'Rep brief',k:r.toLowerCase(),go(){UI.reps.q=r;UI.reps.show='all';UI.reps.exp[r]=true;jump('sales','reps');}});}});
   return QI=o;

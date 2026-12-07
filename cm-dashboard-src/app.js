@@ -1,8 +1,8 @@
 /* ===== shell ===== */
 const NAV=[['today','Today'],['orders','Orders'],['sales','Sales'],['stock','Stock'],['margin','Margin & returns']];
-const SEGS={orders:[['fix','Fix before shipping'],['slip','Slipped through'],['bo','Back orders']],sales:[['down','Down & growing'],['prod','Products'],['pen','Penetration'],['reps','Rep briefs']],
+const SEGS={orders:[['fix','Fix before shipping'],['slip','Slipped through'],['bo','Back orders']],sales:[['down','Areas & reps'],['stores','Key & Chain stores'],['prod','Products'],['pen','Penetration'],['reps','Rep briefs']],
   stock:[['low','Low & out of stock'],['slow','Slow movers']],margin:[['gp','GP tracker'],['ret','Returns']]};
-const VIEWS={today:vToday,'orders.fix':vOrders,'orders.slip':vSlip,'orders.bo':vBo,'sales.down':vDecl,'sales.prod':vProd,'sales.pen':vPen,'sales.reps':vReps,'stock.low':vStock,'stock.slow':vSlow,'margin.gp':vGp,'margin.ret':vRet};
+const VIEWS={today:vToday,'orders.fix':vOrders,'orders.slip':vSlip,'orders.bo':vBo,'sales.down':vMap,'sales.stores':vStores,'sales.prod':vProd,'sales.pen':vPen,'sales.reps':vReps,'stock.low':vStock,'stock.slow':vSlow,'margin.gp':vGp,'margin.ret':vRet};
 const INPUTS={ord_q:['ord','q'],slip_q:['slip','q'],decl_q:['decl','q'],stock_q:['stock','q'],slow_q:['slow','q'],prod_q:['prod','q'],bo_q:['bo','q'],ret_q:['ret','q'],reps_q:['reps','q'],pen_q:['pen','q']};
 const curSeg=t=>S.seg[t]||(SEGS[t]||[[]])[0][0];
 const viewKey=()=>S.tab==='today'?'today':S.tab+'.'+curSeg(S.tab);
@@ -10,7 +10,7 @@ function setPath(path,val){const ROOT={ui:UI,s:S},p=path.split('.');let o=ROOT[p
 function parseVal(v,num){if(v==='true')return true;if(v==='false')return false;return num?Number(v):v;}
 function segCounts(X){
   const ordN=new Set([...X.below,...X.low].map(l=>l.ord)).size,cs=new Set(scopeCats()),sl=X.slipNeg.length;
-  return{fix:ordN,slip:sl,bo:X.bo.length,low:X.out.length+X.lowStock.length,slow:X.slow.length,ret:X.retBig.length,prod:X.decl.length};
+  return{fix:ordN,slip:sl,bo:X.bo.length,low:X.out.length+X.lowStock.length,slow:X.slow.length,ret:X.retBig.length,prod:X.decl.length,stores:keyDown(new Set(scopeCats())).length};
 }
 const TITLES={today:'Today',orders:'Orders',sales:'Sales',stock:'Stock',margin:'Margin & returns'};
 const SUBS={today:'The most urgent things for your categories, and where to start',orders:'Fix prices before goods ship, and look back at what slipped through',sales:'Who is down, which products, who has not bought, and a brief for each rep',stock:'What is running out and what is not moving',margin:'Why margin moves, and what is coming back'};
@@ -22,19 +22,19 @@ function render(){
   if(SEGS[S.tab]&&!SEGS[S.tab].some(x=>x[0]===curSeg(S.tab)))S.seg[S.tab]=SEGS[S.tab][0][0];
   if(S.cat!=='All'&&!D.catSet.has(S.cat))S.cat='All';
   if(S.mgr!=='All'&&!D.mgrs.includes(S.mgr)&&S.mgr!=='No manager')S.mgr='All';
-  const X=computeExc(),C=segCounts(X);
+  CUR_INFO=null;const html=VIEWS[viewKey()](),X=computeExc(),C=segCounts(X);
     const badge={orders:C.fix,stock:X.out.length};
   $('#nav').innerHTML=NAV.map(([k,t])=>`<button type="button" role="tab" data-tab="${k}" aria-selected="${S.tab===k}">${ico(k)}<span>${t}</span>${badge[k]?`<span class="ct">${badge[k]}</span>`:''}</button>`).join('');
   const dw=d=>{const x=new Date(d+'T12:00:00');return`${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getDay()]} ${x.getDate()} ${MONTHS[x.getMonth()]}`;};
   const rt=(()=>{const d=new Date(D.meta.refreshed_at);return isNaN(d)?'':d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Jamaica'}).replace(' ','').toLowerCase();})();
   $('#pgS').textContent=`${dw(D.max)} · sales to ${dw(D.max)} · history refreshed ${rt}, orders live`;
   const wt=N(D.meta.wd_total),we=N(D.meta.wd_elapsed);
-  $('#asof').innerHTML=`<span>Day ${we} of ${wt} working days, ${Math.max(0,wt-we)} left</span><span class="dot"></span><span>${new Date(D.curY,D.curM,0).getDate()} calendar days in ${['January','February','March','April','May','June','July','August','September','October','November','December'][D.curM-1]}</span><span class="dot"></span><span>${esc(SUBS[S.tab])}</span>`;
+  $('#asof').innerHTML=`<span>Day ${we} of ${wt} working days, ${Math.max(0,wt-we)} left</span><span class="dot"></span><span>${new Date(D.curY,D.curM,0).getDate()} calendar days in ${['January','February','March','April','May','June','July','August','September','October','November','December'][D.curM-1]}</span>`;
   const mgrs=['All',...D.mgrs,...(D.cats.some(c=>cmOf(c)==='No manager')?['No manager']:[])],inMgr=D.cats.filter(c=>S.mgr==='All'||cmOf(c)===S.mgr);
   $('#scope').innerHTML=`<label>Category manager<select data-scope="mgr">${mgrs.map(m=>`<option value="${esc(m)}" ${m===S.mgr?'selected':''}>${m==='All'?'Everyone':esc(m)}</option>`).join('')}</select></label>
    <label>Category<select data-scope="cat"><option value="All">${S.mgr==='All'?'All categories':'All of '+esc(S.mgr)+"'s"}</option>${inMgr.map(c=>`<option ${c===S.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`;
-  $('#segs').innerHTML=SEGS[S.tab]?`<div class="seg" role="tablist">${SEGS[S.tab].map(([k,t])=>{const n=C[k];return`<button type="button" role="tab" data-seg="${S.tab}|${k}" aria-selected="${curSeg(S.tab)===k}">${t}${n?` <span>${n}</span>`:''}</button>`;}).join('')}</div>`:'';
-  app.innerHTML=VIEWS[viewKey()]();
+  $('#segs').innerHTML=SEGS[S.tab]?`<div class="segrow"><div class="seg" role="tablist">${SEGS[S.tab].map(([k,t])=>{const n=C[k];return`<button type="button" role="tab" data-seg="${S.tab}|${k}" aria-selected="${curSeg(S.tab)===k}">${t}${n?` <span>${n}</span>`:''}</button>`;}).join('')}</div>${CUR_INFO?`<button type="button" class="info" data-info="${CUR_INFO.id}" aria-expanded="${!!UI.info[CUR_INFO.id]}" aria-label="About this page" title="${esc(CUR_INFO.text)}">i</button>`:''}</div>`:'';
+  app.innerHTML=html;
   if(UI.focus){const e=document.getElementById(UI.focus);if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length);}catch(x){}}UI.focus=null;}
 }
 function errHtml(){
@@ -95,7 +95,7 @@ let QI=null,QR=[];
 function qIndex(){
   if(QI)return QI;const o=[],so=new Set(),sc=new Set(),sp=new Set(),sr=new Set();
   D.lines.forEach(l=>{if(!so.has(l.ord)){so.add(l.ord);o.push({t:'Order',l:l.ord,s:`${tc(l.cn)} · ${l.st} · ${l.rep}`,k:`${l.ord} ${l.cn} ${l.rep}`.toLowerCase(),go(){UI.bo.q=l.ord;UI.bo.st='all';UI.bo.view='ord';jump('orders','bo');}});}});
-  D.cust.forEach(r=>{if(!sc.has(r.cid)){sc.add(r.cid);o.push({t:'Customer',l:tc(r.cn),s:`${r.cid} · ${r.area||''}${r.seg==='Key'||r.seg==='Chain'?' · '+r.seg:''}`,k:`${r.cn} ${r.cid}`.toLowerCase(),go(){UI.decl.sub='stores';UI.decl.seg='all';UI.decl.area='All';UI.decl.rep='All';UI.decl.status='all';UI.decl.show='both';UI.decl.q=tc(r.cn);jump('sales','down');}});}});
+  D.cust.forEach(r=>{if(!sc.has(r.cid)){sc.add(r.cid);o.push({t:'Customer',l:tc(r.cn),s:`${r.cid} · ${r.area||''}${r.seg==='Key'||r.seg==='Chain'?' · '+r.seg:''}`,k:`${r.cn} ${r.cid}`.toLowerCase(),go(){UI.decl.seg='all';UI.decl.area='All';UI.decl.rep='All';UI.decl.status='all';UI.decl.show='both';UI.decl.q=tc(r.cn);jump('sales','stores');}});}});
   D.sku.forEach(s=>{if(!sp.has(s.sku)){sp.add(s.sku);o.push({t:'Product',l:s.d,s:`${s.sku} · ${s.c}`,k:`${s.d} ${s.sku}`.toLowerCase(),go(){UI.prod.q=s.sku;UI.prod.show='both';jump('sales','prod');}});}});
   [...D.cr.map(r=>r.rep),...D.cust.map(r=>r.rep),...D.lines.map(l=>l.rep)].forEach(r=>{if(r&&r!=='Unassigned'&&!sr.has(r)){sr.add(r);o.push({t:'Rep',l:r,s:'Rep brief',k:r.toLowerCase(),go(){UI.reps.q=r;UI.reps.show='all';UI.reps.exp[r]=true;jump('sales','reps');}});}});
   return QI=o;

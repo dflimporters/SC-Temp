@@ -251,3 +251,31 @@ button.prow:hover{background:var(--blue-t)}
 @media (max-width:760px){.row{grid-template-columns:26px minmax(0,1fr)}.row .go{grid-column:2;grid-row:auto;justify-content:space-between;margin-top:4px}
  .prow{grid-template-columns:minmax(0,1fr) 48px}.prow>div:nth-child(2){grid-column:1/-1;grid-row:2}.topbar{padding-top:14px}.topbar h1{font-size:19px}.search{max-width:none}}
 .prow .sm2 b{display:inline;overflow:visible;white-space:normal}
+
+/* ===== calmer: money strip, catch card, pills, smaller tiles ===== */
+.kstrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));background:var(--card);border:1px solid #E8ECF3;border-radius:var(--r);box-shadow:var(--shadow);margin:2px 0 14px}
+.kstrip>div{padding:12px 18px;border-left:1px solid var(--line2);min-width:0}
+.kstrip>div:first-child{border-left:0}
+.kstrip span{display:block;font-family:var(--head);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--ink3)}
+.kstrip b{display:block;font-family:var(--head);font-weight:800;font-size:20px;font-variant-numeric:tabular-nums}
+.kstrip small{display:block;color:var(--ink2);font-size:11.5px}
+.hcard.catch.bad{border-color:color-mix(in srgb,var(--red) 30%,#fff);background:color-mix(in srgb,var(--red) 4%,#fff);box-shadow:inset 0 5px 0 var(--red),var(--shadow)}
+.hcard.catch.ok{box-shadow:inset 0 5px 0 var(--green),var(--shadow)}
+.hcard.catch>header{padding-top:20px}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.pill2{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:999px;background:color-mix(in srgb,var(--c) 9%,#fff);border:1px solid color-mix(in srgb,var(--c) 28%,#fff);font-size:12.5px;color:var(--ink2)}
+.pill2 b{font-family:var(--head);font-weight:800;font-size:14px;color:var(--c)}
+.pill2 span{font-weight:600;color:var(--ink)}
+.pill2 small{color:var(--ink3);font-size:11.5px}
+.pill2:hover{background:color-mix(in srgb,var(--c) 16%,#fff)}
+.pill2:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.ft{padding:12px 14px 10px}
+.ft .ic{display:none}
+.ft .l{font-size:12px}
+.ft .n{font-size:21px}
+.ft .x{margin-top:5px;padding-top:5px}
+.ftiles{gap:10px;margin:2px 0 12px}
+.segrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 6px}
+.segrow .seg{margin:0}
+.segrow .info{margin-left:auto}
+.infobox{margin:0 0 12px}

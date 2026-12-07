@@ -15,7 +15,8 @@ const chip=(path,val,label,cnt,cur)=>`<button type="button" class="chip" data-se
 const sel=(path,opts,cur,label,num)=>`<label>${label?esc(label):''}<select data-sel="${path}" ${num?'data-num="1"':''}>${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(v)===String(cur)?'selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
 const search=(id,val,ph)=>`<input type="search" id="${id}" data-in="${id}" value="${esc(val)}" placeholder="${esc(ph)}" aria-label="${esc(ph)}">`;
 const tile=(k,v,s,cls)=>`<div class="tile"><div class="k">${esc(k)}</div><div class="v ${cls||''}">${v}</div>${s?`<div class="s">${s}</div>`:''}</div>`;
-const info=(id,text,more)=>`<div class="lead1"><span>${text}</span>${more?`<button type="button" class="info" data-info="${id}" aria-expanded="${!!UI.info[id]}" aria-label="More about this">i</button>`:''}</div>${more&&UI.info[id]?`<div class="infobox">${more}</div>`:''}`;
+let CUR_INFO=null;
+const info=(id,text,more)=>{CUR_INFO={id,text};return UI.info[id]?`<div class="infobox"><b>${text}</b>${more?' '+more:''}</div>`:'';};
 const segi=(path,opts,cur)=>`<div class="seg mini">${opts.map(([v,l,n])=>`<button type="button" data-set="${path}" data-val="${esc(v)}" aria-selected="${String(cur)===String(v)}">${esc(l)}${n!=null?` <span>${n}</span>`:''}</button>`).join('')}</div>`;
 const ftf=(color,ic,label,n,x,path,val,cur)=>`<button type="button" class="ft" style="--ftc:${color}" ${path?`data-set="${path}" data-val="${esc(val)}" aria-pressed="${String(cur)===String(val)}"`:'tabindex="-1" data-static="1"'}><span class="ic">${ico(ic)}</span><span class="l">${label}</span><span class="n">${n}</span><span class="x">${x}</span></button>`;
 const gpPills=[[.05,'5%'],[.10,'10%'],[.15,'15%'],[.20,'20%'],[.25,'25%']];
@@ -119,6 +120,8 @@ function vSlip(){
 }
 
 /* ===== DECLINES (customers, areas, reps) ===== */
+function vMap(){UI.decl.sub='map';return vDecl();}
+function vStores(){UI.decl.sub='stores';return vDecl();}
 function vDecl(){
   const u=UI.decl,per=periodYms(u.per),cats=scopeCats();
   const cell=(dim,c,k)=>{const a=dimSum(dim,c,k,per.cur),b=dimSum(dim,c,k,per.prev);return{a:a.rev,b:b.rev,d:a.rev-b.rev,pc:b.rev>=50000?a.rev/b.rev-1:null,gpa:a.gp,gpb:b.gp};};
@@ -139,10 +142,9 @@ function vDecl(){
   const areas=['All',...new Set(D.cust.map(r=>r.area).filter(Boolean))].sort(),reps=['All',...new Set(D.cust.map(r=>r.rep).filter(Boolean))].sort();
   const dsum=list.reduce((a,r)=>a+r.d,0);
   return`${info('decl',`Who is down and who is growing: areas, reps, segments and Key and Chain stores. ${esc(scopeName())}.`,`Areas and reps use finished months so every comparison is like for like: <b>${esc(per.label)}</b>. The store list is day-aligned to today. Each heat-map cell is the change in sales against the same months last year, with the J$ change underneath. Red is down, green is up.`)}
-  <div class="ctl">${segi('ui.decl.sub',[['map','Areas, reps and segments'],['stores','Key and Chain stores']],u.sub)}${u.sub==='map'?sel('ui.decl.per',Object.entries(PERS),u.per,'Compare'):''}${sel('ui.decl.show',[['down','Declines'],['up','Growth'],['both','Both']],u.show,'Show')}</div>
-  ${u.sub==='map'?`<div class="cols2"><div class="card"><h3>Biggest ${u.show==='up'?'gains':'drops'}</h3>${hot.length?`<div class="bars">${hot.map(s=>`<div class="br" style="grid-template-columns:minmax(0,210px) minmax(0,1fr) 120px"><span class="nm" title="${esc(s.c+' · '+s.k)}"><b>${esc(s.c)}</b> · ${esc(s.k)} <span class="mut">(${s.dim})</span></span><span class="tr"><i style="width:${Math.min(100,Math.abs(s.pc??0)*250)}%;background:${s.d<0?'#D63B3B':'#1A8F4C'}"></i></span><span class="v ${cl(s.d)}">${SJ(s.d)} · ${s.pc==null?'new':SP(s.pc)}</span></div>`).join('')}</div>`:'<div class="empty">No standout moves in this period.</div>'}</div>
-   <div class="card"><h3>By customer segment</h3>${grid('seg','Category',6)}</div></div>
-  <div style="margin-top:14px"><div class="ctl" style="margin:0 0 8px"><h3 style="margin:0">Category by</h3>${segi('ui.decl.dim',[['area','Area'],['rep','Rep']],u.dim)}</div>${grid(u.dim,'Category',u.dim==='area'?10:14)}</div>`:''}
+  <div class="ctl">${u.sub==='map'?segi('ui.decl.dim',[['area','By area'],['rep','By rep'],['seg','By segment']],u.dim)+sel('ui.decl.per',Object.entries(PERS),u.per,'Compare'):''}${sel('ui.decl.show',[['down','Declines'],['up','Growth'],['both','Both']],u.show,'Show')}</div>
+  ${u.sub==='map'?`${hot.length?`<div class="pills" style="margin-bottom:12px"><span class="note" style="margin:0 4px 0 0;align-self:center">Biggest ${u.show==='up'?'gains':'drops'}:</span>${hot.slice(0,4).map(s=>`<span class="pill2" style="--c:${s.d<0?COL.red:COL.green};cursor:default"><span>${esc(s.c)} · ${esc(s.k)}</span><b>${SJ(s.d)}</b><small>${s.pc==null?'new':SP(s.pc)}</small></span>`).join('')}</div>`:''}
+  <div>${grid(u.dim,'Category',u.dim==='area'?10:u.dim==='rep'?14:6)}</div>`:''}
   ${u.sub==='stores'?`<div class="ftiles">${ftf(COL.red,'sales','Stores shown',list.length,`${rows.length} in this filter`)}
    ${ftf(dsum<0?COL.amber:COL.green,'undo','Net change',SJ(dsum),`${esc({ytd:'year to date',d90:'last 90 days',d30:'last 30 days'}[bk])} vs last year`)}
    ${ftf(COL.red,'users','Stopped buying',rows.filter(r=>r.stopped).length,'bought last year, nothing this period','ui.decl.status',u.status==='stopped'?'all':'stopped',u.status==='stopped'?'x':'y')}</div>
