@@ -20,7 +20,6 @@ const gpSel=()=>sel('s.t.gp',gpPills,S.t.gp,'Low GP means under',true);
 const gppHtml=(g,floor)=>g==null?'–':`<span class="${g<0?'dn':g<(floor??S.t.gp)?'dn':''}"><b>${P(g)}</b></span>`;
 const segPill=s=>s==='Key'?'<span class="pill purple">Key</span>':s==='Chain'?'<span class="pill blue">Chain</span>':'';
 const qmatch=(q,...f)=>{if(!q)return true;const t=q.toLowerCase().trim();return t.split(/\s+/).every(w=>f.some(x=>String(x??'').toLowerCase().includes(w)));};
-const goto=(tab,extra)=>`data-goto="${tab}" ${extra||''}`;
 function lineChart(id,series,o={}){
   // series: [{name,color,dash,pts:[v|null],labels?}] same length; o.fmt, o.labels (x labels), o.h
   const W=720,H=o.h||230,L=46,R=14,T=12,B=26,n=series[0].pts.length;
@@ -53,38 +52,6 @@ function copyText(t,msg){(navigator.clipboard?navigator.clipboard.writeText(t):P
 function dlCsv(name,rows){const csv=rows.map(r=>r.map(v=>{v=v==null?'':String(v);return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove();}
 
-/* ===== OVERVIEW ===== */
-function vOverview(){
-  const X=computeExc(),cats=scopeCats(),pr=projFor(cats),pj=projVal(pr,UI.proj.method);
-  const al=(cls,n,l,d,tab,extra)=>`<button type="button" class="al ${cls}" ${goto(tab,extra)}><span class="n">${n}</span><span class="l">${l}</span><span class="d">${d}</span></button>`;
-  const rows=D.cats.filter(inScope).map(c=>{const y=ytdPart([c]),p=projFor([c]),pv=projVal(p,UI.proj.method),lines=D.lines.filter(l=>l.c===c),
-    sk=D.sku.filter(s=>s.c===c).map(s=>({s,i:stockInfo(s)}));
-    return{c,y,p,pv,bi:p.bud?pv/p.bud:null,below:lines.filter(l=>!l.nocost&&!l.zero&&l.p<l.uc).length,low:lines.filter(l=>openFlag(l)&&l.p>=l.uc).length,out:sk.filter(x=>x.i.out).length,slow:sk.filter(x=>x.i.slow).reduce((a,x)=>a+x.i.val,0),
-      ret:div(-sumMon([c],ytdYms(D.curY,D.curM),'ret_rev'),sumMon([c],ytdYms(D.curY,D.curM),'rev')-sumMon([c],ytdYms(D.curY,D.curM),'ret_rev'))};});
-  return`<h2>What needs attention</h2><p class="lead">${esc(scopeName())}. Each card is something a category manager can act on today. Click one to open it.</p>
-  <div class="alerts">
-   ${al(X.below.length?'red':'green',X.below.length,'Open orders below cost',`${X.belowOrders} orders · ${J(X.belowLoss)} loss if shipped as keyed`,'orders','data-preset="below"')}
-   ${al(X.low.length?'amber':'green',X.low.length,'Open orders under '+P(S.t.gp,0)+' GP',`${X.lowOrders} orders · fix the price before it ships`,'orders','data-preset="low"')}
-   ${al(X.slipNeg.length?'red':'green',X.slipNeg.length,'Invoiced below cost (30 days)',`${J(X.slipLoss)} lost · ${X.slipLow.length} more under ${P(S.t.gp,0)} GP`,'slip')}
-   ${al('amber',D.lines.filter(l=>inScope(l.c)&&l.st==='Back Order').length?J(X.boVal):'J$0','On back order',`${X.bo.length} lines · ${new Set(X.bo.map(l=>l.sku)).size} products`,'bo')}
-   ${al(X.out.length?'red':'green',X.out.length,'Products out of stock',`${X.lowStock.length} more under ${S.t.cover} weeks of cover`,'stock')}
-   ${al(X.slow.length?'amber':'green',X.slow.length,`Slow movers (${Math.round(S.t.slow/30)}+ months)`,`${J(X.slowVal)} of stock tied up · ${X.dormant.length} dormant lines`,'slow')}
-   ${al(X.decl.length?'amber':'green',X.decl.length,'Products in major decline',`vs last year, down ${P(S.t.decl,0)}+ and ${J(S.t.declMin*.2)}+`,'prod')}
-   ${al(X.retBig.length?'purple':'green',X.retBig.length,`Large returns (30 days)`,`${J(X.retBig.reduce((a,r)=>a+N(r.amt),0))} in credits of ${J(S.t.retMin)}+`,'ret')}
-  </div>
-  <div class="sec"><h3>Category scorecard</h3><p class="lead">Year to date to ${fmtD(D.max)}, against the same days last year. Click a category to focus the whole dashboard on it.</p>
-  ${tbl('sc',[
-   {h:'Category',v:r=>r.c,f:r=>`<button type="button" class="linkish" data-cat="${esc(r.c)}">${esc(r.c)}</button><small>${esc(cmOf(r.c))}</small>`},
-   {h:'Sales YTD',n:1,v:r=>r.y.rev,f:r=>J(r.y.rev)},{h:'vs LY',n:1,v:r=>r.y.yoy,f:r=>`<span class="${cl(r.y.yoy)}">${r.y.yoy==null?'New':SP(r.y.yoy)}</span>`},
-   {h:'GP %',n:1,v:r=>r.y.gpp,f:r=>gppHtml(r.y.gpp,S.t.gpFloor)},{h:'GP vs LY',n:1,v:r=>r.y.gpp!=null&&r.y.lgpp!=null?r.y.gpp-r.y.lgpp:null,f:r=>{const d=r.y.gpp!=null&&r.y.lgpp!=null?r.y.gpp-r.y.lgpp:null;return`<span class="${cl(d)}">${PTS(d)}</span>`;}},
-   {h:`${MONTHS[D.curM-1]} projected`,n:1,t:'Where the month finishes at the current pace, against budget',v:r=>r.bi,f:r=>r.pv==null?'–':`${J(r.pv)}<small>${r.bi==null?'no budget':`<span class="${r.bi>=1?'up':r.bi>=.9?'':'dn'}">${P(r.bi,0)} of budget</span>`}</small>`},
-   {h:'Open <'+P(S.t.gp,0)+' GP',n:1,v:r=>r.below*1000+r.low,f:r=>r.below||r.low?`${r.below?`<span class="pill red">${r.below} below cost</span> `:''}${r.low?`<span class="pill amber">${r.low}</span>`:''}`:'<span class="mut">–</span>'},
-   {h:'Out of stock',n:1,v:r=>r.out,f:r=>r.out?`<span class="pill red">${r.out}</span>`:'<span class="mut">–</span>'},
-   {h:'Slow stock',n:1,v:r=>r.slow,f:r=>r.slow?J(r.slow):'<span class="mut">–</span>'},
-   {h:'Returns',n:1,t:'Credit memos as a share of invoiced sales, year to date',v:r=>r.ret,f:r=>r.ret==null?'–':P(r.ret)}
-  ],rows,{si:1,max:30})}</div>
-  <div class="sec"><div class="call"><b>How to read this.</b> Sales and GP come from invoiced lines (invoices, credit memos and debit memos; the two USD accounts are excluded). Open orders are read live from Acumatica every few minutes. Sales history, stock and the lists of slipped-through invoices, returns and slow movers refresh from the cache at <b>${esc(fmtT(D.meta.refreshed_at))}</b>.</div></div>`;
-}
 const fmtT=t=>{const d=new Date(t);return isNaN(d)?'–':d.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'America/Jamaica'});};
 
 /* ===== OPEN ORDERS (before they ship) ===== */

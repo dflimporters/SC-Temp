@@ -28,17 +28,19 @@ const ymLab=ym=>`${MONTHS[ym%100-1]} ${String(Math.floor(ym/100)).slice(2)}`;
 const ymLabL=ym=>`${MONTHS[ym%100-1]} ${Math.floor(ym/100)}`;
 const foldC=c=>c&&String(c).startsWith('STAT')?'STAT':c;
 const key=(...a)=>a.join('\u0001');
+const REPMAP={'Kimberly Brown':'Oniel Carby','Shallet Marsh.':'Shallet Marsh','SHALLET ROUTE SALES':'Shallet Marsh','Tashelle Wilson':'Phobea Whorms','0':'Unassigned'};
+const normRep=r=>!r?'Unassigned':(REPMAP[r]||r);
 function toast(m){const e=document.createElement('div');e.className='toast';e.textContent=m;document.body.appendChild(e);setTimeout(()=>e.remove(),2400);}
 
 /* ===== state ===== */
-const DEF={t:{gp:.15,cover:3,slow:180,decl:.10,declMin:500000,retMin:100000,gpFloor:.20},mgr:'All',cat:'All',tab:'overview'};
-const S=Object.assign(JSON.parse(JSON.stringify(DEF)),(()=>{try{return JSON.parse(localStorage.getItem('cmd.v1')||'{}');}catch(e){return{};}})());
-S.t=Object.assign({},DEF.t,S.t||{});
-const saveS=()=>{try{localStorage.setItem('cmd.v1',JSON.stringify({t:S.t,mgr:S.mgr,cat:S.cat,tab:S.tab}));}catch(e){}};
+const DEF={t:{gp:.15,cover:3,slow:180,decl:.10,declMin:500000,retMin:100000,gpFloor:.20},mgr:'All',cat:'All',tab:'today',seg:{}};
+const S=Object.assign(JSON.parse(JSON.stringify(DEF)),(()=>{try{return JSON.parse(localStorage.getItem('cmd.v2')||'{}');}catch(e){return{};}})());
+S.t=Object.assign({},DEF.t,S.t||{});S.seg=S.seg||{};
+const saveS=()=>{try{localStorage.setItem('cmd.v2',JSON.stringify({t:S.t,mgr:S.mgr,cat:S.cat,tab:S.tab,seg:S.seg}));}catch(e){}};
 const UI={sort:{},all:{},ord:{q:'',st:'all',below:false,zero:false,exp:{}},slip:{q:'',days:30,below:false,view:'lines'},
   decl:{per:'ytd',show:'down',seg:'kc',area:'All',rep:'All',bucket:'ytd',q:'',group:'cc',status:'all'},
   stock:{q:'',view:'out'},slow:{q:'',view:'stock'},prod:{q:'',show:'down',mode:'ytd'},
-  bo:{q:'',view:'sku',st:'Back Order'},ret:{q:'',days:120,view:'lines'},proj:{method:'pace'},gp:{view:'month',a:null,b:null,preset:'prior'}};
+  bo:{q:'',view:'sku',st:'Back Order'},ret:{q:'',days:120,view:'lines'},proj:{method:'pace'},reps:{exp:{},q:'',show:'behind'},pen:{q:'',area:'All',exp:{},under:false},gp:{view:'month',a:null,b:null,preset:'prior'}};
 let D=null, LOADING=true, ERR=null;
 
 /* ===== data loading ===== */
@@ -69,6 +71,15 @@ async function loadAll(){
       rest('so_ordered_items',`select=${OPEN_COLS}&order_type=eq.SO&open_qty=gt.0&order_status=in.(${OPEN_ST.map(encodeURIComponent).join(',')})&order=order_nbr.asc,line_nbr.asc`).then(rows=>{R.open=rows;step(`Loading ${++n} of ${tot}…`);})
     ]);
     R.keyc=await rest('customers','select=customer_id,segment&segment=in.(Key,Chain)');
+    // budget-pace caches already used by the old dashboard; optional, the page still works without them
+    const fp=String(Number(String(R.meta.maxdate).slice(0,4))*100+Number(String(R.meta.maxdate).slice(5,7)));R.fp=fp;
+    try{const f=`&financial_period=eq.${fp}`;
+      [R.crep,R.ccust,R.cny,R.csum]=await Promise.all([
+        rest('cat_rep_cache','select=item_class,salesperson,area,budget_full,budget_mtd,actual_mtd,pct_to_budget,gap_mtd,gross_profit,gp_pct,budgeted_custs,active_custs,penetration_pct'+f),
+        rest('cat_cust_cache','select=item_class,customer_id,customer_name,salesperson,area,tier,budget_full,budget_mtd,actual_mtd,pct_to_budget,gap_mtd,last_purchase_date'+f),
+        rest('cat_sku_not_yet_cache','select=inventory_id,item_class,customer_id,customer_name,area,tier,ytd_avg_rev,ytd_avg_cases,last_purchase_date'+f),
+        rest('cat_summary_cache','select=item_class,budget_full,budget_mtd,actual_mtd,pct_to_budget,gap_mtd,pct_month_elapsed,pace_gap_pct,pace_status'+f)]);
+    }catch(e){R.crep=R.ccust=R.cny=R.csum=null;}
     D=prep(R);indexDim();
   }catch(e){ERR=e;D=null;}
   LOADING=false;render();
@@ -92,8 +103,13 @@ function prep(R){
   d.mgrs=[...new Set(R.cm.map(r=>r.manager))].sort((a,b)=>(d.cmSort.get(a)??99)-(d.cmSort.get(b)??99));
   // open order lines
   d.lines=R.open.map(r=>{const c=foldC(r.item_class),p=N(r.unit_price),uc=N(r.unit_cost),q=N(r.open_qty);
-    return{ord:r.order_nbr,st:r.order_status,cid:r.customer_id,cn:r.customer_name,sku:r.inventory_id,d:r.line_description,c,q,p,uc,oh:N(r.qty_on_hand),rep:r.salesperson||'Unassigned',area:r.sales_area||'–',dt:r.order_date,
+    return{ord:r.order_nbr,st:r.order_status,cid:r.customer_id,cn:r.customer_name,sku:r.inventory_id,d:r.line_description,c,q,p,uc,oh:N(r.qty_on_hand),rep:normRep(r.salesperson),area:r.sales_area||'–',dt:r.order_date,
       val:q*p,gp:q*(p-uc),gpp:p>0?(p-uc)/p:null,zero:p<=0,nocost:uc<=0,seg:d.keySeg.get(r.customer_id)||''};}).filter(l=>d.catSet.has(l.c));
+  const fold=r=>({...r,c:foldC(r.item_class),rep:normRep(r.salesperson)});
+  d.hasCat=!!(R.crep&&R.crep.length);
+  d.cr=(R.crep||[]).map(fold).filter(r=>d.catSet.has(r.c));d.cc=(R.ccust||[]).map(fold).filter(r=>d.catSet.has(r.c));
+  d.ny=(R.cny||[]).map(fold).filter(r=>d.catSet.has(r.c));
+  d.cs=new Map();(R.csum||[]).forEach(r=>{const c=foldC(r.item_class);if(!d.catSet.has(c))return;const o=d.cs.get(c)||d.cs.set(c,{c,budget_full:0,budget_mtd:0,actual_mtd:0,pct_month_elapsed:N(r.pct_month_elapsed)}).get(c);o.budget_full+=N(r.budget_full);o.budget_mtd+=N(r.budget_mtd);o.actual_mtd+=N(r.actual_mtd);});
   d.skuMonthsList=[...new Set(R.skumr.map(r=>r.ym))].sort();
   return d;
 }

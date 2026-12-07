@@ -105,24 +105,6 @@ function vRet(){
 }
 
 /* ===== PROJECTION ===== */
-function vProj(){
-  const u=UI.proj,cats=scopeCats(),p=projFor(cats),mn=MONTHS[D.curM-1],early=p.we/p.wt<.3;
-  const val=projVal(p,u.method),fyProj=p.ytdFin+val,gpProj=val!=null&&p.gpp!=null?val*p.gpp:null;
-  const perDay=p.bud&&p.wt>p.we?Math.max(0,(p.bud-p.mtd)/(p.wt-p.we)):null,curDay=p.we?p.mtd/p.we:null;
-  const rows=cats.map(c=>{const x=projFor([c]),v=projVal(x,u.method);return{c,x,v,bi:x.bud&&v!=null?v/x.bud:null,vsLy:x.lyf&&v!=null?v/x.lyf-1:null,need:x.bud&&x.wt>x.we?Math.max(0,(x.bud-x.mtd)/(x.wt-x.we)):null,cur:x.we?x.mtd/x.we:null};});
-  const lyYear=p.lyYear;
-  return`<h2>Where we're projected to finish</h2><p class="lead">${mn} ${D.curY}: ${p.we} of ${p.wt} working days done. ${esc(scopeName())}.</p>
-  ${early?`<div class="call warn"><b>Early in the month.</b> Only ${p.we} of ${p.wt} working days are in, so one big order can swing this. Treat it as a direction, not a forecast.</div>`:''}
-  <div class="ctl">${sel('ui.proj.method',[['pace','Current pace (sales per working day)'],['seas','Seasonal (last year\'s shape for the rest of the month)']],u.method,'Method')}</div>
-  <div class="tiles">${tile(`${mn} so far`,J(p.mtd),`${P(div(p.gp,p.mtd))} GP · LY same days ${J(p.ly)}`)}${tile(`${mn} projected`,val==null?'–':J(val),p.bud?`<span class="${val>=p.bud?'up':'dn'}">${P(val/p.bud,0)} of budget ${J(p.bud)}</span>`:'no budget set')}${tile('Projected GP',gpProj==null?'–':J(gpProj),`at ${P(p.gpp)} GP so far`)}${tile('Needed per working day',perDay==null?'–':J(perDay),curDay==null?'':`running at ${J(curDay)} a day`)}
-   ${tile(`${D.curY} full year`,J(fyProj),`${p.budYear?`<span class="${fyProj>=p.budYear?'up':'dn'}">${P(fyProj/p.budYear,0)} of budget ${J(p.budYear)}</span> · `:''}${lyYear?`<span class="${cl(fyProj-lyYear)}">${SP(fyProj/lyYear-1)}</span> vs ${D.curY-1}`:''}`)}</div>
-  ${tbl('proj',[{h:'Category',v:r=>r.c,f:r=>`<button type="button" class="linkish" data-cat="${esc(r.c)}">${esc(r.c)}</button><small>${esc(cmOf(r.c))}</small>`},{h:mn+' so far',n:1,v:r=>r.x.mtd,f:r=>J(r.x.mtd)},{h:'Projected',n:1,v:r=>r.v,f:r=>r.v==null?'–':`<b>${J(r.v)}</b>`},{h:'Budget',n:1,v:r=>r.x.bud,f:r=>r.x.bud?J(r.x.bud):'–'},
-   {h:'% of budget',n:1,v:r=>r.bi,f:r=>r.bi==null?'–':`<b class="${r.bi>=1?'up':r.bi>=.9?'':'dn'}">${P(r.bi,0)}</b>`},{h:'Gap',n:1,v:r=>r.x.bud&&r.v!=null?r.v-r.x.bud:null,f:r=>r.x.bud&&r.v!=null?`<span class="${cl(r.v-r.x.bud)}">${SJ(r.v-r.x.bud)}</span>`:'–'},{h:'vs '+mn+' last year',n:1,v:r=>r.vsLy,f:r=>r.vsLy==null?'–':`<span class="${cl(r.vsLy)}">${SP(r.vsLy)}</span>`},
-   {h:'Per day now / needed',n:1,v:r=>r.need,f:r=>r.cur==null?'–':`${J(r.cur)}<small>${r.need==null?'':`need ${J(r.need)}`}</small>`}],rows,{si:2,max:30})}
-  <p class="note">Pace = sales so far ÷ working days done × working days in the month. Seasonal = sales so far + what last year added for the rest of the month, scaled by how this month is running against last year (kept between 0.25× and 4×). Budget comes from the budget file by category. Working days come from the working-days calendar.</p>`;
-}
-
-/* ===== GP TRACKER ===== */
 function bridge(cats,ymA,ymB){
   const cs=new Set(cats);let A={rev:0,gp:0},B={rev:0,gp:0},vol=0,price=0,cost=0;const sk=[];
   for(const s of D.sku){if(!cs.has(s.c))continue;const m=D.skum.get(s.sku)||{},a=m[ymA],b=m[ymB];const ra=N(a&&a.rev),ga=N(a&&a.gp),qa=N(a&&a.qty),rb=N(b&&b.rev),gb=N(b&&b.gp),qb=N(b&&b.qty);

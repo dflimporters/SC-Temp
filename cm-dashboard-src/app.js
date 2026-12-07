@@ -1,32 +1,37 @@
 /* ===== shell ===== */
-const TABS=[['overview','Overview'],['orders','Open orders'],['slip','Slipped through'],['decl','Declines'],['stock','Stock'],['slow','Slow movers'],['prod','Products'],['bo','Back orders'],['ret','Returns'],['proj','Projection'],['gp','GP tracker']];
-const VIEWS={overview:vOverview,orders:vOrders,slip:vSlip,decl:vDecl,stock:vStock,slow:vSlow,prod:vProd,bo:vBo,ret:vRet,proj:vProj,gp:vGp};
-const INPUTS={ord_q:['ord','q'],slip_q:['slip','q'],decl_q:['decl','q'],stock_q:['stock','q'],slow_q:['slow','q'],prod_q:['prod','q'],bo_q:['bo','q'],ret_q:['ret','q']};
+const NAV=[['today','Today'],['orders','Orders'],['sales','Sales'],['stock','Stock'],['margin','Margin & returns']];
+const SEGS={orders:[['fix','Fix before shipping'],['slip','Slipped through'],['bo','Back orders']],sales:[['down','Down & growing'],['prod','Products'],['pen','Penetration'],['reps','Rep briefs']],
+  stock:[['low','Low & out of stock'],['slow','Slow movers']],margin:[['gp','GP tracker'],['ret','Returns']]};
+const VIEWS={today:vToday,'orders.fix':vOrders,'orders.slip':vSlip,'orders.bo':vBo,'sales.down':vDecl,'sales.prod':vProd,'sales.pen':vPen,'sales.reps':vReps,'stock.low':vStock,'stock.slow':vSlow,'margin.gp':vGp,'margin.ret':vRet};
+const INPUTS={ord_q:['ord','q'],slip_q:['slip','q'],decl_q:['decl','q'],stock_q:['stock','q'],slow_q:['slow','q'],prod_q:['prod','q'],bo_q:['bo','q'],ret_q:['ret','q'],reps_q:['reps','q'],pen_q:['pen','q']};
+const curSeg=t=>S.seg[t]||(SEGS[t]||[[]])[0][0];
+const viewKey=()=>S.tab==='today'?'today':S.tab+'.'+curSeg(S.tab);
 function setPath(path,val){const ROOT={ui:UI,s:S},p=path.split('.');let o=ROOT[p[0]];for(let i=1;i<p.length-1;i++)o=o[p[i]];o[p[p.length-1]]=val;if(p[0]==='s')saveS();}
 function parseVal(v,num){if(v==='true')return true;if(v==='false')return false;return num?Number(v):v;}
-function stripHtml(X){
-  const y=X.y,pr=projFor(scopeCats()),pv=projVal(pr,UI.proj.method),k=(l,v,s)=>`<div><div class="k">${l}</div><div class="v">${v}</div>${s?`<div class="k" style="text-transform:none;letter-spacing:0">${s}</div>`:''}</div>`;
-  return[k('Sales year to date',`${J(y.rev)} <small class="${y.yoy>=0?'up':'dn'}">${y.yoy==null?'':SP(y.yoy,1)}</small>`),k('GP % year to date',`${P(y.gpp)} <small class="${cl(y.gpp-y.lgpp)}">${y.lgpp==null?'':PTS(y.gpp-y.lgpp)}</small>`),
-   k(`${MONTHS[D.curM-1]} projected`,pv==null?'–':`${J(pv)} <small>${pr.bud?P(pv/pr.bud,0)+' of budget':''}</small>`),k('Open orders below cost',`<span class="${X.below.length?'dn':''}">${X.below.length}</span> <small>${J(X.belowLoss)} loss</small>`),
-   k('On back order',J(X.boVal)),k('Out of stock',`${X.out.length} <small>products</small>`),k('Slow-moving stock',J(X.slowVal))].join('');
+function segCounts(X){
+  const ordN=new Set([...X.below,...X.low].map(l=>l.ord)).size,cs=new Set(scopeCats()),sl=X.slipNeg.length;
+  return{fix:ordN,slip:sl,bo:X.bo.length,low:X.out.length+X.lowStock.length,slow:X.slow.length,ret:X.retBig.length,prod:X.decl.length};
 }
+const TITLES={today:'Today',orders:'Orders',sales:'Sales',stock:'Stock',margin:'Margin & returns'};
+const SUBS={today:'The most urgent things for your categories, and where to start',orders:'Fix prices before goods ship, and look back at what slipped through',sales:'Who is down, which products, who has not bought, and a brief for each rep',stock:'What is running out and what is not moving',margin:'Why margin moves, and what is coming back'};
 function render(){
   const app=$('#app');
   if(LOADING){$('#ldr').hidden=false;return;}$('#ldr').hidden=true;
-  if(ERR||!D){app.innerHTML=errHtml();$('#strip').innerHTML='';$('#scope').innerHTML='';$('#tabs').innerHTML='';return;}
-  if(!VIEWS[S.tab])S.tab='overview';
+  if(ERR||!D){app.innerHTML=errHtml();$('#nav').innerHTML='';$('#scope').innerHTML='';$('#segs').innerHTML='';return;}
+  if(!SEGS[S.tab]&&S.tab!=='today')S.tab='today';
+  if(SEGS[S.tab]&&!SEGS[S.tab].some(x=>x[0]===curSeg(S.tab)))S.seg[S.tab]=SEGS[S.tab][0][0];
   if(S.cat!=='All'&&!D.catSet.has(S.cat))S.cat='All';
   if(S.mgr!=='All'&&!D.mgrs.includes(S.mgr)&&S.mgr!=='No manager')S.mgr='All';
-  const X=computeExc();
+  const X=computeExc(),C=segCounts(X);
   $('#meta').innerHTML=`Data to ${esc(fmtD(D.max))}<br>Cache ${esc(fmtT(D.meta.refreshed_at))}`;
-  $('#strip').innerHTML=stripHtml(X);
+  const badge={orders:C.fix,stock:X.out.length};
+  $('#nav').innerHTML=NAV.map(([k,t])=>`<button type="button" role="tab" data-tab="${k}" aria-selected="${S.tab===k}">${ico(k)}<span>${t}</span>${badge[k]?`<span class="ct">${badge[k]}</span>`:''}</button>`).join('');
+  $('#pgT').textContent=TITLES[S.tab];$('#pgS').textContent=S.tab==='today'?`${scopeName()} · data to ${fmtD(D.max)}`:SUBS[S.tab];
   const mgrs=['All',...D.mgrs,...(D.cats.some(c=>cmOf(c)==='No manager')?['No manager']:[])],inMgr=D.cats.filter(c=>S.mgr==='All'||cmOf(c)===S.mgr);
   $('#scope').innerHTML=`<label>Category manager<select data-scope="mgr">${mgrs.map(m=>`<option value="${esc(m)}" ${m===S.mgr?'selected':''}>${m==='All'?'Everyone':esc(m)}</option>`).join('')}</select></label>
-   <label>Category<select data-scope="cat"><option value="All">${S.mgr==='All'?'All categories':'All of '+esc(S.mgr)+"'s"}</option>${inMgr.map(c=>`<option ${c===S.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
-   <span class="note">${scopeCats().length} categor${scopeCats().length===1?'y':'ies'}: ${esc(scopeCats().join(', '))}</span>`;
-  const badge={orders:X.below.length+X.low.length,slip:X.slipNeg.length,stock:X.out.length};
-  $('#tabs').innerHTML=TABS.map(([k,t])=>`<button type="button" role="tab" data-tab="${k}" aria-selected="${S.tab===k}">${t}${badge[k]?`<span class="ct">${badge[k]}</span>`:''}</button>`).join('');
-  const st=window.scrollY;app.innerHTML=VIEWS[S.tab]();
+   <label>Category<select data-scope="cat"><option value="All">${S.mgr==='All'?'All categories':'All of '+esc(S.mgr)+"'s"}</option>${inMgr.map(c=>`<option ${c===S.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`;
+  $('#segs').innerHTML=SEGS[S.tab]?`<div class="seg" role="tablist">${SEGS[S.tab].map(([k,t])=>{const n=C[k];return`<button type="button" role="tab" data-seg="${S.tab}|${k}" aria-selected="${curSeg(S.tab)===k}">${t}${n?` <span>${n}</span>`:''}</button>`;}).join('')}</div>`:'';
+  app.innerHTML=VIEWS[viewKey()]();
   if(UI.focus){const e=document.getElementById(UI.focus);if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length);}catch(x){}}UI.focus=null;}
 }
 function errHtml(){
@@ -35,12 +40,18 @@ function errHtml(){
   <p class="lead">${missing?'This dashboard reads the cmd_* cache tables. They are created by the category_manager_dashboard migration and filled by <code>select cmd_refresh();</code>.':`The data service answered with an error (${esc(e.status||e.message||'unknown')}). This is usually temporary.`}</p>
   <p><button type="button" class="btn pri" data-reload="1">Try again</button></p></div>`;
 }
+function hashSet(){try{history.replaceState(null,'','#'+S.tab+(SEGS[S.tab]?'/'+curSeg(S.tab):''));}catch(x){}}
+function jump(tab,seg){S.tab=tab;if(seg)S.seg[tab]=seg;saveS();render();window.scrollTo(0,0);hashSet();}
 /* ===== events ===== */
 let inT=null;
 document.addEventListener('click',e=>{
   const b=e.target.closest('button,[data-tab]');if(!b)return;const d=b.dataset;
-  if(d.tab){S.tab=d.tab;saveS();render();window.scrollTo(0,0);try{history.replaceState(null,'','#'+S.tab);}catch(x){}return;}
-  if(d.goto){S.tab=d.goto;if(d.preset==='below')UI.ord.below=true;else if(d.preset==='low')UI.ord.below=false;saveS();render();window.scrollTo(0,0);return;}
+  if(d.tab){jump(d.tab);return;}
+  if(d.seg){const[t,k]=d.seg.split('|');jump(t,k);return;}
+  if(d.go){const[t,k]=d.go.split('|');if(d.sp)setPath(d.sp,d.sv);if(d.gocat){S.cat=d.gocat;S.mgr=cmOf(d.gocat)==='No manager'?'All':S.mgr;}jump(t,k);return;}
+  if(d.pexp){UI.pen.exp[d.pexp]=!UI.pen.exp[d.pexp];render();return;}
+  if(d.rexp){UI.reps.exp[d.rexp]=!UI.reps.exp[d.rexp];render();return;}
+  if(d.copyrep){const o=repAgg().find(x=>x.rep===d.copyrep);if(o)copyText(repText(o),'Copied. Paste it into WhatsApp.');return;}
   if(d.cat){S.cat=d.cat;S.mgr=cmOf(d.cat)==='No manager'?'All':S.mgr;saveS();render();window.scrollTo(0,0);return;}
   if(d.reload){loadAll();return;}
   if(d.sort){const[id,i]=d.sort.split('|'),s=UI.sort[id];UI.sort[id]={i:+i,d:s&&s.i===+i?-s.d:(b.closest('th').classList.contains('n')?-1:1)};render();return;}
@@ -68,8 +79,8 @@ function csvOut(w){
   else if(w==='slip'){const ls=D.slip.filter(r=>cs.has(r.c)&&daysBetween(String(r.dt).slice(0,10),D.max)<UI.slip.days);dlCsv('slipped-through.csv',[['Date','Invoice','Customer','Rep','Area','Category','SKU','Product','Qty','Price','Cost','Sales','GP']].concat(ls.map(r=>[String(r.dt).slice(0,10),r.ref,r.cn,r.rep,r.area,r.c,r.sku,r.d,r.qty,r.price,r.cost,r.rev,r.gp])));}
   else if(w==='slow'){const X=computeExc();dlCsv('slow-movers.csv',[['SKU','Product','Category','Status','On hand','Stock value','Last sold','Sales LY','Sales YTD']].concat(X.slow.map(x=>[x.s.sku,x.s.d,x.s.c,x.s.status,x.s.oh,Math.round(x.i.val),x.s.last_sale||'',Math.round(N(x.s.ly_rev)),Math.round(N(x.s.ytd_rev))])));}
 }
-(function boot(){const h=(location.hash||'').slice(1);if(VIEWS[h])S.tab=h;loadAll();setInterval(()=>{if(D&&!LOADING)refreshOpen();},300000);})();
+(function boot(){const h=(location.hash||'').slice(1).split('/');if(h[0]==='today'||SEGS[h[0]]){S.tab=h[0];if(h[1]&&SEGS[h[0]]&&SEGS[h[0]].some(x=>x[0]===h[1]))S.seg[h[0]]=h[1];}loadAll();setInterval(()=>{if(D&&!LOADING)refreshOpen();},300000);})();
 async function refreshOpen(){ // keep open orders current without reloading the history
   try{const rows=await rest('so_ordered_items',`select=${OPEN_COLS}&order_type=eq.SO&open_qty=gt.0&order_status=in.(${OPEN_ST.map(encodeURIComponent).join(',')})&order=order_nbr.asc,line_nbr.asc`);D.open=rows;
-    D.lines=rows.map(r=>{const c=foldC(r.item_class),p=N(r.unit_price),uc=N(r.unit_cost),q=N(r.open_qty);return{ord:r.order_nbr,st:r.order_status,cid:r.customer_id,cn:r.customer_name,sku:r.inventory_id,d:r.line_description,c,q,p,uc,oh:N(r.qty_on_hand),rep:r.salesperson||'Unassigned',area:r.sales_area||'–',dt:r.order_date,val:q*p,gp:q*(p-uc),gpp:p>0?(p-uc)/p:null,zero:p<=0,nocost:uc<=0,seg:D.keySeg.get(r.customer_id)||''};}).filter(l=>D.catSet.has(l.c));render();}catch(e){}
+    D.lines=rows.map(r=>{const c=foldC(r.item_class),p=N(r.unit_price),uc=N(r.unit_cost),q=N(r.open_qty);return{ord:r.order_nbr,st:r.order_status,cid:r.customer_id,cn:r.customer_name,sku:r.inventory_id,d:r.line_description,c,q,p,uc,oh:N(r.qty_on_hand),rep:normRep(r.salesperson),area:r.sales_area||'–',dt:r.order_date,val:q*p,gp:q*(p-uc),gpp:p>0?(p-uc)/p:null,zero:p<=0,nocost:uc<=0,seg:D.keySeg.get(r.customer_id)||''};}).filter(l=>D.catSet.has(l.c));render();}catch(e){}
 }
