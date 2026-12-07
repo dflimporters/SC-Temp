@@ -16,7 +16,7 @@ const TITLES={today:'Today',orders:'Orders',sales:'Sales',stock:'Stock',margin:'
 const SUBS={today:'The most urgent things for your categories, and where to start',orders:'Fix prices before goods ship, and look back at what slipped through',sales:'Who is down, which products, who has not bought, and a brief for each rep',stock:'What is running out and what is not moving',margin:'Why margin moves, and what is coming back'};
 function stripHtml(X){
   const y=X.y,pr=projFor(scopeCats()),pv=projVal(pr,UI.proj.method),k=(l,v)=>`<div><div class="k">${l}</div><div class="v">${v}</div></div>`;
-  return[k('Sales year to date',`${J(y.rev)} <small class="${y.yoy>=0?'up':'dn'}">${y.yoy==null?'':SP(y.yoy,1)} vs last year</small>`),
+  return[k('Sales year to date',`${J(y.rev)} <small class="${y.yoy>=0?'up':'dn'}">${y.yoy==null?'':SP(y.yoy,1)}</small>`),
    k('GP % year to date',`${P(y.gpp)} <small class="${y.gpp-y.lgpp>=0?'up':'dn'}">${y.lgpp==null?'':PTS(y.gpp-y.lgpp)}</small>`),
    k(`${MONTHS[D.curM-1]} projected`,pv==null?'–':`${J(pv)} <small>${pr.bud?P(pv/pr.bud,0)+' of budget':''}</small>`),
    k('Open orders below cost',`<span class="${X.below.length?'dn':''}">${X.below.length}</span> <small>${J(X.belowLoss)} at stake</small>`),
@@ -56,8 +56,9 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button,[data-tab]');if(!b)return;const d=b.dataset;
   if(d.tab){jump(d.tab);return;}
   if(d.seg){const[t,k]=d.seg.split('|');jump(t,k);return;}
-  if(d.go){const[t,k]=d.go.split('|');if(d.sp)setPath(d.sp,d.sv);if(d.gocat){S.cat=d.gocat;S.mgr=cmOf(d.gocat)==='No manager'?'All':S.mgr;}jump(t,k);return;}
+  if(d.go){const[t,k]=d.go.split('|');if(d.sp)setPath(d.sp,d.sv);if(d.sp2)setPath(d.sp2,d.sv2);if(d.gocat){S.cat=d.gocat;S.mgr=cmOf(d.gocat)==='No manager'?'All':S.mgr;}jump(t,k);return;}
   if(d.tick){const k=d.tick,t=TICKS();t[k]?delete t[k]:t[k]=1;saveTicks(t);render();return;}
+  if(d.info){UI.info[d.info]=!UI.info[d.info];render();return;}
   if(d.pexp){UI.pen.exp[d.pexp]=!UI.pen.exp[d.pexp];render();return;}
   if(d.rexp){UI.reps.exp[d.rexp]=!UI.reps.exp[d.rexp];render();return;}
   if(d.copyrep){const o=repAgg().find(x=>x.rep===d.copyrep);if(o)copyText(repText(o),'Copied. Paste it into WhatsApp.');return;}

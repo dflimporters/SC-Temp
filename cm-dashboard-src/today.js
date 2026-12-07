@@ -10,7 +10,7 @@ const ICON={
 };
 const ico=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 /* attributes that jump to a section (and optionally set a search box) */
-const goA=(tab,seg,sp,sv,cat)=>`data-go="${tab}${seg?'|'+seg:''}"${sp?` data-sp="${sp}" data-sv="${esc(sv??'')}"`:''}${cat?` data-gocat="${esc(cat)}"`:''}`;
+const goA=(tab,seg,sp,sv,cat,sp2,sv2)=>`data-go="${tab}${seg?'|'+seg:''}"${sp?` data-sp="${sp}" data-sv="${esc(sv??'')}"`:''}${sp2?` data-sp2="${sp2}" data-sv2="${esc(sv2??'')}"`:''}${cat?` data-gocat="${esc(cat)}"`:''}`;
 const COL={red:'#D63B3B',amber:'#C47A1A',purple:'#7B4FD0',blue:'#326BD3',teal:'#127F8C',navy:'#0D1B3E',grey:'#6B7894',green:'#1A8F4C'};
 const ftile=(color,ic,label,n,x,att)=>`<button type="button" class="ft" style="--ftc:${color}" ${att}><span class="ic">${ico(ic)}</span><span class="l">${label}</span><span class="n">${n}</span><span class="x">${x}</span></button>`;
 const days0=d=>daysBetween(String(d).slice(0,10),D.max);
@@ -44,7 +44,7 @@ function todayItems(X){
   /* 4. Key and Chain stores going backwards */
   keyDown(cs).slice(0,3).forEach(({r,drop})=>it.push({type:'down',color:COL.blue,score:drop,
     t:`${tc(r.cn)} (${r.seg}) is down in ${r.c}`,w:`<b>${J(N(r.ytd))}</b> this year against ${J(N(r.lytd))} last year (${SP(N(r.ytd)/N(r.lytd)-1)}). ${esc(r.rep||'')} · ${esc(r.area||'')}${r.last_sale?` · last bought ${fmtD(String(r.last_sale).slice(0,10))}`:''}.`,
-    amt:'−'+J(drop).replace(MIN,''),btn:'See the store',att:goA('sales','down','ui.decl.q',tc(r.cn))}));
+    amt:'−'+J(drop).replace(MIN,''),btn:'See the store',att:goA('sales','down','ui.decl.q',tc(r.cn),null,'ui.decl.sub','stores')}));
   /* 5. products in major decline */
   X.decl.map(x=>({x,drop:N(x.s.ly_rev)-N(x.s.ytd_rev)})).sort((a,b)=>b.drop-a.drop).slice(0,2).forEach(({x,drop})=>it.push({type:'decl',color:COL.blue,score:drop*.8,
     t:`${x.s.d} is down ${P(drop/N(x.s.ly_rev),0)} on last year`,w:`${esc(x.s.c)} · ${J(N(x.s.ytd_rev))} against ${J(N(x.s.ly_rev))}. <span class="why">${whyChips(x.s,x.i).slice(0,3).map(([c,m])=>`<span class="pill ${c}">${esc(m)}</span>`).join('')}</span>`,
@@ -84,7 +84,7 @@ function vToday(){
    ${ftile(X.below.length?COL.red:COL.green,'orders','Orders to fix before they ship',ordN,`${X.below.length} lines below cost · ${J(X.belowLoss)} at stake`,goA('orders','fix','ui.ord.q',''))}
    ${ftile(sl7n.length?COL.amber:COL.green,'undo','Slipped through (7 days)',sl7n.length,`${J(sl7loss)} lost below cost`,goA('orders','slip','ui.slip.q',''))}
    ${ftile(X.out.length?COL.purple:COL.green,'stock','Out of stock',X.out.length,`${X.lowStock.length} more under ${S.t.cover} weeks of cover`,goA('stock','low','ui.stock.q',''))}
-   ${ftile(kd.length?COL.blue:COL.green,'sales','Key and Chain stores down',kd.length,`${J(kdSum)} less than last year`,goA('sales','down','ui.decl.q',''))}
+   ${ftile(kd.length?COL.blue:COL.green,'sales','Key and Chain stores down',kd.length,`${J(kdSum)} less than last year`,goA('sales','down','ui.decl.q','',null,'ui.decl.sub','stores'))}
    ${ftile(X.retBig.length?COL.navy:COL.green,'margin','Big returns (30 days)',X.retBig.length,`${J(retS)} in credits`,goA('margin','ret','ui.ret.q',''))}
   </div>
   <div class="sec" style="margin-top:6px"><h3>Do these first</h3><p class="note" style="margin:0 0 8px">Ranked by money at stake. Each card opens the exact thing to look at.</p>
