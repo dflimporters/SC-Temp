@@ -66,20 +66,26 @@ function todayItems(X){
   return out.slice(0,12);
 }
 function vToday(){
-  const X=computeExc(),cats=scopeCats(),cs=new Set(cats),pr=projFor(cats),pj=projVal(pr,UI.proj.method),mn=MONTHS[D.curM-1];
+  const X=computeExc(),cats=scopeCats(),cs=new Set(cats),pr=projFor(cats),pj=projVal(pr,UI.proj.method),mn=MONTHS[D.curM-1],y=X.y;
   const ordN=new Set([...X.below,...X.low].map(l=>l.ord)).size;
   const sl7=D.slip.filter(r=>cs.has(r.c)&&days0(r.dt)<7),sl7n=sl7.filter(r=>N(r.gp)<0),sl7loss=-sl7n.reduce((a,r)=>a+N(r.gp),0);
   const kd=keyDown(cs),kdSum=kd.reduce((a,x)=>a+x.drop,0),retS=X.retBig.reduce((a,r)=>a+Math.abs(N(r.amt)),0);
-  const items=todayItems(X),show=UI.all.todo?items:items.slice(0,6);
-  const early=pr.we/pr.wt<.3;
-  const cards=D.cats.filter(inScope).map(c=>{const p=projFor([c]),pv=projVal(p,UI.proj.method),el=p.wt?p.we/p.wt:0,done=p.bud?p.mtd/p.bud:null,pr2=p.bud&&pv!=null?pv/p.bud:null;
-    const col=pr2==null?COL.grey:pr2>=.97?COL.green:pr2>=.85?COL.amber:COL.red,lines=D.lines.filter(l=>l.c===c),below=lines.filter(l=>!l.nocost&&!l.zero&&l.p<l.uc).length,low=lines.filter(l=>openFlag(l)&&l.p>=l.uc).length;
-    const sk=D.sku.filter(s=>s.c===c),out=sk.filter(s=>stockInfo(s).out).length,dn=keyDown(new Set([c])).length;
-    return`<button type="button" class="cp" data-cat="${esc(c)}"><div class="h"><b>${esc(c)}</b><span>${esc(cmOf(c))}</span></div>
-     <div class="pace" aria-label="${esc(c)} month to date against budget"><i style="width:${Math.min(100,(done||0)*100).toFixed(1)}%;background:${col}"></i><u style="left:${Math.min(100,el*100).toFixed(1)}%" title="Share of the month gone"></u></div>
-     <div class="m"><b>${J(p.mtd)}</b> so far${pv!=null?` · projected <b>${J(pv)}</b>`:''}${pr2!=null?` · <b style="color:${col}">${P(pr2,0)}</b> of budget`:''}</div>
-     <div class="f">${below?`<span class="pill red">${below} below cost</span>`:''}${low?`<span class="pill amber">${low} under ${P(S.t.gp,0)}</span>`:''}${out?`<span class="pill purple">${out} out of stock</span>`:''}${dn?`<span class="pill blue">${dn} key/chain down</span>`:''}${!(below||low||out||dn)?'<span class="pill green">Nothing flagged</span>':''}</div></button>`;}).join('');
-  return`<h2>Start here</h2><p class="lead">${esc(scopeName())}. The tiles are today's problems, counted. Below them is the order to work in, biggest money first.</p>
+  const items=todayItems(X),show=UI.all.todo?items:items.slice(0,6),early=pr.we/pr.wt<.3,tk=TICKS();
+  const pc=pr.bud&&pj!=null?pj/pr.bud:null,pcol=pc==null?COL.grey:pc>=.97?COL.green:pc>=.85?COL.amber:COL.red;
+  const rows=D.cats.filter(inScope).map(c=>{const p=projFor([c]),pv=projVal(p,UI.proj.method),el=p.wt?p.we/p.wt:0,done=p.bud?p.mtd/p.bud:null,r2=p.bud&&pv!=null?pv/p.bud:null;
+    const col=r2==null?COL.grey:r2>=.97?COL.green:r2>=.85?COL.amber:COL.red,lines=D.lines.filter(l=>l.c===c),below=lines.filter(l=>!l.nocost&&!l.zero&&l.p<l.uc).length,low=lines.filter(l=>openFlag(l)&&l.p>=l.uc).length;
+    const out=D.sku.filter(s=>s.c===c&&stockInfo(s).out).length,dn=keyDown(new Set([c])).length;
+    return`<button type="button" class="prow" data-cat="${esc(c)}"><div><b>${esc(c)}</b><small>${esc(cmOf(c))}</small></div>
+     <div><div class="bt" aria-label="${esc(c)} month to date against budget"><i style="width:${Math.min(100,(done||0)*100).toFixed(1)}%;background:${col}"></i><u style="left:${Math.min(100,el*100).toFixed(1)}%" title="Share of the month gone"></u></div>
+      <div class="sm2"><b>${J(p.mtd)}</b> so far${pv!=null?` · projected <b>${J(pv)}</b>`:''}</div>
+      <div class="pf">${below?`<span class="pill red">${below} below cost</span>`:''}${low?`<span class="pill amber">${low} under ${P(S.t.gp,0)}</span>`:''}${out?`<span class="pill purple">${out} out of stock</span>`:''}${dn?`<span class="pill blue">${dn} key/chain down</span>`:''}${!(below||low||out||dn)?'<span class="pill green">Nothing flagged</span>':''}</div></div>
+     <div class="pct" style="color:${col}">${r2==null?'–':P(r2,0)}</div></button>`;}).join('');
+  return`<div class="ftiles">
+   ${ftile(COL.purple,'margin',`${mn} budget`,pr.bud?J(pr.bud):'–',`${pr.wt} working days · day ${pr.we}`,'data-static="1" tabindex="-1"')}
+   ${ftile(COL.blue,'sales','Sales this month',J(pr.mtd),`${pr.bud?P(pr.mtd/pr.bud,0)+' of budget · ':''}${pr.ly?'last year same days '+J(pr.ly):'no comparison'}`,'data-static="1" tabindex="-1"')}
+   ${ftile(pcol,'today','Projected month-end',pj==null?'–':J(pj),pc==null?'no budget':`${P(pc,0)} of budget${pr.bud>pj?' · '+J(pr.bud-pj)+' short':''}`,'data-static="1" tabindex="-1"')}
+   ${ftile(COL.teal,'margin','GP % year to date',P(y.gpp),y.lgpp==null?'':`${PTS(y.gpp-y.lgpp)} vs last year`,'data-static="1" tabindex="-1"')}
+  </div>
   <div class="ftiles">
    ${ftile(X.below.length?COL.red:COL.green,'orders','Orders to fix before they ship',ordN,`${X.below.length} lines below cost · ${J(X.belowLoss)} at stake`,goA('orders','fix','ui.ord.q',''))}
    ${ftile(sl7n.length?COL.amber:COL.green,'undo','Slipped through (7 days)',sl7n.length,`${J(sl7loss)} lost below cost`,goA('orders','slip','ui.slip.q',''))}
@@ -87,14 +93,14 @@ function vToday(){
    ${ftile(kd.length?COL.blue:COL.green,'sales','Key and Chain stores down',kd.length,`${J(kdSum)} less than last year`,goA('sales','down','ui.decl.q','',null,'ui.decl.sub','stores'))}
    ${ftile(X.retBig.length?COL.navy:COL.green,'margin','Big returns (30 days)',X.retBig.length,`${J(retS)} in credits`,goA('margin','ret','ui.ret.q',''))}
   </div>
-  <div class="sec" style="margin-top:6px"><h3>Do these first</h3><p class="note" style="margin:0 0 8px">Ranked by money at stake. Each card opens the exact thing to look at.</p>
-  ${items.length?`<div class="todo">${show.map((a,i)=>{const tk=TICKS(),id=a.type+'|'+(a.att.match(/data-sv="([^"]*)"/)||[])[1]+'|'+i;a.id=a.type+'|'+a.t;const dn=!!tk[a.id];return`<div class="act ${dn?'done':''}" style="--ac:${a.color}"><span class="num">${i+1}</span><div class="t">${a.t}</div><div class="w">${a.w}</div>
-    <div class="go"><span class="amt">${a.amt}</span><button type="button" class="btn pri sm" ${a.att}>${a.btn}</button><button type="button" class="tick" data-tick="${esc(a.id)}" aria-pressed="${dn}">${dn?'↺ Undo':'✓ Mark done'}</button></div></div>`;}).join('')}</div>
-   ${items.length>6?`<p style="margin:8px 0 0"><button type="button" class="btn" data-all="todo">${UI.all.todo?'Show fewer':`Show ${items.length-6} more`}</button></p>`:''}`:`<div class="empty">Nothing urgent for ${esc(scopeName())} today. Orders are priced above the floor, nothing important is out of stock and no Key or Chain store has dropped.</div>`}</div>
-  <div class="sec"><div class="ctl" style="margin:0 0 6px"><h3 style="margin:0">${mn} pace by category</h3>${chip('ui.proj.method','pace','Current pace')}${chip('ui.proj.method','seas','Same month last year')}</div>
-   ${early?`<div class="call warn"><b>Early in the month.</b> Only ${pr.we} of ${pr.wt} working days are in, so one big order can swing these. Treat them as a direction, not a forecast.</div>`:''}
-   <p class="lead" style="margin-bottom:8px">${J(pr.mtd)} so far${pj!=null?`, projected <b>${J(pj)}</b>${pr.bud?` (${P(pj/pr.bud,0)} of the ${J(pr.bud)} budget)`:''}`:''}. The bar is sales against the month's budget; the black mark is how much of the month has gone. Click a category to focus on it.</p>
-   <div class="pulse">${cards}</div></div>`;
+  <div class="hcard"><header><div><h2>Do these first</h2><p>Ranked by money at stake. Each one opens the exact thing to look at.</p></div>${items.length>6?`<div class="hact"><button type="button" class="btn ghost sm" data-all="todo">${UI.all.todo?'Show fewer':`Show ${items.length-6} more`}</button></div>`:''}</header>
+   ${items.length?show.map((a,i)=>{a.id=a.type+'|'+a.t;const dn=!!tk[a.id];return`<div class="row ${dn?'done':''}" style="--ac:${a.color}"><span class="num">${i+1}</span><div class="t">${a.t}</div><div class="w">${a.w}</div>
+    <div class="go"><span class="amt">${a.amt}</span><button type="button" class="btn pri sm" ${a.att}>${a.btn}</button><button type="button" class="tick" data-tick="${esc(a.id)}" aria-pressed="${dn}">${dn?'↺ Undo':'✓ Done'}</button></div></div>`;}).join('')
+    :`<div class="empty" style="margin:0 20px 16px">Nothing urgent for ${esc(scopeName())} today. Orders are priced above the floor, nothing important is out of stock and no Key or Chain store has dropped.</div>`}</div>
+  <div class="hcard"><header><div><h2>${mn} pace by category</h2><p>The bar is sales against the month's budget; the black mark is how much of the month has gone. Click a category to focus on it.</p></div>
+   <div class="hact">${segi('ui.proj.method',[['pace','Current pace'],['seas','Same month last year']],UI.proj.method)}</div></header>
+   ${early?`<div class="call warn" style="margin:0 20px 8px"><b>Early in the month.</b> Only ${pr.we} of ${pr.wt} working days are in, so one big order can swing these. Treat them as a direction, not a forecast.</div>`:''}
+   ${rows}</div>`;
 }
 
 /* ===== REP BRIEFS ===== */

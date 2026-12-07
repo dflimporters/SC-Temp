@@ -80,7 +80,7 @@ async function loadAll(){
         rest('cat_sku_not_yet_cache','select=inventory_id,item_class,customer_id,customer_name,area,tier,ytd_avg_rev,ytd_avg_cases,last_purchase_date'+f),
         rest('cat_summary_cache','select=item_class,budget_full,budget_mtd,actual_mtd,pct_to_budget,gap_mtd,pct_month_elapsed,pace_gap_pct,pace_status'+f)]);
     }catch(e){R.crep=R.ccust=R.cny=R.csum=null;}
-    D=prep(R);indexDim();
+    D=prep(R);indexDim();QI=null;
   }catch(e){ERR=e;D=null;}
   LOADING=false;render();
 }

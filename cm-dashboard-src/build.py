@@ -14,12 +14,13 @@ html=f'''<!doctype html>
 {css}
 </style></head><body>
 <div class="ldr" id="ldr"><div><div class="spin"></div><p id="ldrMsg">Loading…</p></div></div>
-<header class="bar"><div class="wrap"><img src="{logo}" alt="DFL Importers"><div class="grow"><h1>Category Manager Dashboard</h1><div class="sub" id="pgS"></div></div>
-<div class="meta" id="meta"></div><button type="button" class="hbtn" data-reload="1">↺ Refresh</button></div></header>
-<div class="strip"><div class="wrap" id="strip"></div></div>
-<div class="scope"><div class="wrap" id="scope"></div></div>
-<nav class="tabs" aria-label="Sections"><div class="wrap" id="nav" role="tablist"></div></nav>
-<div class="wrap"><div id="segs"></div><main id="app"></main></div>
+<div class="wrap">
+<div class="topbar"><div class="grow"><h1>Category Manager Dashboard</h1><div class="sub" id="pgS"></div></div>
+<div class="tctl"><div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="gq" type="text" autocomplete="off" placeholder="Look up order, customer, product, rep" aria-label="Look up order, customer, product, rep"><kbd>/</kbd><div id="qres" hidden></div></div>
+<div class="scopebox" id="scope"></div><button type="button" class="btn ghost sm" data-reload="1">↺ Refresh</button></div></div>
+<nav class="ptabs" id="nav" role="tablist" aria-label="Sections"></nav>
+<div class="asofline" id="asof"></div>
+<div id="segs"></div><main id="app"></main></div>
 <script>
 {js}
 </script></body></html>

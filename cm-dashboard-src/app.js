@@ -14,30 +14,25 @@ function segCounts(X){
 }
 const TITLES={today:'Today',orders:'Orders',sales:'Sales',stock:'Stock',margin:'Margin & returns'};
 const SUBS={today:'The most urgent things for your categories, and where to start',orders:'Fix prices before goods ship, and look back at what slipped through',sales:'Who is down, which products, who has not bought, and a brief for each rep',stock:'What is running out and what is not moving',margin:'Why margin moves, and what is coming back'};
-function stripHtml(X){
-  const y=X.y,pr=projFor(scopeCats()),pv=projVal(pr,UI.proj.method),k=(l,v)=>`<div><div class="k">${l}</div><div class="v">${v}</div></div>`;
-  return[k('Sales year to date',`${J(y.rev)} <small class="${y.yoy>=0?'up':'dn'}">${y.yoy==null?'':SP(y.yoy,1)}</small>`),
-   k('GP % year to date',`${P(y.gpp)} <small class="${y.gpp-y.lgpp>=0?'up':'dn'}">${y.lgpp==null?'':PTS(y.gpp-y.lgpp)}</small>`),
-   k(`${MONTHS[D.curM-1]} projected`,pv==null?'–':`${J(pv)} <small>${pr.bud?P(pv/pr.bud,0)+' of budget':''}</small>`),
-   k('Open orders below cost',`<span class="${X.below.length?'dn':''}">${X.below.length}</span> <small>${J(X.belowLoss)} at stake</small>`),
-   k('On back order',J(X.boVal)),k('Slow-moving stock',J(X.slowVal))].join('');
-}
 function render(){
   const app=$('#app');
   if(LOADING){$('#ldr').hidden=false;return;}$('#ldr').hidden=true;
-  if(ERR||!D){app.innerHTML=errHtml();$('#nav').innerHTML='';$('#scope').innerHTML='';$('#segs').innerHTML='';$('#strip').innerHTML='';return;}
+  if(ERR||!D){app.innerHTML=errHtml();$('#nav').innerHTML='';$('#scope').innerHTML='';$('#segs').innerHTML='';$('#asof').innerHTML='';return;}
   if(!SEGS[S.tab]&&S.tab!=='today')S.tab='today';
   if(SEGS[S.tab]&&!SEGS[S.tab].some(x=>x[0]===curSeg(S.tab)))S.seg[S.tab]=SEGS[S.tab][0][0];
   if(S.cat!=='All'&&!D.catSet.has(S.cat))S.cat='All';
   if(S.mgr!=='All'&&!D.mgrs.includes(S.mgr)&&S.mgr!=='No manager')S.mgr='All';
   const X=computeExc(),C=segCounts(X);
-  $('#meta').innerHTML=`Data to ${esc(fmtD(D.max))}<br>Cache ${esc(fmtT(D.meta.refreshed_at))}`;
-  const badge={orders:C.fix,stock:X.out.length};
+    const badge={orders:C.fix,stock:X.out.length};
   $('#nav').innerHTML=NAV.map(([k,t])=>`<button type="button" role="tab" data-tab="${k}" aria-selected="${S.tab===k}">${ico(k)}<span>${t}</span>${badge[k]?`<span class="ct">${badge[k]}</span>`:''}</button>`).join('');
-  $('#pgS').textContent=SUBS[S.tab];$('#strip').innerHTML=stripHtml(X);
+  const dw=d=>{const x=new Date(d+'T12:00:00');return`${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getDay()]} ${x.getDate()} ${MONTHS[x.getMonth()]}`;};
+  const rt=(()=>{const d=new Date(D.meta.refreshed_at);return isNaN(d)?'':d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Jamaica'}).replace(' ','').toLowerCase();})();
+  $('#pgS').textContent=`${dw(D.max)} · sales to ${dw(D.max)} · history refreshed ${rt}, orders live`;
+  const wt=N(D.meta.wd_total),we=N(D.meta.wd_elapsed);
+  $('#asof').innerHTML=`<span>Day ${we} of ${wt} working days, ${Math.max(0,wt-we)} left</span><span class="dot"></span><span>${new Date(D.curY,D.curM,0).getDate()} calendar days in ${['January','February','March','April','May','June','July','August','September','October','November','December'][D.curM-1]}</span><span class="dot"></span><span>${esc(SUBS[S.tab])}</span>`;
   const mgrs=['All',...D.mgrs,...(D.cats.some(c=>cmOf(c)==='No manager')?['No manager']:[])],inMgr=D.cats.filter(c=>S.mgr==='All'||cmOf(c)===S.mgr);
   $('#scope').innerHTML=`<label>Category manager<select data-scope="mgr">${mgrs.map(m=>`<option value="${esc(m)}" ${m===S.mgr?'selected':''}>${m==='All'?'Everyone':esc(m)}</option>`).join('')}</select></label>
-   <label>Category<select data-scope="cat"><option value="All">${S.mgr==='All'?'All categories':'All of '+esc(S.mgr)+"'s"}</option>${inMgr.map(c=>`<option ${c===S.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label><span class="note">${scopeCats().length} categor${scopeCats().length===1?'y':'ies'}: ${esc(scopeCats().join(', '))}</span>`;
+   <label>Category<select data-scope="cat"><option value="All">${S.mgr==='All'?'All categories':'All of '+esc(S.mgr)+"'s"}</option>${inMgr.map(c=>`<option ${c===S.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`;
   $('#segs').innerHTML=SEGS[S.tab]?`<div class="seg" role="tablist">${SEGS[S.tab].map(([k,t])=>{const n=C[k];return`<button type="button" role="tab" data-seg="${S.tab}|${k}" aria-selected="${curSeg(S.tab)===k}">${t}${n?` <span>${n}</span>`:''}</button>`;}).join('')}</div>`:'';
   app.innerHTML=VIEWS[viewKey()]();
   if(UI.focus){const e=document.getElementById(UI.focus);if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length);}catch(x){}}UI.focus=null;}
@@ -94,3 +89,28 @@ async function refreshOpen(){ // keep open orders current without reloading the 
   try{const rows=await rest('so_ordered_items',`select=${OPEN_COLS}&order_type=eq.SO&open_qty=gt.0&order_status=in.(${OPEN_ST.map(encodeURIComponent).join(',')})&order=order_nbr.asc,line_nbr.asc`);D.open=rows;
     D.lines=rows.map(r=>{const c=foldC(r.item_class),p=N(r.unit_price),uc=N(r.unit_cost),q=N(r.open_qty);return{ord:r.order_nbr,st:r.order_status,cid:r.customer_id,cn:r.customer_name,sku:r.inventory_id,d:r.line_description,c,q,p,uc,oh:N(r.qty_on_hand),rep:normRep(r.salesperson),area:r.sales_area||'–',dt:r.order_date,val:q*p,gp:q*(p-uc),gpp:p>0?(p-uc)/p:null,zero:p<=0,nocost:uc<=0,seg:D.keySeg.get(r.customer_id)||''};}).filter(l=>D.catSet.has(l.c));render();}catch(e){}
 }
+
+/* ===== look-up box (order, customer, product, rep) ===== */
+let QI=null,QR=[];
+function qIndex(){
+  if(QI)return QI;const o=[],so=new Set(),sc=new Set(),sp=new Set(),sr=new Set();
+  D.lines.forEach(l=>{if(!so.has(l.ord)){so.add(l.ord);o.push({t:'Order',l:l.ord,s:`${tc(l.cn)} · ${l.st} · ${l.rep}`,k:`${l.ord} ${l.cn} ${l.rep}`.toLowerCase(),go(){UI.bo.q=l.ord;UI.bo.st='all';UI.bo.view='ord';jump('orders','bo');}});}});
+  D.cust.forEach(r=>{if(!sc.has(r.cid)){sc.add(r.cid);o.push({t:'Customer',l:tc(r.cn),s:`${r.cid} · ${r.area||''}${r.seg==='Key'||r.seg==='Chain'?' · '+r.seg:''}`,k:`${r.cn} ${r.cid}`.toLowerCase(),go(){UI.decl.sub='stores';UI.decl.seg='all';UI.decl.area='All';UI.decl.rep='All';UI.decl.status='all';UI.decl.show='both';UI.decl.q=tc(r.cn);jump('sales','down');}});}});
+  D.sku.forEach(s=>{if(!sp.has(s.sku)){sp.add(s.sku);o.push({t:'Product',l:s.d,s:`${s.sku} · ${s.c}`,k:`${s.d} ${s.sku}`.toLowerCase(),go(){UI.prod.q=s.sku;UI.prod.show='both';jump('sales','prod');}});}});
+  [...D.cr.map(r=>r.rep),...D.cust.map(r=>r.rep),...D.lines.map(l=>l.rep)].forEach(r=>{if(r&&r!=='Unassigned'&&!sr.has(r)){sr.add(r);o.push({t:'Rep',l:r,s:'Rep brief',k:r.toLowerCase(),go(){UI.reps.q=r;UI.reps.show='all';UI.reps.exp[r]=true;jump('sales','reps');}});}});
+  return QI=o;
+}
+function showQ(v){
+  const box=$('#qres'),q=v.trim().toLowerCase();if(!q||!D){box.hidden=true;return;}
+  const w=q.split(/\s+/),per={},out=[];
+  for(const x of qIndex()){if(w.every(t=>x.k.includes(t))){per[x.t]=(per[x.t]||0)+1;if(per[x.t]<=3)out.push(x);if(out.length>=10)break;}}
+  QR=out;box.hidden=false;
+  box.innerHTML=out.length?out.map((x,i)=>`<button type="button" class="qrow ${i===0?'on':''}" data-qi="${i}"><span class="qtag">${x.t}</span><span><b>${esc(x.l)}</b><small>${esc(x.s)}</small></span></button>`).join(''):`<div class="qnone">Nothing found for "${esc(v)}".</div>`;
+}
+function hideQ(){const b=$('#qres');if(b)b.hidden=true;}
+function pickQ(i){const x=QR[i];if(!x)return;$('#gq').value='';hideQ();$('#gq').blur();x.go();}
+document.addEventListener('input',e=>{if(e.target.id==='gq')showQ(e.target.value);});
+document.addEventListener('keydown',e=>{
+  if(e.key==='/'&&!/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement||{}).tagName||'')){e.preventDefault();const g=$('#gq');g&&g.focus();return;}
+  if(e.target.id==='gq'){if(e.key==='Enter')pickQ(0);else if(e.key==='Escape'){hideQ();e.target.blur();}}});
+document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('.qrow');if(r){pickQ(+r.dataset.qi);return;}if(!e.target.closest('.search'))hideQ();},true);
