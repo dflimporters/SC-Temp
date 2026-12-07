@@ -279,3 +279,18 @@ button.prow:hover{background:var(--blue-t)}
 .segrow .seg{margin:0}
 .segrow .info{margin-left:auto}
 .infobox{margin:0 0 12px}
+
+/* ===== Today: list on the left, category scorecard on the right ===== */
+.tcols{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:1060px){.tcols{grid-template-columns:minmax(0,1fr)}}
+.tchips{padding:0 20px 12px;margin:0}
+.tchips .chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.chead{display:grid;grid-template-columns:minmax(0,1.1fr) 64px 70px minmax(0,1.3fr);gap:10px;padding:6px 20px;border-top:1px solid var(--line);font-family:var(--head);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--ink3)}
+.crow{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:minmax(0,1.1fr) 64px 70px minmax(0,1.3fr);gap:10px;align-items:center;width:100%;padding:10px 20px;border-top:1px solid var(--line)}
+.crow:hover{background:var(--blue-t)}.crow:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.crow .cn b{font-family:var(--head);font-weight:700;font-size:13px;display:block}
+.crow small{display:block;color:var(--ink3);font-size:11px}
+.crow .cm span{font-family:var(--head);font-weight:800;font-size:13px}
+.crow .cb small{margin-top:4px;color:var(--ink2)}
+.hcard .chips{margin-top:0}
+@media (max-width:760px){.chead{display:none}.crow{grid-template-columns:minmax(0,1fr) 60px 64px}.crow .cb{grid-column:1/-1}}

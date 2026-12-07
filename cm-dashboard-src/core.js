@@ -37,7 +37,7 @@ const DEF={t:{gp:.15,cover:3,slow:180,decl:.10,declMin:500000,retMin:100000,gpFl
 const S=Object.assign(JSON.parse(JSON.stringify(DEF)),(()=>{try{return JSON.parse(localStorage.getItem('cmd.v2')||'{}');}catch(e){return{};}})());
 S.t=Object.assign({},DEF.t,S.t||{});S.seg=S.seg||{};
 const saveS=()=>{try{localStorage.setItem('cmd.v2',JSON.stringify({t:S.t,mgr:S.mgr,cat:S.cat,tab:S.tab,seg:S.seg}));}catch(e){}};
-const UI={info:{},sort:{},all:{},ord:{q:'',st:'all',below:false,zero:false,exp:{}},slip:{q:'',days:30,below:false,view:'lines'},
+const UI={todoF:'all',info:{},sort:{},all:{},ord:{q:'',st:'all',below:false,zero:false,exp:{}},slip:{q:'',days:30,below:false,view:'lines'},
   decl:{sub:'map',dim:'area',per:'ytd',show:'down',seg:'kc',area:'All',rep:'All',bucket:'ytd',q:'',group:'cc',status:'all'},
   stock:{q:'',view:'out'},slow:{q:'',view:'stock'},prod:{q:'',show:'down',mode:'ytd'},
   bo:{q:'',view:'sku',st:'Back Order'},ret:{q:'',days:120,view:'lines'},proj:{method:'pace'},reps:{exp:{},q:'',show:'behind'},pen:{q:'',area:'All',exp:{},under:false},gp:{view:'month',a:null,b:null,preset:'prior'}};
