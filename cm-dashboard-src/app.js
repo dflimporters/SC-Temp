@@ -14,10 +14,18 @@ function segCounts(X){
 }
 const TITLES={today:'Today',orders:'Orders',sales:'Sales',stock:'Stock',margin:'Margin & returns'};
 const SUBS={today:'The most urgent things for your categories, and where to start',orders:'Fix prices before goods ship, and look back at what slipped through',sales:'Who is down, which products, who has not bought, and a brief for each rep',stock:'What is running out and what is not moving',margin:'Why margin moves, and what is coming back'};
+function stripHtml(X){
+  const y=X.y,pr=projFor(scopeCats()),pv=projVal(pr,UI.proj.method),k=(l,v)=>`<div><div class="k">${l}</div><div class="v">${v}</div></div>`;
+  return[k('Sales year to date',`${J(y.rev)} <small class="${y.yoy>=0?'up':'dn'}">${y.yoy==null?'':SP(y.yoy,1)} vs last year</small>`),
+   k('GP % year to date',`${P(y.gpp)} <small class="${y.gpp-y.lgpp>=0?'up':'dn'}">${y.lgpp==null?'':PTS(y.gpp-y.lgpp)}</small>`),
+   k(`${MONTHS[D.curM-1]} projected`,pv==null?'–':`${J(pv)} <small>${pr.bud?P(pv/pr.bud,0)+' of budget':''}</small>`),
+   k('Open orders below cost',`<span class="${X.below.length?'dn':''}">${X.below.length}</span> <small>${J(X.belowLoss)} at stake</small>`),
+   k('On back order',J(X.boVal)),k('Slow-moving stock',J(X.slowVal))].join('');
+}
 function render(){
   const app=$('#app');
   if(LOADING){$('#ldr').hidden=false;return;}$('#ldr').hidden=true;
-  if(ERR||!D){app.innerHTML=errHtml();$('#nav').innerHTML='';$('#scope').innerHTML='';$('#segs').innerHTML='';return;}
+  if(ERR||!D){app.innerHTML=errHtml();$('#nav').innerHTML='';$('#scope').innerHTML='';$('#segs').innerHTML='';$('#strip').innerHTML='';return;}
   if(!SEGS[S.tab]&&S.tab!=='today')S.tab='today';
   if(SEGS[S.tab]&&!SEGS[S.tab].some(x=>x[0]===curSeg(S.tab)))S.seg[S.tab]=SEGS[S.tab][0][0];
   if(S.cat!=='All'&&!D.catSet.has(S.cat))S.cat='All';
@@ -26,10 +34,10 @@ function render(){
   $('#meta').innerHTML=`Data to ${esc(fmtD(D.max))}<br>Cache ${esc(fmtT(D.meta.refreshed_at))}`;
   const badge={orders:C.fix,stock:X.out.length};
   $('#nav').innerHTML=NAV.map(([k,t])=>`<button type="button" role="tab" data-tab="${k}" aria-selected="${S.tab===k}">${ico(k)}<span>${t}</span>${badge[k]?`<span class="ct">${badge[k]}</span>`:''}</button>`).join('');
-  $('#pgT').textContent=TITLES[S.tab];$('#pgS').textContent=S.tab==='today'?`${scopeName()} · data to ${fmtD(D.max)}`:SUBS[S.tab];
+  $('#pgS').textContent=SUBS[S.tab];$('#strip').innerHTML=stripHtml(X);
   const mgrs=['All',...D.mgrs,...(D.cats.some(c=>cmOf(c)==='No manager')?['No manager']:[])],inMgr=D.cats.filter(c=>S.mgr==='All'||cmOf(c)===S.mgr);
   $('#scope').innerHTML=`<label>Category manager<select data-scope="mgr">${mgrs.map(m=>`<option value="${esc(m)}" ${m===S.mgr?'selected':''}>${m==='All'?'Everyone':esc(m)}</option>`).join('')}</select></label>
-   <label>Category<select data-scope="cat"><option value="All">${S.mgr==='All'?'All categories':'All of '+esc(S.mgr)+"'s"}</option>${inMgr.map(c=>`<option ${c===S.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`;
+   <label>Category<select data-scope="cat"><option value="All">${S.mgr==='All'?'All categories':'All of '+esc(S.mgr)+"'s"}</option>${inMgr.map(c=>`<option ${c===S.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label><span class="note">${scopeCats().length} categor${scopeCats().length===1?'y':'ies'}: ${esc(scopeCats().join(', '))}</span>`;
   $('#segs').innerHTML=SEGS[S.tab]?`<div class="seg" role="tablist">${SEGS[S.tab].map(([k,t])=>{const n=C[k];return`<button type="button" role="tab" data-seg="${S.tab}|${k}" aria-selected="${curSeg(S.tab)===k}">${t}${n?` <span>${n}</span>`:''}</button>`;}).join('')}</div>`:'';
   app.innerHTML=VIEWS[viewKey()]();
   if(UI.focus){const e=document.getElementById(UI.focus);if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length);}catch(x){}}UI.focus=null;}
@@ -49,6 +57,7 @@ document.addEventListener('click',e=>{
   if(d.tab){jump(d.tab);return;}
   if(d.seg){const[t,k]=d.seg.split('|');jump(t,k);return;}
   if(d.go){const[t,k]=d.go.split('|');if(d.sp)setPath(d.sp,d.sv);if(d.gocat){S.cat=d.gocat;S.mgr=cmOf(d.gocat)==='No manager'?'All':S.mgr;}jump(t,k);return;}
+  if(d.tick){const k=d.tick,t=TICKS();t[k]?delete t[k]:t[k]=1;saveTicks(t);render();return;}
   if(d.pexp){UI.pen.exp[d.pexp]=!UI.pen.exp[d.pexp];render();return;}
   if(d.rexp){UI.reps.exp[d.rexp]=!UI.reps.exp[d.rexp];render();return;}
   if(d.copyrep){const o=repAgg().find(x=>x.rep===d.copyrep);if(o)copyText(repText(o),'Copied. Paste it into WhatsApp.');return;}

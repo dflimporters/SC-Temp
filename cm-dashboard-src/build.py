@@ -14,13 +14,12 @@ html=f'''<!doctype html>
 {css}
 </style></head><body>
 <div class="ldr" id="ldr"><div><div class="spin"></div><p id="ldrMsg">Loading…</p></div></div>
-<div class="app">
-<aside class="side"><div class="brand"><img src="{logo}" alt="DFL Importers"><div><b>Category Manager</b><span>Dashboard</span></div></div>
-<nav class="nav" id="nav" role="tablist" aria-label="Sections"></nav>
-<div class="side-foot"><div id="meta"></div><button type="button" data-reload="1">↺ Refresh</button></div></aside>
-<div class="content"><div class="mtop"><b>Category Manager Dashboard</b></div>
-<div class="topbar"><div class="grow"><h1 id="pgT"></h1><div class="sub" id="pgS"></div></div><div class="scopebox" id="scope"></div></div>
-<div id="segs"></div><main id="app"></main></div></div>
+<header class="bar"><div class="wrap"><img src="{logo}" alt="DFL Importers"><div class="grow"><h1>Category Manager Dashboard</h1><div class="sub" id="pgS"></div></div>
+<div class="meta" id="meta"></div><button type="button" class="hbtn" data-reload="1">↺ Refresh</button></div></header>
+<div class="strip"><div class="wrap" id="strip"></div></div>
+<div class="scope"><div class="wrap" id="scope"></div></div>
+<nav class="tabs" aria-label="Sections"><div class="wrap" id="nav" role="tablist"></div></nav>
+<div class="wrap"><div id="segs"></div><main id="app"></main></div>
 <script>
 {js}
 </script></body></html>

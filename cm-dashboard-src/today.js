@@ -20,6 +20,9 @@ function keyDown(cs,minDrop){ // Key and Chain customer x category lines that ar
   return D.cust.filter(r=>cs.has(r.c)&&(r.seg==='Key'||r.seg==='Chain')&&N(r.lytd)>0).map(r=>({r,drop:N(r.lytd)-N(r.ytd)}))
     .filter(x=>x.drop>=(minDrop??100000)&&x.drop/N(x.r.lytd)>=.2).sort((a,b)=>b.drop-a.drop);
 }
+const tickKey=()=>`cmd.ticks.${D.max}`;
+const TICKS=()=>{try{return JSON.parse(localStorage.getItem(tickKey())||'{}');}catch(e){return{};}};
+const saveTicks=t=>{try{localStorage.setItem(tickKey(),JSON.stringify(t));}catch(e){}};
 function todayItems(X){
   const cs=new Set(scopeCats()),it=[],we=N(D.meta.wd_elapsed);
   /* 1. open orders that would lose money or sit under the floor */
@@ -85,8 +88,8 @@ function vToday(){
    ${ftile(X.retBig.length?COL.navy:COL.green,'margin','Big returns (30 days)',X.retBig.length,`${J(retS)} in credits`,goA('margin','ret','ui.ret.q',''))}
   </div>
   <div class="sec" style="margin-top:6px"><h3>Do these first</h3><p class="note" style="margin:0 0 8px">Ranked by money at stake. Each card opens the exact thing to look at.</p>
-  ${items.length?`<div class="todo">${show.map((a,i)=>`<div class="act" style="--ac:${a.color}"><span class="num">${i+1}</span><div class="t">${a.t}</div><div class="w">${a.w}</div>
-    <div class="go"><span class="amt">${a.amt}</span><button type="button" class="btn pri sm" ${a.att}>${a.btn}</button></div></div>`).join('')}</div>
+  ${items.length?`<div class="todo">${show.map((a,i)=>{const tk=TICKS(),id=a.type+'|'+(a.att.match(/data-sv="([^"]*)"/)||[])[1]+'|'+i;a.id=a.type+'|'+a.t;const dn=!!tk[a.id];return`<div class="act ${dn?'done':''}" style="--ac:${a.color}"><span class="num">${i+1}</span><div class="t">${a.t}</div><div class="w">${a.w}</div>
+    <div class="go"><span class="amt">${a.amt}</span><button type="button" class="btn pri sm" ${a.att}>${a.btn}</button><button type="button" class="tick" data-tick="${esc(a.id)}" aria-pressed="${dn}">${dn?'↺ Undo':'✓ Mark done'}</button></div></div>`;}).join('')}</div>
    ${items.length>6?`<p style="margin:8px 0 0"><button type="button" class="btn" data-all="todo">${UI.all.todo?'Show fewer':`Show ${items.length-6} more`}</button></p>`:''}`:`<div class="empty">Nothing urgent for ${esc(scopeName())} today. Orders are priced above the floor, nothing important is out of stock and no Key or Chain store has dropped.</div>`}</div>
   <div class="sec"><div class="ctl" style="margin:0 0 6px"><h3 style="margin:0">${mn} pace by category</h3>${chip('ui.proj.method','pace','Current pace')}${chip('ui.proj.method','seas','Same month last year')}</div>
    ${early?`<div class="call warn"><b>Early in the month.</b> Only ${pr.we} of ${pr.wt} working days are in, so one big order can swing these. Treat them as a direction, not a forecast.</div>`:''}
