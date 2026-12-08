@@ -64,6 +64,12 @@ function paceWhy(c,p,pv){
   const outN=D.sku.filter(s=>s.c===c&&stockInfo(s).out).length;if(outN)rows.push({l:'Out of stock',v:`${outN} product${outN===1?'':'s'} that normally sell`,p:['red',outN+' out']});
   return{h:'What is behind',rows};
 }
+function storeBody(r,drop){return{
+    t:`${tc(r.cn)} (${r.seg}) is down in ${r.c}`,w:`${J(N(r.ytd))} this year against ${J(N(r.lytd))} last year (${SP(N(r.ytd)/N(r.lytd)-1)}) · ${esc(r.rep||'')}${r.area?' · '+esc(r.area):''}${r.last_sale?` · last bought ${fmtD(String(r.last_sale).slice(0,10))}`:''}`,
+  amt:'−'+J(drop).replace(MIN,''),facts:[['Customer',tc(r.cn)],['Salesperson',r.rep||'–'],['Type',r.seg],['Area',r.area||'–'],['This year',J(N(r.ytd))],['Last year',J(N(r.lytd))],['Down by',J(drop)],['Last bought',r.last_sale?fmtD(String(r.last_sale).slice(0,10)):'–']],why:storeWhy(r),todo:'Ask the rep what changed. Is the store buying from a competitor, or has an order been lost? Plan a visit or a special.',btn:'See the store',att:goA('sales','stores','ui.decl.q',tc(r.cn))};}
+function prodBody(s,i,drop){return{
+    t:`${shortName(s.d)} is down ${P(drop/N(s.ly_rev),0)} on last year`,w:[`${J(N(s.ytd_rev))} against ${J(N(s.ly_rev))}`].concat(whyChips(s,i).slice(0,2).map(([c,m])=>esc(m))).join(' · '),
+    amt:'−'+J(drop).replace(MIN,''),facts:[['Product',shortName(s.d)],['Product ID',s.sku],['Category',s.c],['This year',J(N(s.ytd_rev))],['Last year',J(N(s.ly_rev))],['Drop',J(drop)],['Buyers (last year to now)',N(s.buyers_ly)+' to '+N(s.buyers_ytd)]],why:{h:'Why it is down',pills:whyChips(s,i).filter(w=>!/^Biggest drop/.test(w[1]))},tab:{h:'Biggest customer drops',rows:(s.losers||[]).slice(0,3).map(l=>[tc(l[0]),SJ(N(l[1]))])},todo:'Work out which cause matters most, then decide whether to push it, reprice or let it go.',btn:'See why',att:goA('sales','prod','ui.prod.q',s.sku)};}
 /* Only items that matter commercially reach Today. Starting values (J$), easy to change: */
 const IMPACT={fixLoss:10000,fixShort:25000,slipLoss:5000};
 function todayItems(X){
@@ -84,12 +90,10 @@ function todayItems(X){
     amt:J(wkRev*4)+' a month',facts:[['Product',shortName(o.s.d)],['Product ID',o.s.sku],['Category',o.s.c],['In stock now',q1(N(o.s.oh))],['Sells about',q1(o.i.wk)+' a week'],['Worth',J(wkRev)+' a week'],['On back order',q1(o.s.bo_qty||0)]],todo:'Check when more is due and warn the reps so they stop promising it. Look for a substitute.',btn:'See stock',att:goA('stock','low','ui.stock.q',o.s.sku)}));
   /* 4. Key and Chain stores going backwards */
   keyDown(cs).slice(0,3).forEach(({r,drop})=>it.push({type:'down',cat:r.c,color:COL.blue,score:drop,
-    t:`${tc(r.cn)} (${r.seg}) is down in ${r.c}`,w:`${J(N(r.ytd))} this year against ${J(N(r.lytd))} last year (${SP(N(r.ytd)/N(r.lytd)-1)}) · ${esc(r.rep||'')}${r.area?' · '+esc(r.area):''}${r.last_sale?` · last bought ${fmtD(String(r.last_sale).slice(0,10))}`:''}`,
-    amt:'−'+J(drop).replace(MIN,''),facts:[['Customer',tc(r.cn)],['Salesperson',r.rep||'–'],['Type',r.seg],['Area',r.area||'–'],['This year',J(N(r.ytd))],['Last year',J(N(r.lytd))],['Down by',J(drop)],['Last bought',r.last_sale?fmtD(String(r.last_sale).slice(0,10)):'–']],why:storeWhy(r),todo:'Ask the rep what changed. Is the store buying from a competitor, or has an order been lost? Plan a visit or a special.',btn:'See the store',att:goA('sales','stores','ui.decl.q',tc(r.cn))}));
+    ...storeBody(r,drop)}));
   /* 5. products in major decline */
   X.decl.map(x=>({x,drop:N(x.s.ly_rev)-N(x.s.ytd_rev)})).sort((a,b)=>b.drop-a.drop).slice(0,2).forEach(({x,drop})=>it.push({type:'decl',cat:x.s.c,color:COL.blue,score:drop*.8,
-    t:`${shortName(x.s.d)} is down ${P(drop/N(x.s.ly_rev),0)} on last year`,w:[`${J(N(x.s.ytd_rev))} against ${J(N(x.s.ly_rev))}`].concat(whyChips(x.s,x.i).slice(0,2).map(([c,m])=>esc(m))).join(' · '),
-    amt:'−'+J(drop).replace(MIN,''),facts:[['Product',shortName(x.s.d)],['Product ID',x.s.sku],['Category',x.s.c],['This year',J(N(x.s.ytd_rev))],['Last year',J(N(x.s.ly_rev))],['Drop',J(drop)],['Buyers (last year to now)',N(x.s.buyers_ly)+' to '+N(x.s.buyers_ytd)]],why:{h:'Why it is down',pills:whyChips(x.s,x.i).filter(w=>!/^Biggest drop/.test(w[1]))},tab:{h:'Biggest customer drops',rows:(x.s.losers||[]).slice(0,3).map(l=>[tc(l[0]),SJ(N(l[1]))])},todo:'Work out which cause matters most, then decide whether to push it, reprice or let it go.',btn:'See why',att:goA('sales','prod','ui.prod.q',x.s.sku)}));
+    ...prodBody(x.s,x.i,drop)}));
   /* 6. back orders that can ship now */
   const ship=X.bo.filter(l=>l.oh>=l.q&&l.q>0);
   if(ship.length){const v=ship.reduce((a,l)=>a+l.val,0);it.push({type:'bo',color:COL.teal,score:v*.1,t:`${ship.length} back-order line${ship.length===1?'':'s'} can ship now`,
@@ -147,13 +151,20 @@ function modalHtml(a,tk,bs){
   const lines=a.lines?`<h5>${a.lines.title||(a.type==='fix'?'Flagged lines on this order':'Lines sold below cost')}</h5><table class="ltab"><thead><tr>${a.lines.head.map((h,i)=>`<th class="${i?'r':''}">${h}</th>`).join('')}</tr></thead><tbody>${a.lines.rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${i?'r':''}${i===r.length-1&&a.lines.head[i]==='Lost'?' dn':''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'';
   const w=a.why,pill=([c,t])=>`<span class="pill ${c}">${esc(t)}</span>`;
   const why=!w?'':w.pills&&w.pills.length?`<h5>${esc(w.h)}</h5><div class="wpills">${w.pills.map(pill).join('')}</div>`:w.rows&&w.rows.length?`<h5>${esc(w.h)}</h5>${w.summary?`<p class="wsum">${esc(w.summary)}</p>`:''}<div class="irows">${w.rows.map(r=>`<div><span class="il">${esc(r.l)}</span><span class="iv">${esc(r.v)}</span>${r.p?`<span class="pill ${r.p[0]}">${esc(r.p[1])}</span>`:'<span></span>'}</div>`).join('')}</div>`:'';
-  const act=a.ext?`<a class="lnk big" href="${a.ext.href}" target="_blank" rel="noopener">${esc(a.ext.label)} ↗</a><small class="mhint">Opens in Acumatica in a new tab.</small>`:`<button type="button" class="lnk big ghostl" ${a.att}>${({'See why':'Open the full product page','Rep briefs':'Open rep briefs','See the store':'Open the store page','See stock':'Open in Stock','See returns':'Open returns','Look back':'Open in Slipped through'})[a.btn]||a.btn} <span aria-hidden="true">→</span></button><small class="mhint">Opens the full page. This window closes.</small>`;
+  const act=a.noAct?'':a.ext?`<a class="lnk big" href="${a.ext.href}" target="_blank" rel="noopener">${esc(a.ext.label)} ↗</a><small class="mhint">Opens in Acumatica in a new tab.</small>`:`<button type="button" class="lnk big ghostl" ${a.att}>${({'See why':'Open the full product page','Rep briefs':'Open rep briefs','See the store':'Open the store page','See stock':'Open in Stock','See returns':'Open returns','Look back':'Open in Slipped through'})[a.btn]||a.btn} <span aria-hidden="true">→</span></button><small class="mhint">Opens the full page. This window closes.</small>`;
   return`<div class="mback"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(strip(a.t))}" style="--ftc:${a.mcol||TYPE_COL[a.type]}">
    <div class="mhd"><span class="ti">${ico(TYPE_ICO[a.type])}</span><div class="mht"><div class="mtags"><span class="ty">${TYPE_ONE[a.type]}</span>${a.cat?`<span class="cc" style="--cc:${catCol(a.cat)}">${esc(a.cat)}</span>`:''}</div><h3>${a.t}</h3></div><div class="mam"><small>${a.type==='fix'||a.type==='slip'?'At stake':a.type==='ord'?'Order value':'Value'}</small><b class="${hot?'dn':''}">${a.amt}</b></div><button type="button" class="mx" data-mclose="1" aria-label="Close">✕</button></div>
    <div class="mbd"><div class="mcol"><h5>The details</h5>${facts}${lines}${why}${pair}${a.facts?'':`<p class="mtxt">${a.w}</p>`}</div>
     <div class="mcol side"><h5>What to do</h5><p class="mtxt todo">${a.todo||'Have a look and decide the next step.'}</p>
      <h5>Your notes</h5><textarea class="mnote" data-note="${esc(a.id)}" placeholder="Add a note, for example who you spoke to and what was agreed">${esc(note)}</textarea>${act}</div></div>
    ${a.noStat?'':`<div class="mft"><span class="mf">Status</span><div class="mseg">${COLS.map(([k,l,c])=>`<button type="button" data-mstat="${k}" aria-pressed="${st===k}" style="--sc:${c}"><i></i>${l}</button>`).join('')}</div></div>`}</div></div>`;}
+function storeItem(cid,cat){const r=D.cust.find(x=>x.cid===cid&&x.c===cat);if(!r)return null;const drop=Math.max(0,N(r.lytd)-N(r.ytd));return{type:'down',cat:r.c,id:'st|'+cid+'|'+cat,noStat:1,noAct:1,...storeBody(r,drop)};}
+function prodItem(sku){const s=D.skuBy.get(sku);if(!s)return null;const i=stockInfo(s),ly=N(s.ly_rev),drop=ly-N(s.ytd_rev),b=prodBody(s,i,drop);
+  if(drop<0){b.t=`${esc(shortName(s.d))} is up ${P(-drop/(ly||1),0)} on last year`;b.amt='+'+J(-drop);b.why=null;b.todo='Find out what is working and whether stock and pricing can keep it going.';}
+  return{type:'decl',cat:s.c,id:'pd|'+sku,noStat:1,noAct:1,...b};}
+function extraModal(){const k=String(UI.modal||'').split('|');let a=null;
+  if(k[0]==='ord')a=ordItem(k[1]);else if(k[0]==='st')a=storeItem(k[1],k.slice(2).join('|'));else if(k[0]==='pd')a=prodItem(k[1]);
+  return a?modalHtml(a,TICKS(),BSTAT()):'';}
 function catGlance(items,tk){
   const mn=MONTHS[D.curM-1],cs=D.cats.filter(inScope),bs=BSTAT();
   if(UI.bcat===undefined||(UI.bcat!=='All'&&!cs.includes(UI.bcat)))UI.bcat='All';if(UI.btype===undefined)UI.btype='all';
@@ -207,54 +218,4 @@ function repFacts(o){
   const sl=D.slip.filter(r=>r.rep===rep&&cs.has(r.c)&&days0(r.dt)<30&&N(r.gp)<0);f.slipN=sl.length;f.slipLoss=-sl.reduce((a,r)=>a+N(r.gp),0);
   f.pen=D.cr.filter(r=>r.rep===rep&&cs.has(r.c)&&N(r.budgeted_custs)>0&&N(r.penetration_pct)<50);
   return f;
-}
-function briefLines(o,f){
-  const L=[];
-  L.push(`Month to date <b>${J(o.act)}</b> against <b>${J(o.bm)}</b> budget so far (${P(o.pct,0)}). GP ${P(o.gpp)}. ${o.bc?`Buying ${o.ac} of ${o.bc} budgeted customers (${P(o.pen,0)}).`:''}`);
-  if(f.behindCats.length)L.push(`Behind in: ${f.behindCats.map(c=>`<b>${esc(c.c)}</b> ${J(c.act-c.bm)}`).join(', ')}.`);
-  if(f.calls.length)L.push(`Customers to call: ${f.calls.map(r=>`<b>${esc(tc(r.customer_name))}</b> (${esc(r.c)}, ${J(N(r.gap_mtd))})`).join('; ')}.`);
-  if(f.down.length)L.push(`Key and Chain stores down on last year: ${f.down.map(r=>`<b>${esc(tc(r.cn))}</b> (${esc(r.c)}, ${J(N(r.ytd)-N(r.lytd))})`).join('; ')}.`);
-  if(f.ordN)L.push(`<b>${f.ordN}</b> open order${f.ordN===1?'':'s'} to fix before shipping${f.below?`, ${f.below} line${f.below===1?'':'s'} below cost (${J(f.loss)} at stake)`:''}.`);
-  if(f.slipN)L.push(`${f.slipN} line${f.slipN===1?'':'s'} invoiced below cost in the last 30 days (${J(f.slipLoss)} lost).`);
-  if(f.pen.length)L.push(`Thin reach: ${f.pen.slice(0,3).map(r=>`${esc(r.c)} ${P(N(r.penetration_pct)/100,0)} of budgeted customers`).join('; ')}.`);
-  return L;
-}
-const strip=h=>h.replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>');
-function repText(o){const f=repFacts(o);return`${o.rep}: ${scopeName()} brief, ${fmtD(D.max)}\n`+briefLines(o,f).map(l=>'- '+strip(l)).join('\n');}
-function vReps(){
-  if(!D.hasCat)return`<h2>Rep briefs</h2><div class="empty">The budget-pace caches (cat_rep_cache and cat_cust_cache) could not be read, so rep briefs are not available right now. Try Refresh.</div>`;
-  const u=UI.reps,all=repAgg().filter(o=>qmatch(u.q,o.rep,o.areaT)).sort((a,b)=>a.gap-b.gap),behind=all.filter(o=>o.pct!=null&&o.pct<MTDBEHIND),list=u.show==='behind'?behind:all;
-  const early=N(D.meta.wd_elapsed)/N(D.meta.wd_total)<.3;
-  return`<h2>Rep briefs</h2><p class="lead">One short brief per rep for ${esc(scopeName())}: where they are behind, which customers to call, what to fix, in the order that matters. Open a rep to read it, or copy it to send on WhatsApp.</p>
-  ${early?`<div class="call warn"><b>Early in the month.</b> Month-to-date budget is a small number so far, so one order moves a rep a long way either way.</div>`:''}
-  <div class="ctl"><div class="chips">${chip('ui.reps.show','behind','Behind pace',behind.length,u.show)}${chip('ui.reps.show','all','All reps',all.length,u.show)}</div>${search('reps_q',u.q,'Search rep or area')}</div>
-  ${list.length?`<div class="grp">${list.map(o=>{const open=u.exp[o.rep],col=o.pct==null?'grey':o.pct>=.97?'green':o.pct>=MTDBEHIND?'amber':'red',f=open?repFacts(o):null;
-    return`<div class="brief"><div class="rh"><button type="button" class="linkish" data-rexp="${esc(o.rep)}" aria-expanded="${!!open}"><b>${esc(o.rep)}</b></button><span class="pill ${col}">${o.pct==null?'No budget':P(o.pct,0)+' of month-to-date budget'}</span><span class="mut" style="font-size:12px">${esc(o.areaT)} · ${[...o.cats.keys()].map(esc).join(', ')}</span>
-     <span style="margin-left:auto;font-family:var(--head);font-weight:700" class="${o.gap<0?'dn':'up'}">${SJ(o.gap)}</span></div>
-     ${open?`<ul>${briefLines(o,f).map(l=>`<li>${l}</li>`).join('')}</ul><p style="margin:8px 0 0"><button type="button" class="btn sm" data-copyrep="${esc(o.rep)}">Copy brief for WhatsApp</button></p>`:''}</div>`;}).join('')}</div>`:`<div class="empty">${u.show==='behind'?'No rep is behind pace right now.':'No reps match.'}</div>`}`;
-}
-
-/* ===== PENETRATION ===== */
-function vPen(){
-  if(!D.hasCat)return`<h2>Penetration</h2><div class="empty">The penetration caches could not be read right now. Try Refresh.</div>`;
-  const u=UI.pen,cs=new Set(scopeCats());
-  const rr=D.cr.filter(r=>cs.has(r.c)&&N(r.budgeted_custs)>0);const rm=new Map();
-  rr.forEach(r=>{const k=r.rep+'|'+r.c,o=rm.get(k)||rm.set(k,{rep:r.rep,c:r.c,area:new Set(),bc:0,ac:0,act:0,bm:0}).get(k);if(r.area)o.area.add(r.area);o.bc+=N(r.budgeted_custs);o.ac+=N(r.active_custs);o.act+=N(r.actual_mtd);o.bm+=N(r.budget_mtd);});
-  let reach=[...rm.values()].map(o=>({...o,pen:div(o.ac,o.bc),miss:o.bc-o.ac,areaT:[...o.area].join(', ')}));if(u.under)reach=reach.filter(o=>o.pen!=null&&o.pen<.5);
-  const areas=['All',...[...new Set(D.ny.filter(r=>cs.has(r.c)).map(r=>r.area).filter(Boolean))].sort()];
-  const m=new Map();D.ny.filter(r=>cs.has(r.c)&&(u.area==='All'||r.area===u.area)).forEach(r=>{const s=D.skuBy.get(r.inventory_id),d=s?s.d:r.inventory_id;if(!qmatch(u.q,r.inventory_id,d,r.customer_name))return;
-    const o=m.get(r.inventory_id)||m.set(r.inventory_id,{sku:r.inventory_id,d,c:r.c,n:0,pot:0,custs:[]}).get(r.inventory_id);o.n++;o.pot+=N(r.ytd_avg_rev);o.custs.push(r);});
-  const prods=[...m.values()].sort((a,b)=>b.pot-a.pot),shown=UI.all.pen?prods:prods.slice(0,12);
-  return`<h2>Penetration</h2><p class="lead">Two questions: are reps reaching the customers they should, and which usual buyers have not bought a product this month. Both are quick calls to make.</p>
-  <div class="sec" style="margin-top:8px"><h3>Customer reach by rep and category</h3><p class="note" style="margin:0 0 6px">Budgeted customers who have bought this month, against those who should have. Low reach means customers not yet ordered.</p>
-  <div class="ctl"><label><input type="checkbox" data-chk="ui.pen.under" ${u.under?'checked':''}> Under 50% reach only</label></div>
-  ${tbl('penR',[{h:'Rep',v:r=>r.rep,f:r=>esc(r.rep)+`<small>${esc(r.areaT)}</small>`},{h:'Category',v:r=>r.c,f:r=>esc(r.c)},{h:'Budgeted',n:1,v:r=>r.bc,f:r=>r.bc},{h:'Bought',n:1,v:r=>r.ac,f:r=>r.ac},
-   {h:'Not yet',n:1,v:r=>r.miss,f:r=>r.miss>0?`<b>${r.miss}</b>`:'–'},{h:'Reach',n:1,v:r=>r.pen,f:r=>r.pen==null?'–':`<span class="pill ${r.pen>=.7?'green':r.pen>=.5?'amber':'red'}">${P(r.pen,0)}</span>`},
-   {h:'MTD vs budget',n:1,v:r=>div(r.act,r.bm),f:r=>r.bm?`<span class="${r.act<r.bm*MTDBEHIND?'dn':''}">${P(r.act/r.bm,0)}</span>`:'–'}],reach,{si:4,max:12,empty:'No rep and category matches.'})}</div>
-  <div class="sec"><h3>Usual buyers who have not bought it this month</h3><p class="note" style="margin:0 0 6px">Customers who bought the product earlier this year but not yet this month. The J$ is what they normally spend on it in a month.</p>
-  <div class="ctl">${sel('ui.pen.area',areas.map(a=>[a,a==='All'?'All areas':a]),u.area,'Area')}${search('pen_q',u.q,'Search product or customer')}</div>
-  ${prods.length?`${shown.map(p=>{const open=u.exp[p.sku];return`<div class="ord"><button type="button" class="oh" data-pexp="${esc(p.sku)}" aria-expanded="${!!open}"><div><span class="t">${esc(p.d)}</span><small>${esc(p.sku)} · ${esc(p.c)}</small></div>
-    <div class="mut" style="font-size:12.5px">${p.n} customer${p.n===1?'':'s'} to ask</div><div style="text-align:right"><b>${J(p.pot)}</b><small>a month if they order</small></div><div></div></button>
-    ${open?`<div class="ob">${tbl('pen_'+p.sku,[{h:'Customer',v:r=>r.customer_name,f:r=>esc(tc(r.customer_name))+`<small>${esc(r.area||'')}</small>`},{h:'Tier',v:r=>r.tier||'',f:r=>esc(r.tier||'–')},{h:'Usual a month',n:1,v:r=>N(r.ytd_avg_rev),f:r=>J(N(r.ytd_avg_rev))},{h:'Usual cases',n:1,v:r=>N(r.ytd_avg_cases),f:r=>q1(N(r.ytd_avg_cases))},{h:'Last bought',v:r=>r.last_purchase_date||'',f:r=>r.last_purchase_date?fmtD(String(r.last_purchase_date).slice(0,10)):'–'}],p.custs,{si:2,max:10})}</div>`:''}</div>`;}).join('')}
-   ${prods.length>12?`<p><button type="button" class="btn sm" data-all="pen">${UI.all.pen?'Show fewer':`Show all ${prods.length}`}</button></p>`:''}`:`<div class="empty">Nothing to show for this scope.</div>`}</div>`;
 }

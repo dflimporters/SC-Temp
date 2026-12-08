@@ -1,6 +1,6 @@
 /* ===== shell ===== */
 const NAV=[['today','Today'],['orders','Orders'],['sales','Sales'],['stock','Stock'],['margin','Margin & returns']];
-const SEGS={orders:[['open','Open orders']],sales:[['down','Areas & reps'],['stores','Key & Chain stores'],['prod','Products'],['pen','Penetration'],['reps','Rep briefs']],
+const SEGS={orders:[['open','Open orders']],sales:[['down','Areas & reps'],['stores','Key & Chain stores'],['prod','Products'],['pen','Not yet bought'],['reps','Rep briefs']],
   stock:[['low','Low & out of stock'],['slow','Slow movers']],margin:[['gp','GP tracker'],['ret','Returns'],['slip','Slipped through']]};
 const VIEWS={today:vToday,'orders.open':vOrders,'margin.slip':vSlip,'sales.down':vMap,'sales.stores':vStores,'sales.prod':vProd,'sales.pen':vPen,'sales.reps':vReps,'stock.low':vStock,'stock.slow':vSlow,'margin.gp':vGp,'margin.ret':vRet};
 const INPUTS={ord_q:['ord','q'],slip_q:['slip','q'],decl_q:['decl','q'],stock_q:['stock','q'],slow_q:['slow','q'],prod_q:['prod','q'],bo_q:['bo','q'],ret_q:['ret','q'],reps_q:['reps','q'],pen_q:['pen','q']};
@@ -64,8 +64,8 @@ document.addEventListener('click',e=>{
   if(d.go){UI.modal=null;const[t,k]=d.go.split('|');if(d.sp)setPath(d.sp,d.sv);if(d.sp2)setPath(d.sp2,d.sv2);if(d.gocat){S.cat=d.gocat;S.mgr=cmOf(d.gocat)==='No manager'?'All':S.mgr;}jump(t,k);return;}
   if(d.tick){const k=d.tick,t=TICKS();t[k]?delete t[k]:t[k]=1;saveTicks(t);render();return;}
   if(d.info){UI.info[d.info]=!UI.info[d.info];render();return;}
-  if(d.pexp){UI.pen.exp[d.pexp]=!UI.pen.exp[d.pexp];render();return;}
-  if(d.rexp){UI.reps.exp[d.rexp]=!UI.reps.exp[d.rexp];render();return;}
+  if(d.dexp){const k=d.dexp;if(k.startsWith('pen:')){const p=k.slice(4);UI.pen.exp[p]=!UI.pen.exp[p];}else if(k.startsWith('rep:')){const p=k.slice(4);UI.reps.exp[p]=!UI.reps.exp[p];}else{const o=UI.decl.open||(UI.decl.open={});o[k]=!o[k];}render();return;}
+  if(d.reppng){repPng(d.reppng).catch(()=>toast('Could not make the picture. Use Copy as text instead.'));return;}
   if(d.copyrep){const o=repAgg().find(x=>x.rep===d.copyrep);if(o)copyText(repText(o),'Copied. Paste it into WhatsApp.');return;}
   if(d.allcats){S.cat='All';S.mgr='All';saveS();render();window.scrollTo(0,0);return;}
   if(d.allrev){UI.allRev=!UI.allRev;render();return;}

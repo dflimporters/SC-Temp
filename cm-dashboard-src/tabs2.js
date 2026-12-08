@@ -47,25 +47,6 @@ function whyChips(s,i){
   if(!w.length)w.push(['grey','Broad-based: no single cause in the data']);
   return w;
 }
-function vProd(){
-  const u=UI.prod,cs=new Set(scopeCats()),lm=D.lastYm;
-  let rows=D.sku.filter(s=>cs.has(s.c)).map(s=>{const i=stockInfo(s),ly=N(s.ly_rev),ytd=N(s.ytd_rev),m1=skuMon(s,lm),m0=[1,2,3].map(k=>skuMon(s,ymAdd(lm,-k))),mLy=skuMon(s,ymAdd(lm,-12));
-    const prior=m0.reduce((a,r)=>a+N(r&&r.rev),0)/3,last=N(m1&&m1.rev),lyM=N(mLy&&mLy.rev);
-    return{s,i,ly,ytd,d:ytd-ly,pc:ly>0?ytd/ly-1:null,last,prior,lyM,mom:prior>0?last/prior-1:null,moy:lyM>0?last/lyM-1:null,dm:last-prior,gpa:div(N(s.ytd_gp),ytd),gpb:div(N(s.ly_gp),ly)};});
-  rows=rows.filter(r=>qmatch(u.q,r.s.sku,r.s.d,r.s.c));
-  const list=u.mode==='ytd'?rows.filter(r=>u.show==='up'?r.d>0&&r.ly>=S.t.declMin*.4:r.ly>=S.t.declMin&&r.d<0&&-r.d/r.ly>=S.t.decl):rows.filter(r=>r.prior>=S.t.declMin/12&&(u.show==='up'?r.dm>0:r.dm<0&&r.mom<=-S.t.decl));
-  const tot=list.reduce((a,r)=>a+(u.mode==='ytd'?r.d:r.dm),0);
-  return`${info('prd',`Products selling much less than before, and the likeliest reasons. ${esc(scopeName())}.`,`Compares each product's sales with last year (to today) or the last finished month with the 3 months before it. The reason chips read the data for the likeliest causes: stock-outs, fewer buyers, lower volume, price and returns.`)}
-  <div class="ftiles">${ftf(u.show==='up'?COL.green:COL.red,'sales',u.show==='up'?'Products growing':'Products declining',list.length,u.mode==='ytd'?`of ${rows.filter(r=>r.ly>0).length} that sold last year`:'finished month vs prior 3-month average')}
-   ${ftf(tot<0?COL.amber:COL.green,'undo','Total change',SJ(tot),u.mode==='ytd'?'year to date vs last year':ymLabL(lm)+' vs prior 3 months')}</div>
-  <div class="ctl">${search('prod_q',u.q,'Search product or code')}${sel('ui.prod.mode',[['ytd','Year to date vs last year'],['mom','Last month vs prior 3 months']],u.mode,'Compare')}${segi('ui.prod.show',[['down','Declines'],['up','Growth']],u.show)}
-   <details class="fold inl"><summary>Thresholds</summary><div class="ctl" style="margin:6px 0 0">${sel('s.t.decl',[[.05,'5%'],[.10,'10%'],[.20,'20%'],[.30,'30%']],S.t.decl,'Down at least',true)}${sel('s.t.declMin',[[250000,'J$250K'],[500000,'J$500K'],[1000000,'J$1M'],[2500000,'J$2.5M']],S.t.declMin,'On products selling',true)}</div></details></div>
-  ${tbl('prd',[{h:'Product',v:r=>r.s.d,f:r=>`${esc(r.s.d)}<small>${esc(r.s.sku)} · ${esc(r.s.c)}</small>`},
-   ...(u.mode==='ytd'?[{h:'Last year',n:1,v:r=>r.ly,f:r=>J(r.ly)},{h:'This year',n:1,v:r=>r.ytd,f:r=>J(r.ytd)},{h:'Change',n:1,v:r=>r.d,f:r=>`<b class="${cl(r.d)}">${SJ(r.d)}</b>`},{h:'%',n:1,v:r=>r.pc,f:r=>r.pc==null?'New':`<span class="${cl(r.pc)}">${SP(r.pc)}</span>`}]
-    :[{h:'Prior 3-mo avg',n:1,v:r=>r.prior,f:r=>J(r.prior)},{h:ymLab(lm),n:1,v:r=>r.last,f:r=>J(r.last)},{h:'Change',n:1,v:r=>r.dm,f:r=>`<b class="${cl(r.dm)}">${SJ(r.dm)}</b>`},{h:'%',n:1,v:r=>r.mom,f:r=>`<span class="${cl(r.mom)}">${SP(r.mom)}</span>`},{h:'vs '+ymLab(ymAdd(lm,-12)),n:1,v:r=>r.moy,f:r=>r.moy==null?'–':`<span class="${cl(r.moy)}">${SP(r.moy)}</span>`}]),
-   {h:'GP %',n:1,v:r=>r.gpa,f:r=>`${gppHtml(r.gpa,S.t.gpFloor)}<small>${r.gpb==null?'':'LY '+P(r.gpb)}</small>`},{h:'Why',v:r=>0,f:r=>`<div class="why">${whyChips(r.s,r.i).slice(0,4).map(([c,t])=>`<span class="pill ${c}">${esc(t)}</span>`).join('')}</div>`}],list,{si:u.mode==='ytd'?3:3,sd:u.show==='up'?-1:1,max:20,empty:'No products meet the decline test for this scope. Lower the thresholds above to see more.'})}`;
-}
-
 /* ===== RETURNS ===== */
 function vRet(){
   const u=UI.ret,cs=scopeCats(),csS=new Set(cs),ytd=ytdYms(D.curY,D.curM),lytd=ytdYms(D.curY-1,D.curM-1);

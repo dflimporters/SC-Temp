@@ -96,12 +96,11 @@ function vOrders(){
     {h:'Waiting',c:1,v:o=>o.age??-1,f:o=>o.age==null?'–':`<span class="${o.age>=14&&o.st!=='Shipping'?'dn':''}">${o.age}d</span>`},
     {h:'Heads-up',v:o=>(o.below?3:o.low?2:o.ready&&o.st==='Back Order'?1:0),f:o=>o.below?'<span class="pill red">Below cost</span>':o.low?`<span class="pill amber">Under ${P(S.t.gp,0)} GP</span>`:o.ready&&o.st==='Back Order'?'<span class="pill green">Can ship now</span>':''}],
     sel,{si:4,max:25,row:o=>`class="clk" data-open="ord|${esc(o.o)}" tabindex="0"`,empty:'No orders match. Try another status, or clear the search.'});
-  const m=UI.modal&&String(UI.modal).startsWith('ord|')?ordItem(UI.modal.slice(4)):null;
   return`<h2>Open orders</h2><p class="lead">Every order still to ship for ${esc(scopeName())}. Values count only the order lines in your categories. Pick a status, or search for a customer or a product. Tap an order to see what is on it.</p>
   <div class="ftiles ostat">${tiles}</div>
   <div class="ctl">${search('ord_q',u.q,'Search customer, product, order number or rep')}${segi('ui.ord.view',[['ord','By order'],['sku','By product']],u.view)}<span class="fcount">${u.view==='sku'?'':`<b>${sel.length}</b> order${sel.length===1?'':'s'} · ${J(sum(sel))}`}</span></div>
   <div class="otbl">${body}</div>
-  <p class="note">Heads-up: <b>Below cost</b> or <b>under ${P(S.t.gp,0)} GP</b> means a price needs a look before it ships. <b>Can ship now</b> means stock covers every line on a back order. <button type="button" class="btn sm" data-csv="ord">Download CSV</button></p>${m?modalHtml(m,TICKS(),BSTAT()):''}`;
+  <p class="note">Heads-up: <b>Below cost</b> or <b>under ${P(S.t.gp,0)} GP</b> means a price needs a look before it ships. <b>Can ship now</b> means stock covers every line on a back order. <button type="button" class="btn sm" data-csv="ord">Download CSV</button></p>${extraModal()}`;
 }
 
 /* ===== SLIPPED THROUGH ===== */
@@ -129,38 +128,3 @@ function vSlip(){
   <p class="note"><button type="button" class="btn sm" data-csv="slip">Download CSV</button></p>`;
 }
 
-/* ===== DECLINES (customers, areas, reps) ===== */
-function vMap(){UI.decl.sub='map';return vDecl();}
-function vStores(){UI.decl.sub='stores';return vDecl();}
-function vDecl(){
-  const u=UI.decl,per=periodYms(u.per),cats=scopeCats();
-  const cell=(dim,c,k)=>{const a=dimSum(dim,c,k,per.cur),b=dimSum(dim,c,k,per.prev);return{a:a.rev,b:b.rev,d:a.rev-b.rev,pc:b.rev>=50000?a.rev/b.rev-1:null,gpa:a.gp,gpb:b.gp};};
-  const keysOf=(dim)=>{const m=new Map();D.dim.filter(r=>r.dim===dim&&D.catSet.has(r.c)).forEach(r=>m.set(r.k,(m.get(r.k)||0)+(per.cur.includes(r.ym)?N(r.rev):0)));return[...m.entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);};
-  const grid=(dim,label,maxCols)=>{const ks=keysOf(dim).slice(0,maxCols);if(!ks.length||!cats.length)return'<div class="empty">No data.</div>';
-    return`<div class="tbl" style="padding:8px"><table class="heat"><thead><tr><th class="rl">${label}</th>${ks.map(k=>`<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${cats.map(c=>`<tr><td class="rl">${esc(c)}</td>${ks.map(k=>{const x=cell(dim,c,k);return`<td style="${heatColor(x.pc)}" title="${esc(`${c} · ${k}: ${J(x.b)} → ${J(x.a)} (${SJ(x.d)})`)}"><b>${x.pc==null?(x.a>0?'new':'–'):SP(x.pc)}</b><br><small>${x.a||x.b?SJ(x.d):''}</small></td>`;}).join('')}</tr>`).join('')}</tbody></table></div>`;};
-  const spots=[];for(const dim of['area','rep'])for(const c of cats)for(const k of keysOf(dim)){const x=cell(dim,c,k);if(x.b>=200000)spots.push({dim,c,k,...x});}
-  const hot=spots.filter(s=>u.show==='up'?s.d>0:s.d<0).sort((a,b)=>u.show==='up'?b.d-a.d:a.d-b.d).slice(0,10);
-  // customers
-  const bk=u.bucket,fields={ytd:['ytd','lytd'],d90:['d90','ly90'],d30:['d30','ly30']}[bk];
-  let rows=D.cust.filter(r=>cats.includes(r.c)).map(r=>({...r,a:N(r[fields[0]]),b:N(r[fields[1]])}));
-  if(u.seg==='kc')rows=rows.filter(r=>r.seg==='Key'||r.seg==='Chain');else if(u.seg!=='all')rows=rows.filter(r=>r.seg===u.seg);
-  if(u.area!=='All')rows=rows.filter(r=>r.area===u.area);if(u.rep!=='All')rows=rows.filter(r=>r.rep===u.rep);
-  rows=rows.filter(r=>qmatch(u.q,r.cn,r.cid,r.c,r.rep,r.area));
-  if(u.group==='c'){const m=new Map();rows.forEach(r=>{const o=m.get(r.cid)||m.set(r.cid,{...r,c:'All in scope',a:0,b:0,gp_ytd:0,gp_lytd:0,ytd:0,lytd:0,last:null}).get(r.cid);o.a+=r.a;o.b+=r.b;o.ytd+=N(r.ytd);o.lytd+=N(r.lytd);o.gp_ytd+=N(r.gp_ytd);o.gp_lytd+=N(r.gp_lytd);if(!o.last||String(r.last_sale)>o.last)o.last=String(r.last_sale);});rows=[...m.values()].map(o=>({...o,last_sale:o.last}));}
-  rows=rows.map(r=>({...r,d:r.a-r.b,pc:r.b>0?r.a/r.b-1:null,gpa:div(N(r.gp_ytd),N(r.ytd)),gpb:div(N(r.gp_lytd),N(r.lytd)),stopped:r.a<=0&&r.b>0,days:r.last_sale?daysBetween(String(r.last_sale).slice(0,10),D.max):null}));
-  const list=rows.filter(r=>u.status==='stopped'?r.stopped:u.show==='up'?r.d>0:u.show==='both'?r.d!==0:r.d<0);
-  const areas=['All',...new Set(D.cust.map(r=>r.area).filter(Boolean))].sort(),reps=['All',...new Set(D.cust.map(r=>r.rep).filter(Boolean))].sort();
-  const dsum=list.reduce((a,r)=>a+r.d,0);
-  return`${info('decl',`Who is down and who is growing: areas, reps, segments and Key and Chain stores. ${esc(scopeName())}.`,`Areas and reps use finished months so every comparison is like for like: <b>${esc(per.label)}</b>. The store list is day-aligned to today. Each heat-map cell is the change in sales against the same months last year, with the J$ change underneath. Red is down, green is up.`)}
-  <div class="ctl">${u.sub==='map'?segi('ui.decl.dim',[['area','By area'],['rep','By rep'],['seg','By segment']],u.dim)+sel('ui.decl.per',Object.entries(PERS),u.per,'Compare'):''}${sel('ui.decl.show',[['down','Declines'],['up','Growth'],['both','Both']],u.show,'Show')}</div>
-  ${u.sub==='map'?`${hot.length?`<div class="pills" style="margin-bottom:12px"><span class="note" style="margin:0 4px 0 0;align-self:center">Biggest ${u.show==='up'?'gains':'drops'}:</span>${hot.slice(0,4).map(s=>`<span class="pill2" style="--c:${s.d<0?COL.red:COL.green};cursor:default"><span>${esc(s.c)} · ${esc(s.k)}</span><b>${SJ(s.d)}</b><small>${s.pc==null?'new':SP(s.pc)}</small></span>`).join('')}</div>`:''}
-  <div>${grid(u.dim,'Category',u.dim==='area'?10:u.dim==='rep'?14:6)}</div>`:''}
-  ${u.sub==='stores'?`<div class="ftiles">${ftf(COL.red,'sales','Stores shown',list.length,`${rows.length} in this filter`)}
-   ${ftf(dsum<0?COL.amber:COL.green,'undo','Net change',SJ(dsum),`${esc({ytd:'year to date',d90:'last 90 days',d30:'last 30 days'}[bk])} vs last year`)}
-   ${ftf(COL.red,'users','Stopped buying',rows.filter(r=>r.stopped).length,'bought last year, nothing this period','ui.decl.status',u.status==='stopped'?'all':'stopped',u.status==='stopped'?'x':'y')}</div>
-  <div class="ctl">${search('decl_q',u.q,'Search customer')}${sel('ui.decl.seg',[['kc','Key + Chain'],['Key','Key only'],['Chain','Chain only'],['all','All customers (J$100K+)']],u.seg,'Who')}${sel('ui.decl.bucket',[['ytd','Year to date'],['d90','Last 90 days'],['d30','Last 30 days']],u.bucket,'Window')}${sel('ui.decl.area',areas.map(a=>[a,a==='All'?'All areas':a]),u.area,'Area')}${sel('ui.decl.rep',reps.map(a=>[a,a==='All'?'All reps':a]),u.rep,'Rep')}${sel('ui.decl.group',[['cc','Customer × category'],['c','Customer (all in scope)']],u.group,'Rows')}</div>
-  `:''}
-  ${u.sub==='stores'?tbl('decC',[{h:'Customer',v:r=>r.cn,f:r=>`${esc(tc(r.cn))} ${segPill(r.seg)}<small>${esc(r.cid)} · ${esc(r.area)}</small>`},{h:'Category',v:r=>r.c,f:r=>esc(r.c)},{h:'Rep',v:r=>r.rep,f:r=>esc(r.rep)},
-   {h:'This year',n:1,v:r=>r.a,f:r=>J(r.a)},{h:'Last year',n:1,v:r=>r.b,f:r=>J(r.b)},{h:'Change',n:1,v:r=>r.d,f:r=>`<b class="${cl(r.d)}">${SJ(r.d)}</b>`},{h:'%',n:1,v:r=>r.pc,f:r=>r.stopped?'<span class="pill red">Stopped</span>':r.pc==null?'<span class="pill green">New</span>':`<span class="${cl(r.pc)}">${SP(r.pc)}</span>`},
-   {h:'GP %',n:1,t:'Year to date, against last year',v:r=>r.gpa,f:r=>`${gppHtml(r.gpa,S.t.gpFloor)}<small>${r.gpb==null?'':'LY '+P(r.gpb)}</small>`},{h:'Last bought',n:1,v:r=>r.days,f:r=>r.days==null?'–':`${fmtD(String(r.last_sale).slice(0,10))}<small>${r.days}d ago</small>`}],list,{si:5,sd:u.show==='up'?-1:1,max:25}):''}`;
-}
