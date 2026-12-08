@@ -71,6 +71,10 @@ function todayItems(X){
 const TYPE_LAB={fix:'Orders to fix',slip:'Slipped through',out:'Out of stock',down:'Stores down',decl:'Products down',bo:'Back orders',slow:'Slow movers',ret:'Returns',pace:'Behind target'};
 const TYPE_ONE={fix:'Order to fix',slip:'Slipped through',out:'Out of stock',down:'Store down',decl:'Product down',bo:'Back orders',slow:'Slow mover',ret:'Return',pace:'Behind target'};
 const paceCls=r=>r==null?'':r>=.97?'ok':r>=.85?'mid':'low';
+const CATPAL=[COL.blue,COL.purple,COL.teal,COL.amber,COL.green,COL.navy,COL.red];
+const TYPE_ICO={fix:'orders',slip:'undo',out:'stock',down:'users',decl:'sales',bo:'orders',slow:'stock',ret:'undo',pace:'margin'};
+const TYPE_COL={fix:COL.red,slip:COL.amber,out:COL.purple,down:COL.blue,decl:COL.blue,bo:COL.teal,slow:COL.grey,ret:COL.purple,pace:COL.amber};
+const hic=(c,k)=>`<span class="hic" style="--ftc:${c}">${ico(k)}</span>`;
 function catGlance(){
   const mn=MONTHS[D.curM-1];
   const rows=D.cats.filter(inScope).map(c=>{const y=ytdPart([c]),p=projFor([c]),pv=projVal(p,UI.proj.method),el=p.wt?p.we/p.wt:0,done=p.bud?p.mtd/p.bud:null,r2=p.bud&&pv!=null?pv/p.bud:null;
@@ -78,13 +82,13 @@ function catGlance(){
     const lines=D.lines.filter(l=>l.c===c),below=lines.filter(l=>!l.nocost&&!l.zero&&l.p<l.uc).length,low=lines.filter(l=>openFlag(l)&&l.p>=l.uc).length;
     const out=D.sku.filter(s=>s.c===c&&stockInfo(s).out).length,flags=below+low+out;
     return`<button type="button" class="crow" data-cat="${esc(c)}">
-     <div class="cn"><b>${esc(c)}${flags?`<em title="Orders, prices or stock to check">${flags} to check</em>`:''}</b><small>${esc(cmOf(c))}<span class="mo"> · ${J(y.rev)} YTD · GP ${P(y.gpp)}</span></small></div>
+     <div class="cn"><span class="av2" style="--cc:${CATPAL[Math.max(0,D.cats.indexOf(c))%CATPAL.length]}">${esc(c.slice(0,2))}</span><span class="nm"><b>${esc(c)}${flags?`<em title="Orders, prices or stock to check">${flags} to check</em>`:''}</b><small>${esc(cmOf(c))}<span class="mo"> · ${J(y.rev)} YTD · GP ${P(y.gpp)}</span></small></span></div>
      <div class="cm dk"><span>${J(y.rev)}</span><small class="${cl(y.yoy)}">${y.yoy==null?'New':SP(y.yoy)} vs LY</small></div>
      <div class="cm dk"><span>${P(y.gpp)}</span><small class="${cl(dgp)}">${dgp==null?'':PTS(dgp)}</small></div>
-     <div class="cm"><span>${p.bud?J(p.bud):'–'}</span><small class="mo">${mn} target</small></div>
-     <div class="cb"><span>${J(p.mtd)}</span><div class="bt"><i style="width:${Math.min(100,(done||0)*100).toFixed(1)}%"></i><u style="left:${Math.min(100,el*100).toFixed(1)}%"></u></div><small>${done==null?'':P(done,0)+' of target'}</small></div>
-     <div class="cm pcell ${pc}"><span>${r2==null?'–':P(r2,0)}</span><small>${pv==null?'':'on pace for '+J(pv)}</small></div></button>`;}).join('');
-  return`<div class="hcard cats"><header><div><h2>Categories</h2><p>${mn} target and progress, with the year so far. Tap one to focus on it.</p></div>
+     <div class="cm tg"><span>${p.bud?J(p.bud):'–'}</span><small class="mo">${mn} target</small></div>
+     <div class="cb"><span>${J(p.mtd)}</span><div class="bt"><i class="${pc}" style="width:${Math.min(100,(done||0)*100).toFixed(1)}%"></i><u style="left:${Math.min(100,el*100).toFixed(1)}%"></u></div><small>${done==null?'':P(done,0)+' of target'}</small></div>
+     <div class="cm pcell"><span class="pp ${pc}">${r2==null?'–':P(r2,0)}</span><small>${pv==null?'':'on pace for '+J(pv)}</small></div></button>`;}).join('');
+  return`<div class="hcard cats"><header><div class="ht">${hic(COL.blue,'stock')}<div><h2>Categories</h2><p>${mn} target and progress, with the year so far. Tap one to focus on it.</p></div></div>
    <div class="hact">${segi('ui.proj.method',[['pace','Pace'],['seas','Last year']],UI.proj.method)}</div></header>
    <div class="chead"><span>Category</span><span class="dk">Sales YTD</span><span class="dk">GP %</span><span>${mn} target</span><span>${mn} so far</span><span>Pace</span></div>${rows}</div>`;
 }
@@ -94,17 +98,17 @@ function vToday(){
   const types=Object.keys(TYPE_LAB).filter(k=>items.some(x=>x.type===k)),f=UI.todoF&&types.includes(UI.todoF)?UI.todoF:'all';
   const list=items.filter(x=>f==='all'||x.type===f),LIM=5,show=UI.all.todo||f!=='all'?list:list.slice(0,LIM);
   const tabT=(k,l,n)=>`<button type="button" data-set="ui.todoF" data-val="${k}" aria-pressed="${f===k}">${l}<b>${n}</b></button>`;
-  const left=`<div class="hcard todo"><header><div><h2>Do these first</h2><p>Biggest money at stake first. Orders that can still be repriced come before anything else.</p></div></header>
+  const left=`<div class="hcard todo"><header><div class="ht">${hic(COL.red,'orders')}<div><h2>Do these first</h2><p>Biggest money at stake first. Orders that can still be repriced come before anything else.</p></div></div></header>
    <div class="ttabs">${tabT('all','All',items.length)}${types.map(k=>tabT(k,TYPE_LAB[k],items.filter(x=>x.type===k).length)).join('')}</div>
-   ${list.length?show.map(a=>{a.id=a.type+'|'+a.t;const dn=!!tk[a.id],hot=(a.type==='fix'||a.type==='slip')&&a.amt.startsWith('−');return`<div class="trow ${dn?'done':''}"><div class="tb"><div class="tt">${a.t}</div><div class="tw"><span class="ty">${TYPE_ONE[a.type]}</span>${a.w}</div></div>
+   ${list.length?show.map(a=>{a.id=a.type+'|'+a.t;const dn=!!tk[a.id],hot=(a.type==='fix'||a.type==='slip')&&a.amt.startsWith('−');return`<div class="trow ${dn?'done':''}" style="--ftc:${TYPE_COL[a.type]}"><span class="ti">${ico(TYPE_ICO[a.type])}</span><div class="tb"><div class="tt">${a.t}</div><div class="tw"><span class="ty">${TYPE_ONE[a.type]}</span>${a.w}</div></div>
     <span class="amt ${hot?'dn':''}">${a.amt}</span><button type="button" class="lnk" ${a.att}>${a.btn} <span aria-hidden="true">→</span></button><button type="button" class="tick" data-tick="${esc(a.id)}" aria-pressed="${dn}" title="${dn?'Put back on the list':'Mark as done'}" aria-label="${dn?'Put back on the list':'Mark as done'}">${dn?'↺':'✓'}</button></div>`;}).join('')
     :`<div class="empty" style="margin:0 20px 16px">Nothing urgent for ${esc(scopeName())} today. Orders are priced above the floor, nothing important is out of stock and no Key or Chain store has dropped.</div>`}
    ${f==='all'&&list.length>LIM?`<div class="more"><button type="button" class="btn ghost sm" data-all="todo">${UI.all.todo?'Show fewer':`Show ${list.length-LIM} more`}</button></div>`:''}</div>`;
-  return`<div class="kpis hcard">
-   <div class="kpi"><span class="k">${mn} target</span><b>${pr.bud?J(pr.bud):'–'}</b><small>Day ${pr.we} of ${pr.wt} working days</small></div>
-   <div class="kpi"><span class="k">Sales so far</span><b>${J(pr.mtd)}</b><div class="bt"><i style="width:${Math.min(100,(pr.bud?pr.mtd/pr.bud:0)*100).toFixed(1)}%"></i><u style="left:${Math.min(100,el*100).toFixed(1)}%"></u></div><small>${pr.bud?P(pr.mtd/pr.bud,0)+' of target':'no target set'}${pr.ly?' · last year '+J(pr.ly):''}</small></div>
-   <div class="kpi"><span class="k">On pace for</span><b>${pj==null?'–':J(pj)}</b><small class="pcs ${pcl}">${pc==null?'no target set':P(pc,0)+' of target'}${pr.bud&&pj!=null&&pj<pr.bud?' · '+J(pr.bud-pj)+' short':''}</small></div>
-   <div class="kpi"><span class="k">Sales year to date</span><b>${J(y.rev)}</b><small>${y.yoy==null?'':SP(y.yoy,1)+' on last year'}${y.gpp!=null?' · GP '+P(y.gpp)+(y.lgpp!=null?' ('+PTS(y.gpp-y.lgpp)+')':''):''}</small></div></div>
+  return`<div class="ktiles">
+   <div class="kt" style="--ftc:${COL.purple}"><span class="ic">${ico('margin')}</span><span class="l">${mn} target</span><b>${pr.bud?J(pr.bud):'–'}</b><small>Day ${pr.we} of ${pr.wt} working days</small></div>
+   <div class="kt" style="--ftc:${COL.blue}"><span class="ic">${ico('sales')}</span><span class="l">Sales so far</span><b>${J(pr.mtd)}</b><div class="bt"><i style="width:${Math.min(100,(pr.bud?pr.mtd/pr.bud:0)*100).toFixed(1)}%"></i><u style="left:${Math.min(100,el*100).toFixed(1)}%"></u></div><small>${pr.bud?P(pr.mtd/pr.bud,0)+' of target':'no target set'}${pr.ly?' · last year '+J(pr.ly):''}</small></div>
+   <div class="kt" style="--ftc:${pc==null?COL.grey:pc>=.97?COL.green:pc>=.85?COL.amber:COL.red}"><span class="ic">${ico('today')}</span><span class="l">On pace for</span><b>${pj==null?'–':J(pj)}</b><small>${pc==null?'no target set':P(pc,0)+' of target'}${pr.bud&&pj!=null&&pj<pr.bud?' · '+J(pr.bud-pj)+' short':''}</small></div>
+   <div class="kt" style="--ftc:${COL.teal}"><span class="ic">${ico('sales')}</span><span class="l">Sales year to date</span><b>${J(y.rev)}</b><small>${y.yoy==null?'':SP(y.yoy,1)+' on last year'}${y.gpp!=null?' · GP '+P(y.gpp)+(y.lgpp!=null?' ('+PTS(y.gpp-y.lgpp)+')':''):''}</small></div></div>
   <div class="tstack">${catGlance()}${left}</div>`;
 }
 
