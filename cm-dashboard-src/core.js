@@ -63,6 +63,8 @@ async function rest(tbl,q='',pageSize=1000){
   for(let i=0;i<offs.length;i+=5){const part=await Promise.all(offs.slice(i,i+5).map(o=>restPage(tbl,q,o,pageSize,false)));part.forEach(p=>out=out.concat(p.rows));}
   return out;
 }
+/* cmd_open_orders() already limits to open sales-order lines and sorts by order and line, so no filter or order is sent:
+   PostgREST rejects a sort or filter on a column that is not in the select list of a function call (HTTP 400). */
 const OPEN_COLS='order_nbr,order_status,order_date,customer_id,customer_name,inventory_id,line_description,item_class,open_qty,unit_price,unit_cost,qty_on_hand,salesperson,sales_area,latency_days';
 async function loadAll(){
   LOADING=true;ERR=null;render();
@@ -77,7 +79,7 @@ async function loadAll(){
       job('cm','cmd_cm','select=*'),job('month','cmd_month','select=*'),job('dim','cmd_dim_month','select=*'),job('week','cmd_week','select=*'),
       job('cust','cmd_cust','select=*'),job('sku','cmd_sku','select=*'),job('skumr','cmd_sku_month','select=*'),job('slip','cmd_slip','select=*'),
       job('retl','cmd_ret_line','select=*'),job('budget','cmd_budget','select=*'),job('mtd','cmd_mtd','select=*'),
-      rest('rpc/cmd_open_orders',`select=${OPEN_COLS}&order_type=eq.SO&open_qty=gt.0&order_status=in.(${OPEN_ST.map(encodeURIComponent).join(',')})&order=order_nbr.asc,line_nbr.asc`).then(rows=>{R.open=rows;step(`Loading ${++n} of ${tot}…`);})
+      rest('rpc/cmd_open_orders',`select=${OPEN_COLS}`).then(rows=>{R.open=rows;step(`Loading ${++n} of ${tot}…`);})
     ]);
     R.keyc=await rest('customers','select=customer_id,segment&segment=in.(Key,Chain)');
     // budget-pace caches already used by the old dashboard; optional, the page still works without them
