@@ -33,77 +33,79 @@ function todayItems(X){
   /* 1. open orders that would lose money or sit under the floor: always first, because they can still be fixed */
   fixOrders(cs).slice(0,4).forEach(x=>{const w=x.worst,need=w.uc/(1-S.t.gp);it.push({type:'fix',color:x.below.length?COL.red:COL.amber,score:1e12+x.loss*3+x.short,
     t:`${x.o} · ${tc(x.h.cn)} ${x.below.length?'is priced below cost':'is under '+P(S.t.gp,0)+' GP'}`,
-    w:`${esc(x.h.rep)} · ${esc(x.h.st)} · worst line <b>${esc(w.d)}</b>: price ${Jf(w.p)}, cost ${Jf(w.uc)}, GP ${P(w.gpp)}. Needs <b>${Jf(need)}</b> for ${P(S.t.gp,0)}.${x.below.length?` <b>Shipping as keyed loses ${J(x.loss)}.</b>`:''}`,
+    w:`${esc(x.h.rep)} · ${esc(x.h.st)} · ${esc(w.d)}: price ${Jf(w.p)}, cost ${Jf(w.uc)}, GP ${P(w.gpp)} · needs ${Jf(need)} for ${P(S.t.gp,0)}`,
     amt:x.below.length?'−'+J(x.loss).replace(MIN,''):J(x.short)+' short',btn:'Review order',att:goA('orders','fix','ui.ord.q',x.o)});});
   /* 2. slipped through in the last 7 days */
   const byR=new Map();D.slip.filter(r=>cs.has(r.c)&&days0(r.dt)<7&&N(r.gp)<0).forEach(r=>(byR.get(r.ref)||byR.set(r.ref,[]).get(r.ref)).push(r));
   [...byR.entries()].map(([ref,a])=>({ref,a,loss:-a.reduce((x,r)=>x+N(r.gp),0)})).sort((x,y)=>y.loss-x.loss).slice(0,2).forEach(x=>it.push({type:'slip',color:COL.amber,score:x.loss*2,
-    t:`Invoice ${x.ref} went out below cost`,w:`${esc(tc(x.a[0].cn))} · ${esc(x.a[0].rep)} · ${fmtD(String(x.a[0].dt).slice(0,10))}. <b>${J(x.loss)} lost</b> on ${x.a.length} line${x.a.length===1?'':'s'}. Find out how it got through.`,
+    t:`Invoice ${x.ref} went out below cost`,w:`${esc(tc(x.a[0].cn))} · ${esc(x.a[0].rep)} · ${fmtD(String(x.a[0].dt).slice(0,10))} · ${x.a.length} line${x.a.length===1?'':'s'} below cost`,
     amt:'−'+J(x.loss).replace(MIN,''),btn:'Look back',att:goA('orders','slip','ui.slip.q',x.ref)}));
   /* 3. products out of stock that normally sell */
   X.out.map(o=>({o,wkRev:o.i.wk*(o.i.price||0)})).sort((a,b)=>b.wkRev-a.wkRev).slice(0,3).forEach(({o,wkRev})=>it.push({type:'out',color:COL.purple,score:wkRev*4,
-    t:`${o.s.d} is out of stock`,w:`${esc(o.s.c)} · sells about <b>${q1(o.i.wk)} a week</b> (${J(wkRev)} a week).${N(o.s.bo_qty)>0?` ${q1(o.s.bo_qty)} already on back order.`:''} Check when more is due and warn the reps.`,
+    t:`${o.s.d} is out of stock`,w:`${esc(o.s.c)} · sells about ${q1(o.i.wk)} a week (${J(wkRev)})${N(o.s.bo_qty)>0?` · ${q1(o.s.bo_qty)} on back order`:''}`,
     amt:J(wkRev*4)+' a month',btn:'See stock',att:goA('stock','low','ui.stock.q',o.s.sku)}));
   /* 4. Key and Chain stores going backwards */
   keyDown(cs).slice(0,3).forEach(({r,drop})=>it.push({type:'down',color:COL.blue,score:drop,
-    t:`${tc(r.cn)} (${r.seg}) is down in ${r.c}`,w:`<b>${J(N(r.ytd))}</b> this year against ${J(N(r.lytd))} last year (${SP(N(r.ytd)/N(r.lytd)-1)}). ${esc(r.rep||'')} · ${esc(r.area||'')}${r.last_sale?` · last bought ${fmtD(String(r.last_sale).slice(0,10))}`:''}.`,
+    t:`${tc(r.cn)} (${r.seg}) is down in ${r.c}`,w:`${J(N(r.ytd))} this year against ${J(N(r.lytd))} last year (${SP(N(r.ytd)/N(r.lytd)-1)}) · ${esc(r.rep||'')}${r.area?' · '+esc(r.area):''}${r.last_sale?` · last bought ${fmtD(String(r.last_sale).slice(0,10))}`:''}`,
     amt:'−'+J(drop).replace(MIN,''),btn:'See the store',att:goA('sales','stores','ui.decl.q',tc(r.cn))}));
   /* 5. products in major decline */
   X.decl.map(x=>({x,drop:N(x.s.ly_rev)-N(x.s.ytd_rev)})).sort((a,b)=>b.drop-a.drop).slice(0,2).forEach(({x,drop})=>it.push({type:'decl',color:COL.blue,score:drop*.8,
-    t:`${x.s.d} is down ${P(drop/N(x.s.ly_rev),0)} on last year`,w:`${esc(x.s.c)} · ${J(N(x.s.ytd_rev))} against ${J(N(x.s.ly_rev))}. <span class="why">${whyChips(x.s,x.i).slice(0,3).map(([c,m])=>`<span class="pill ${c}">${esc(m)}</span>`).join('')}</span>`,
+    t:`${x.s.d} is down ${P(drop/N(x.s.ly_rev),0)} on last year`,w:[`${esc(x.s.c)} · ${J(N(x.s.ytd_rev))} against ${J(N(x.s.ly_rev))}`].concat(whyChips(x.s,x.i).slice(0,2).map(([c,m])=>esc(m))).join(' · '),
     amt:'−'+J(drop).replace(MIN,''),btn:'See why',att:goA('sales','prod','ui.prod.q',x.s.sku)}));
   /* 6. back orders that can ship now */
   const ship=X.bo.filter(l=>l.oh>=l.q&&l.q>0);
   if(ship.length){const v=ship.reduce((a,l)=>a+l.val,0);it.push({type:'bo',color:COL.teal,score:v*.1,t:`${ship.length} back-order line${ship.length===1?'':'s'} can ship now`,
-    w:`Stock is on hand for <b>${J(v)}</b> of waiting orders. Release them before customers cancel or buy elsewhere.`,amt:J(v),btn:'Open back orders',att:goA('orders','bo')});}
+    w:`Stock is on hand for ${J(v)} of waiting orders`,amt:J(v),btn:'Open back orders',att:goA('orders','bo')});}
   /* 7. slow movers */
   X.slow.slice().sort((a,b)=>b.i.val-a.i.val).slice(0,2).forEach(x=>it.push({type:'slow',color:COL.grey,score:x.i.val*.15,
-    t:`${x.s.d}: ${x.i.days==null?'never sold':'no sale for '+x.i.days+' days'}`,w:`${esc(x.s.c)} · <b>${J(x.i.val)}</b> of stock sitting on the shelf. Run a special, delist it or clear it.`,amt:J(x.i.val),btn:'See stock',att:goA('stock','slow','ui.slow.q',x.s.sku)}));
+    t:`${x.s.d}: ${x.i.days==null?'never sold':'no sale for '+x.i.days+' days'}`,w:`${esc(x.s.c)} · ${J(x.i.val)} of stock sitting on the shelf`,amt:J(x.i.val),btn:'See stock',att:goA('stock','slow','ui.slow.q',x.s.sku)}));
   /* 8. big returns */
   X.retBig.slice().sort((a,b)=>N(a.amt)-N(b.amt)).slice(0,2).forEach(r=>it.push({type:'ret',color:COL.purple,score:Math.abs(N(r.amt))*.5,
-    t:`${J(-N(r.amt))} credit to ${tc(r.cn)}`,w:`${esc(r.d||r.sku)} · ${esc(r.c)} · ${esc(r.rep||'')} · ${fmtD(String(r.dt).slice(0,10))}. Why did it come back, and can it be resold?`,amt:J(-N(r.amt)),btn:'See returns',att:goA('margin','ret','ui.ret.q',r.ref)}));
+    t:`${J(-N(r.amt))} credit to ${tc(r.cn)}`,w:`${esc(r.d||r.sku)} · ${esc(r.c)} · ${esc(r.rep||'')} · ${fmtD(String(r.dt).slice(0,10))}`,amt:J(-N(r.amt)),btn:'See returns',att:goA('margin','ret','ui.ret.q',r.ref)}));
   /* 9. categories heading under budget */
   if(we>=3)scopeCats().forEach(c=>{const p=projFor([c]),pv=projVal(p,UI.proj.method);if(p.bud&&pv!=null&&pv/p.bud<.85)it.push({type:'pace',color:COL.amber,score:(p.bud-pv)*.3,
-    t:`${c} is heading for ${P(pv/p.bud,0)} of ${MONTHS[D.curM-1]} budget`,w:`${J(p.mtd)} so far, ${J(pv)} projected against ${J(p.bud)}. <b>${J(p.bud-pv)}</b> short. See which reps and customers are behind.`,amt:'−'+J(p.bud-pv).replace(MIN,''),btn:'Rep briefs',att:goA('sales','reps',null,null,c)});});
+    t:`${c} is heading for ${P(pv/p.bud,0)} of its ${MONTHS[D.curM-1]} target`,w:`${J(p.mtd)} so far · on pace for ${J(pv)} against a target of ${J(p.bud)}`,amt:'−'+J(p.bud-pv).replace(MIN,''),btn:'Rep briefs',att:goA('sales','reps',null,null,c)});});
   const per={},out=[];it.sort((a,b)=>b.score-a.score).forEach(x=>{per[x.type]=(per[x.type]||0)+1;if(per[x.type]<=(x.type==='fix'?4:3))out.push(x);});
   return out.slice(0,14);
 }
-const TYPE_LAB={fix:'Orders to fix',slip:'Slipped through',out:'Out of stock',down:'Stores down',decl:'Products down',bo:'Back orders',slow:'Slow movers',ret:'Returns',pace:'Behind budget'};
-const TYPE_COL={fix:COL.red,slip:COL.amber,out:COL.purple,down:COL.blue,decl:COL.blue,bo:COL.teal,slow:COL.grey,ret:COL.navy,pace:COL.amber};
+const TYPE_LAB={fix:'Orders to fix',slip:'Slipped through',out:'Out of stock',down:'Stores down',decl:'Products down',bo:'Back orders',slow:'Slow movers',ret:'Returns',pace:'Behind target'};
+const TYPE_ONE={fix:'Order to fix',slip:'Slipped through',out:'Out of stock',down:'Store down',decl:'Product down',bo:'Back orders',slow:'Slow mover',ret:'Return',pace:'Behind target'};
+const paceCls=r=>r==null?'':r>=.97?'ok':r>=.85?'mid':'low';
 function catGlance(){
   const mn=MONTHS[D.curM-1];
   const rows=D.cats.filter(inScope).map(c=>{const y=ytdPart([c]),p=projFor([c]),pv=projVal(p,UI.proj.method),el=p.wt?p.we/p.wt:0,done=p.bud?p.mtd/p.bud:null,r2=p.bud&&pv!=null?pv/p.bud:null;
-    const col=r2==null?COL.grey:r2>=.97?COL.green:r2>=.85?COL.amber:COL.red,dgp=y.gpp!=null&&y.lgpp!=null?y.gpp-y.lgpp:null;
+    const dgp=y.gpp!=null&&y.lgpp!=null?y.gpp-y.lgpp:null,pc=paceCls(r2);
     const lines=D.lines.filter(l=>l.c===c),below=lines.filter(l=>!l.nocost&&!l.zero&&l.p<l.uc).length,low=lines.filter(l=>openFlag(l)&&l.p>=l.uc).length;
     const out=D.sku.filter(s=>s.c===c&&stockInfo(s).out).length,flags=below+low+out;
-    return`<button type="button" class="crow" style="--rc:${col}" data-cat="${esc(c)}"><div class="cn"><b>${esc(c)}</b><small>${esc(cmOf(c))}${flags?` · <b style="color:${COL.red}">${flags} flagged</b>`:''}</small></div>
-     <div class="cm"><span>${J(y.rev)}</span><small class="${cl(y.yoy)}">${y.yoy==null?'New':SP(y.yoy)} vs LY</small></div>
-     <div class="cm"><span>${P(y.gpp)}</span><small class="${cl(dgp)}">${dgp==null?'':PTS(dgp)}</small></div>
-     <div class="cb"><div class="bt"><i style="width:${Math.min(100,(done||0)*100).toFixed(1)}%;background:${col}"></i><u style="left:${Math.min(100,el*100).toFixed(1)}%"></u></div><small><b>${J(p.mtd)}</b> so far · <b style="color:${col}">${r2==null?'–':P(r2,0)}</b></small></div></button>`;}).join('');
-  return`<div class="hcard"><header><div><h2>Categories at a glance</h2><p>Sales and GP year to date, and how ${mn} is tracking against budget. Click one to focus on it.</p></div>
+    return`<button type="button" class="crow" data-cat="${esc(c)}">
+     <div class="cn"><b>${esc(c)}${flags?`<em title="Orders, prices or stock to check">${flags} to check</em>`:''}</b><small>${esc(cmOf(c))}<span class="mo"> · ${J(y.rev)} YTD · GP ${P(y.gpp)}</span></small></div>
+     <div class="cm dk"><span>${J(y.rev)}</span><small class="${cl(y.yoy)}">${y.yoy==null?'New':SP(y.yoy)} vs LY</small></div>
+     <div class="cm dk"><span>${P(y.gpp)}</span><small class="${cl(dgp)}">${dgp==null?'':PTS(dgp)}</small></div>
+     <div class="cm"><span>${p.bud?J(p.bud):'–'}</span><small class="mo">${mn} target</small></div>
+     <div class="cb"><span>${J(p.mtd)}</span><div class="bt"><i style="width:${Math.min(100,(done||0)*100).toFixed(1)}%"></i><u style="left:${Math.min(100,el*100).toFixed(1)}%"></u></div><small>${done==null?'':P(done,0)+' of target'}</small></div>
+     <div class="cm pcell ${pc}"><span>${r2==null?'–':P(r2,0)}</span><small>${pv==null?'':'on pace for '+J(pv)}</small></div></button>`;}).join('');
+  return`<div class="hcard cats"><header><div><h2>Categories</h2><p>${mn} target and progress, with the year so far. Tap one to focus on it.</p></div>
    <div class="hact">${segi('ui.proj.method',[['pace','Pace'],['seas','Last year']],UI.proj.method)}</div></header>
-   <div class="chead"><span>Category</span><span>Sales YTD</span><span>GP %</span><span>${mn} so far</span></div>${rows}</div>`;
+   <div class="chead"><span>Category</span><span class="dk">Sales YTD</span><span class="dk">GP %</span><span>${mn} target</span><span>${mn} so far</span><span>Pace</span></div>${rows}</div>`;
 }
 function vToday(){
   const X=computeExc(),cats=scopeCats(),pr=projFor(cats),pj=projVal(pr,UI.proj.method),mn=MONTHS[D.curM-1],y=X.y,tk=TICKS();
-  const items=todayItems(X),pc=pr.bud&&pj!=null?pj/pr.bud:null,pcol=pc==null?COL.grey:pc>=.97?COL.green:pc>=.85?COL.amber:COL.red;
+  const items=todayItems(X),pc=pr.bud&&pj!=null?pj/pr.bud:null,pcl=paceCls(pc),el=pr.wt?pr.we/pr.wt:0;
   const types=Object.keys(TYPE_LAB).filter(k=>items.some(x=>x.type===k)),f=UI.todoF&&types.includes(UI.todoF)?UI.todoF:'all';
-  const list=items.filter(x=>f==='all'||x.type===f),show=UI.all.todo||f!=='all'?list:list.slice(0,8);
-  const chipT=(k,l,n,c)=>`<button type="button" class="chip" data-set="ui.todoF" data-val="${k}" aria-pressed="${f===k}"><i style="background:${c}"></i>${l} <b>${n}</b></button>`;
-  const left=`<div class="hcard"><header><div><h2>Do these first</h2><p>Ranked by money at stake. Orders that can still be repriced always come first.</p></div></header>
-   <div class="chips tchips">${chipT('all','All',items.length,COL.navy)}${types.map(k=>chipT(k,TYPE_LAB[k],items.filter(x=>x.type===k).length,TYPE_COL[k])).join('')}</div>
-   ${list.length?show.map((a,i)=>{a.id=a.type+'|'+a.t;const dn=!!tk[a.id];return`<div class="row ${dn?'done':''}" style="--ac:${a.color}"><span class="num">${i+1}</span><div class="t">${a.t}</div><div class="w">${a.w}</div>
-    <div class="go"><span class="amt ${a.type==='fix'&&a.amt.startsWith('−')?'dn':''}">${a.amt}</span><button type="button" class="btn pri sm" ${a.att}>${a.btn}</button><button type="button" class="tick" data-tick="${esc(a.id)}" aria-pressed="${dn}">${dn?'↺ Undo':'✓ Done'}</button></div></div>`;}).join('')
+  const list=items.filter(x=>f==='all'||x.type===f),LIM=5,show=UI.all.todo||f!=='all'?list:list.slice(0,LIM);
+  const tabT=(k,l,n)=>`<button type="button" data-set="ui.todoF" data-val="${k}" aria-pressed="${f===k}">${l}<b>${n}</b></button>`;
+  const left=`<div class="hcard todo"><header><div><h2>Do these first</h2><p>Biggest money at stake first. Orders that can still be repriced come before anything else.</p></div></header>
+   <div class="ttabs">${tabT('all','All',items.length)}${types.map(k=>tabT(k,TYPE_LAB[k],items.filter(x=>x.type===k).length)).join('')}</div>
+   ${list.length?show.map(a=>{a.id=a.type+'|'+a.t;const dn=!!tk[a.id],hot=(a.type==='fix'||a.type==='slip')&&a.amt.startsWith('−');return`<div class="trow ${dn?'done':''}"><div class="tb"><div class="tt">${a.t}</div><div class="tw"><span class="ty">${TYPE_ONE[a.type]}</span>${a.w}</div></div>
+    <span class="amt ${hot?'dn':''}">${a.amt}</span><button type="button" class="lnk" ${a.att}>${a.btn} <span aria-hidden="true">→</span></button><button type="button" class="tick" data-tick="${esc(a.id)}" aria-pressed="${dn}" title="${dn?'Put back on the list':'Mark as done'}" aria-label="${dn?'Put back on the list':'Mark as done'}">${dn?'↺':'✓'}</button></div>`;}).join('')
     :`<div class="empty" style="margin:0 20px 16px">Nothing urgent for ${esc(scopeName())} today. Orders are priced above the floor, nothing important is out of stock and no Key or Chain store has dropped.</div>`}
-   ${f==='all'&&list.length>8?`<div style="padding:10px 20px 14px;border-top:1px solid var(--line)"><button type="button" class="btn ghost sm" data-all="todo">${UI.all.todo?'Show fewer':`Show ${list.length-8} more`}</button></div>`:''}</div>`;
-  const st='data-static="1" tabindex="-1"';
-  return`<div class="ftiles big">
-   ${ftile(COL.purple,'margin',`${mn} budget`,pr.bud?J(pr.bud):'–',`day ${pr.we} of ${pr.wt} working days`,st)}
-   ${ftile(COL.blue,'sales','Sales this month',J(pr.mtd),`${pr.bud?P(pr.mtd/pr.bud,0)+' of budget':''}${pr.ly?' · LY same days '+J(pr.ly):''}`,st)}
-   ${ftile(pcol,'today','Projected month-end',pj==null?'–':J(pj),`${pc==null?'no budget':P(pc,0)+' of budget'}${pr.bud&&pj!=null&&pj<pr.bud?' · '+J(pr.bud-pj)+' short':''}${pr.we/pr.wt<.3?' · early in the month':''}`,st)}
-   ${ftile(y.lgpp!=null&&y.gpp<y.lgpp?COL.amber:COL.teal,'margin','GP % year to date',P(y.gpp),y.lgpp==null?'':PTS(y.gpp-y.lgpp)+' vs last year',st)}
-   ${ftile(COL.navy,'sales','Sales year to date',J(y.rev),y.yoy==null?'':SP(y.yoy,1)+' vs last year, same days',st)}</div>
-  <div class="tcols">${left}${catGlance()}</div>`;
+   ${f==='all'&&list.length>LIM?`<div class="more"><button type="button" class="btn ghost sm" data-all="todo">${UI.all.todo?'Show fewer':`Show ${list.length-LIM} more`}</button></div>`:''}</div>`;
+  return`<div class="kpis hcard">
+   <div class="kpi"><span class="k">${mn} target</span><b>${pr.bud?J(pr.bud):'–'}</b><small>Day ${pr.we} of ${pr.wt} working days</small></div>
+   <div class="kpi"><span class="k">Sales so far</span><b>${J(pr.mtd)}</b><div class="bt"><i style="width:${Math.min(100,(pr.bud?pr.mtd/pr.bud:0)*100).toFixed(1)}%"></i><u style="left:${Math.min(100,el*100).toFixed(1)}%"></u></div><small>${pr.bud?P(pr.mtd/pr.bud,0)+' of target':'no target set'}${pr.ly?' · last year '+J(pr.ly):''}</small></div>
+   <div class="kpi"><span class="k">On pace for</span><b>${pj==null?'–':J(pj)}</b><small class="pcs ${pcl}">${pc==null?'no target set':P(pc,0)+' of target'}${pr.bud&&pj!=null&&pj<pr.bud?' · '+J(pr.bud-pj)+' short':''}</small></div>
+   <div class="kpi"><span class="k">Sales year to date</span><b>${J(y.rev)}</b><small>${y.yoy==null?'':SP(y.yoy,1)+' on last year'}${y.gpp!=null?' · GP '+P(y.gpp)+(y.lgpp!=null?' ('+PTS(y.gpp-y.lgpp)+')':''):''}</small></div></div>
+  <div class="tstack">${catGlance()}${left}</div>`;
 }
 
 /* ===== REP BRIEFS ===== */

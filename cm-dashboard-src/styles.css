@@ -303,3 +303,65 @@ button.prow:hover{background:var(--blue-t)}
 .crow{box-shadow:inset 4px 0 0 var(--rc,transparent)}
 .crow .cm span{white-space:nowrap}
 @media (max-width:760px){.crow{grid-template-columns:minmax(0,1fr) 84px 60px}}
+
+/* ===== Today, calmer layout: neutral cards, colour only where something needs attention ===== */
+.kpis.hcard{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:6px 0 16px;padding:0}
+.kpi{padding:18px 22px 16px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:5px;min-width:0}
+.kpi:first-child{border-left:0}
+.kpi .k{font-size:12px;font-weight:600;color:var(--ink3);letter-spacing:.2px}
+.kpi b{font-family:var(--head);font-weight:800;font-size:26px;line-height:1.1;color:var(--navy);font-variant-numeric:tabular-nums}
+.kpi small{font-size:12px;color:var(--ink3);line-height:1.4}
+.kpi .bt{height:5px;margin:3px 0 1px}
+.kpi .bt i{background:var(--blue)}
+.pcs.ok{color:var(--green)}.pcs.mid{color:var(--amber)}.pcs.low{color:var(--red)}
+.tstack{display:block}
+.hcard.cats>header,.hcard.todo>header{padding:18px 22px 12px}
+.hcard.cats>header h2,.hcard.todo>header h2{font-size:15px}
+/* categories table */
+.hcard.cats .chead,.hcard.cats .crow{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,.7fr) minmax(0,.9fr) minmax(0,1.5fr) minmax(0,1.1fr);gap:16px;padding-left:22px;padding-right:22px}
+.hcard.cats .chead{padding-top:8px;padding-bottom:8px;background:#FAFBFD}
+.hcard.cats .crow{box-shadow:none;padding-top:14px;padding-bottom:14px}
+.hcard.cats .crow:hover{background:#F6F8FC}
+.crow .cn b{display:flex;align-items:center;gap:8px;font-size:14px}
+.crow .cn em{font-style:normal;font-family:var(--body);font-weight:600;font-size:11px;color:var(--ink2);background:#EEF1F7;border-radius:999px;padding:1px 8px}
+.crow .mo{display:none}
+.crow .cm span,.crow .cb>span{font-family:var(--head);font-weight:700;font-size:13.5px;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.crow .cm small{margin-top:2px}
+.crow .cb{display:flex;flex-direction:column;gap:5px}
+.crow .cb .bt{height:5px}.crow .cb .bt i{background:var(--blue)}.crow .cb small{margin:0}
+.crow .pcell span{font-size:15px}
+.crow .pcell.ok span{color:var(--green)}.crow .pcell.mid span{color:var(--amber)}.crow .pcell.low span{color:var(--red)}
+.crow .pcell small{color:var(--ink3)}
+.bt u{background:var(--ink3);opacity:.7}
+/* to-do list */
+.ttabs{display:flex;flex-wrap:wrap;gap:2px 22px;padding:0 22px;border-bottom:1px solid var(--line)}
+.ttabs button{all:unset;cursor:pointer;padding:8px 0 10px;font-size:12.5px;font-weight:600;color:var(--ink3);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.ttabs button b{margin-left:6px;font-weight:600;color:var(--ink3);font-variant-numeric:tabular-nums}
+.ttabs button:hover{color:var(--ink)}
+.ttabs button[aria-pressed=true]{color:var(--navy);border-bottom-color:var(--navy)}
+.ttabs button:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:3px}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) auto auto 28px;gap:4px 20px;align-items:center;padding:14px 22px;border-top:1px solid var(--line)}
+.ttabs+.trow{border-top:0}
+.trow .tt{font-family:var(--head);font-weight:700;font-size:14px;color:var(--ink);min-width:0}
+.trow .tw{margin-top:3px;font-size:12.5px;color:var(--ink3);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.trow .tw .ty{color:var(--ink2);font-weight:600;margin-right:8px}
+.trow .tw .ty:after{content:"";display:inline-block;width:3px;height:3px;border-radius:50%;background:var(--ink3);margin-left:8px;vertical-align:middle}
+.trow .amt{font-family:var(--head);font-weight:700;font-size:14px;color:var(--ink2);white-space:nowrap;text-align:right;min-width:84px;font-variant-numeric:tabular-nums}
+.trow .amt.dn{color:var(--red)}
+.trow .lnk{all:unset;cursor:pointer;font-size:13px;font-weight:600;color:var(--blue);white-space:nowrap;padding:4px 0}
+.trow .lnk:hover{text-decoration:underline}.trow .lnk:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:3px}
+.trow .tick{all:unset;cursor:pointer;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;color:var(--ink3);border:1px solid var(--line);opacity:.0;transition:opacity .12s}
+.trow:hover .tick,.trow .tick:focus-visible,.trow.done .tick{opacity:1}
+.trow .tick:hover{color:var(--green);border-color:var(--green)}
+.trow.done{opacity:.5}.trow.done .tt{text-decoration:line-through}
+.hcard.todo .more{padding:12px 22px 16px;border-top:1px solid var(--line)}
+.ptabs .ct{background:#DCE2EE;color:var(--ink2)}
+@media (hover:none){.trow .tick{opacity:.8}}
+@media (max-width:1000px){.kpis.hcard{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi:nth-child(3){border-left:0}.kpi:nth-child(n+3){border-top:1px solid var(--line)}
+ .hcard.cats .chead .dk,.hcard.cats .crow .dk{display:none}
+ .hcard.cats .chead,.hcard.cats .crow{grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) minmax(0,1.3fr) minmax(0,.9fr)}.crow .mo{display:inline}}
+@media (max-width:760px){
+ .trow{grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:14px 16px}.trow .tb{grid-column:1/-1}.trow .amt{text-align:left;min-width:0;grid-row:2}.trow .lnk{grid-row:2;justify-self:end}.trow .tick{display:none}
+ .hcard.cats .chead{display:none}
+ .hcard.cats .crow{grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;padding:14px 16px}.hcard.cats .crow .cn{grid-column:1/-1}.hcard.cats .crow .cb{grid-column:1}.hcard.cats .crow .cm:nth-of-type(n){display:block}.hcard.cats .crow .cm.dk{display:none}
+ .kpi{padding:14px 16px}.kpi b{font-size:22px}.ttabs{padding:0 16px}.hcard.cats>header,.hcard.todo>header{padding:16px 16px 10px}}
