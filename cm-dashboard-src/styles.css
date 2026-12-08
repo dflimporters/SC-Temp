@@ -559,3 +559,23 @@ button.prow:hover{background:var(--blue-t)}
 .fcount{margin-left:auto;font-size:12.5px;color:var(--ink3)}.fcount b{color:var(--ink)}
 .fclear{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--blue)}.fclear:hover{text-decoration:underline}
 @media (max-width:640px){.fbar{padding-left:14px;padding-right:14px}.dd{flex:1 1 100%}.ddb{min-width:0;width:100%}.fcount{margin-left:0}}
+
+/* pop-up: who/what row, lines table, reasons */
+.facts>div.who{background:color-mix(in srgb,var(--ftc) 8%,#fff)}
+.facts>div.who dt{color:color-mix(in srgb,var(--ftc) 85%,#1A2340);font-weight:700}
+.facts>div.who dd{color:color-mix(in srgb,var(--ftc) 85%,#1A2340);font-size:14px}
+.facts dt{font-weight:600}
+.ltw{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+.ltab{width:100%;border-collapse:collapse;font-size:12.5px}
+.ltab th{font-family:var(--head);font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--ink3);text-align:left;padding:8px 10px;background:#FAFBFD;border-bottom:1px solid var(--line);white-space:nowrap}
+.ltab td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}.ltab tr:last-child td{border-bottom:0}
+.ltab th.r,.ltab td.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.ltab td.dn{color:var(--red);font-weight:700}
+.why{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.why li{display:flex;gap:10px;font-size:13px;line-height:1.45;color:var(--ink)}
+.why li i{flex:none;width:9px;height:9px;border-radius:50%;margin-top:6px}
+.mini{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.mini>div{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12.5px}.mini>div:last-child{border:0}
+.mini span{min-width:0}.mini b{font-family:var(--head);white-space:nowrap}
+a.lnk.big{all:unset;box-sizing:border-box;cursor:pointer;display:block;margin-top:12px;text-align:center;background:var(--blue);color:#fff;border-radius:11px;padding:11px 14px;font-family:var(--head);font-weight:700;font-size:13.5px}
+.lnk.big.ghostl{background:var(--blue-t);color:var(--blue)}
+.ltab td:first-child{min-width:170px}
