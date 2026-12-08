@@ -34,37 +34,37 @@ function todayItems(X){
   fixOrders(cs).slice(0,4).forEach(x=>{const w=x.worst,need=w.uc/(1-S.t.gp);it.push({type:'fix',cat:w.c,color:x.below.length?COL.red:COL.amber,score:1e12+x.loss*3+x.short,
     t:`${x.o} · ${tc(x.h.cn)} ${x.below.length?'is priced below cost':'is under '+P(S.t.gp,0)+' GP'}`,
     w:`${esc(x.h.rep)} · ${esc(x.h.st)} · ${esc(w.d)}: price ${Jf(w.p)}, cost ${Jf(w.uc)}, GP ${P(w.gpp)} · needs ${Jf(need)} for ${P(S.t.gp,0)}`,
-    amt:x.below.length?'−'+J(x.loss).replace(MIN,''):J(x.short)+' short',btn:'Review order',att:goA('orders','fix','ui.ord.q',x.o)});});
+    amt:x.below.length?'−'+J(x.loss).replace(MIN,''):J(x.short)+' short',facts:[['Customer',tc(x.h.cn)],['Salesperson',x.h.rep],['Order status',x.h.st],['Worst line',w.d],['Selling price',Jf(w.p)],['Cost',Jf(w.uc)],['GP on that line',P(w.gpp)],['Price needed for '+P(S.t.gp,0)+' GP',Jf(need)],['Lost if shipped as keyed',x.below.length?J(x.loss):'Nothing']],todo:'Fix the price before this ships. Ring the rep, agree a new price (or a different line), and update the order in Acumatica.',btn:'Review order',att:goA('orders','fix','ui.ord.q',x.o)});});
   /* 2. slipped through in the last 7 days */
   const byR=new Map();D.slip.filter(r=>cs.has(r.c)&&days0(r.dt)<7&&N(r.gp)<0).forEach(r=>(byR.get(r.ref)||byR.set(r.ref,[]).get(r.ref)).push(r));
   [...byR.entries()].map(([ref,a])=>({ref,a,loss:-a.reduce((x,r)=>x+N(r.gp),0)})).sort((x,y)=>y.loss-x.loss).slice(0,2).forEach(x=>it.push({type:'slip',cat:x.a[0].c,color:COL.amber,score:x.loss*2,
     t:`Invoice ${x.ref} went out below cost`,w:`${esc(tc(x.a[0].cn))} · ${esc(x.a[0].rep)} · ${fmtD(String(x.a[0].dt).slice(0,10))} · ${x.a.length} line${x.a.length===1?'':'s'} below cost`,
-    amt:'−'+J(x.loss).replace(MIN,''),btn:'Look back',att:goA('orders','slip','ui.slip.q',x.ref)}));
+    amt:'−'+J(x.loss).replace(MIN,''),facts:[['Invoice',x.ref],['Customer',tc(x.a[0].cn)],['Salesperson',x.a[0].rep],['Date',fmtD(String(x.a[0].dt).slice(0,10))],['Lines below cost',x.a.length],['Lost',J(x.loss)]],todo:'Find out how it got through: wrong price, missed approval or a cost change? Then fix the cause with the rep.',btn:'Look back',att:goA('orders','slip','ui.slip.q',x.ref)}));
   /* 3. products out of stock that normally sell */
   X.out.map(o=>({o,wkRev:o.i.wk*(o.i.price||0)})).sort((a,b)=>b.wkRev-a.wkRev).slice(0,3).forEach(({o,wkRev})=>it.push({type:'out',cat:o.s.c,color:COL.purple,score:wkRev*4,
     t:`${o.s.d} is out of stock`,w:`Sells about ${q1(o.i.wk)} a week (${J(wkRev)})${N(o.s.bo_qty)>0?` · ${q1(o.s.bo_qty)} on back order`:''}`,
-    amt:J(wkRev*4)+' a month',btn:'See stock',att:goA('stock','low','ui.stock.q',o.s.sku)}));
+    amt:J(wkRev*4)+' a month',facts:[['Product',o.s.d],['Category',o.s.c],['Sells about',q1(o.i.wk)+' a week'],['Worth',J(wkRev)+' a week'],['On back order',q1(o.s.bo_qty||0)]],todo:'Check when more is due and warn the reps so they stop promising it. Look for a substitute.',btn:'See stock',att:goA('stock','low','ui.stock.q',o.s.sku)}));
   /* 4. Key and Chain stores going backwards */
   keyDown(cs).slice(0,3).forEach(({r,drop})=>it.push({type:'down',cat:r.c,color:COL.blue,score:drop,
     t:`${tc(r.cn)} (${r.seg}) is down in ${r.c}`,w:`${J(N(r.ytd))} this year against ${J(N(r.lytd))} last year (${SP(N(r.ytd)/N(r.lytd)-1)}) · ${esc(r.rep||'')}${r.area?' · '+esc(r.area):''}${r.last_sale?` · last bought ${fmtD(String(r.last_sale).slice(0,10))}`:''}`,
-    amt:'−'+J(drop).replace(MIN,''),btn:'See the store',att:goA('sales','stores','ui.decl.q',tc(r.cn))}));
+    amt:'−'+J(drop).replace(MIN,''),facts:[['Customer',tc(r.cn)],['Type',r.seg],['Category',r.c],['This year',J(N(r.ytd))],['Last year',J(N(r.lytd))],['Salesperson',r.rep||'–'],['Area',r.area||'–'],['Last bought',r.last_sale?fmtD(String(r.last_sale).slice(0,10)):'–']],todo:'Ask the rep what changed. Is the store buying from a competitor, or has an order been lost? Plan a visit or a special.',btn:'See the store',att:goA('sales','stores','ui.decl.q',tc(r.cn))}));
   /* 5. products in major decline */
   X.decl.map(x=>({x,drop:N(x.s.ly_rev)-N(x.s.ytd_rev)})).sort((a,b)=>b.drop-a.drop).slice(0,2).forEach(({x,drop})=>it.push({type:'decl',cat:x.s.c,color:COL.blue,score:drop*.8,
     t:`${x.s.d} is down ${P(drop/N(x.s.ly_rev),0)} on last year`,w:[`${J(N(x.s.ytd_rev))} against ${J(N(x.s.ly_rev))}`].concat(whyChips(x.s,x.i).slice(0,2).map(([c,m])=>esc(m))).join(' · '),
-    amt:'−'+J(drop).replace(MIN,''),btn:'See why',att:goA('sales','prod','ui.prod.q',x.s.sku)}));
+    amt:'−'+J(drop).replace(MIN,''),facts:[['Product',x.s.d],['Category',x.s.c],['This year',J(N(x.s.ytd_rev))],['Last year',J(N(x.s.ly_rev))],['Drop',J(drop)]],todo:'Work out why: fewer buyers, lower volume or a price change. Then decide whether to push, reprice or let it go.',btn:'See why',att:goA('sales','prod','ui.prod.q',x.s.sku)}));
   /* 6. back orders that can ship now */
   const ship=X.bo.filter(l=>l.oh>=l.q&&l.q>0);
   if(ship.length){const v=ship.reduce((a,l)=>a+l.val,0);it.push({type:'bo',color:COL.teal,score:v*.1,t:`${ship.length} back-order line${ship.length===1?'':'s'} can ship now`,
-    w:`Stock is on hand for ${J(v)} of waiting orders`,amt:J(v),btn:'Open back orders',att:goA('orders','bo')});}
+    w:`Stock is on hand for ${J(v)} of waiting orders`,amt:J(v),facts:[['Lines that can ship',ship.length],['Value waiting',J(v)]],todo:'Release these now. Stock is here, and customers may cancel or buy elsewhere if they wait.',btn:'Open back orders',att:goA('orders','bo')});}
   /* 7. slow movers */
   X.slow.slice().sort((a,b)=>b.i.val-a.i.val).slice(0,2).forEach(x=>it.push({type:'slow',cat:x.s.c,color:COL.grey,score:x.i.val*.15,
-    t:`${x.s.d}: ${x.i.days==null?'never sold':'no sale for '+x.i.days+' days'}`,w:`${J(x.i.val)} of stock sitting on the shelf`,amt:J(x.i.val),btn:'See stock',att:goA('stock','slow','ui.slow.q',x.s.sku)}));
+    t:`${x.s.d}: ${x.i.days==null?'never sold':'no sale for '+x.i.days+' days'}`,w:`${J(x.i.val)} of stock sitting on the shelf`,amt:J(x.i.val),facts:[['Product',x.s.d],['Category',x.s.c],['Stock value',J(x.i.val)],['Days since last sale',x.i.days==null?'Never sold':x.i.days]],todo:'Run a special, move it to a customer who buys it, or delist it so the stock does not sit.',btn:'See stock',att:goA('stock','slow','ui.slow.q',x.s.sku)}));
   /* 8. big returns */
   X.retBig.slice().sort((a,b)=>N(a.amt)-N(b.amt)).slice(0,2).forEach(r=>it.push({type:'ret',cat:r.c,color:COL.purple,score:Math.abs(N(r.amt))*.5,
-    t:`${J(-N(r.amt))} credit to ${tc(r.cn)}`,w:`${esc(r.d||r.sku)} · ${esc(r.rep||'')} · ${fmtD(String(r.dt).slice(0,10))}`,amt:J(-N(r.amt)),btn:'See returns',att:goA('margin','ret','ui.ret.q',r.ref)}));
+    t:`${J(-N(r.amt))} credit to ${tc(r.cn)}`,w:`${esc(r.d||r.sku)} · ${esc(r.rep||'')} · ${fmtD(String(r.dt).slice(0,10))}`,amt:J(-N(r.amt)),facts:[['Customer',tc(r.cn)],['Product',r.d||r.sku],['Category',r.c],['Salesperson',r.rep||'–'],['Date',fmtD(String(r.dt).slice(0,10))],['Credit',J(-N(r.amt))]],todo:'Find out why it came back and whether it can be resold. Log the reason so it does not repeat.',btn:'See returns',att:goA('margin','ret','ui.ret.q',r.ref)}));
   /* 9. categories heading under budget */
   if(we>=3)scopeCats().forEach(c=>{const p=projFor([c]),pv=projVal(p,UI.proj.method);if(p.bud&&pv!=null&&pv/p.bud<.85)it.push({type:'pace',cat:c,color:COL.amber,score:(p.bud-pv)*.3,
-    t:`${c} is heading for ${P(pv/p.bud,0)} of its ${MONTHS[D.curM-1]} target`,w:`${J(p.mtd)} so far · on pace for ${J(pv)} against a target of ${J(p.bud)}`,amt:'−'+J(p.bud-pv).replace(MIN,''),btn:'Rep briefs',att:goA('sales','reps',null,null,c)});});
+    t:`${c} is heading for ${P(pv/p.bud,0)} of its ${MONTHS[D.curM-1]} target`,w:`${J(p.mtd)} so far · on pace for ${J(pv)} against a target of ${J(p.bud)}`,amt:'−'+J(p.bud-pv).replace(MIN,''),facts:[['Category',c],['So far',J(p.mtd)],['On pace for',J(pv)],['Target',J(p.bud)],['Short by',J(p.bud-pv)]],todo:'See which reps and customers are behind in this category and set a plan to close the gap.',btn:'Rep briefs',att:goA('sales','reps',null,null,c)});});
   const per={},out=[];it.sort((a,b)=>b.score-a.score).forEach(x=>{per[x.type]=(per[x.type]||0)+1;if(per[x.type]<=(x.type==='fix'?4:3))out.push(x);});
   return out.slice(0,14);
 }
@@ -76,43 +76,71 @@ const TYPE_ICO={fix:'orders',slip:'undo',out:'stock',down:'users',decl:'sales',b
 const TYPE_COL={fix:COL.red,slip:COL.amber,out:COL.purple,down:COL.blue,decl:COL.blue,bo:COL.teal,slow:COL.grey,ret:COL.purple,pace:COL.amber};
 const catCol=c=>CATPAL[Math.max(0,D.cats.indexOf(c))%CATPAL.length];
 const hic=(c,k)=>`<span class="hic" style="--ftc:${c}">${ico(k)}</span>`;
-function catGlance(){
-  const mn=MONTHS[D.curM-1];
-  const rows=D.cats.filter(inScope).map(c=>{const y=ytdPart([c]),p=projFor([c]),pv=projVal(p,UI.proj.method),el=p.wt?p.we/p.wt:0,done=p.bud?p.mtd/p.bud:null,r2=p.bud&&pv!=null?pv/p.bud:null;
-    const dgp=y.gpp!=null&&y.lgpp!=null?y.gpp-y.lgpp:null,pc=paceCls(r2);
-    const lines=D.lines.filter(l=>l.c===c),below=lines.filter(l=>!l.nocost&&!l.zero&&l.p<l.uc).length,low=lines.filter(l=>openFlag(l)&&l.p>=l.uc).length;
-    const out=D.sku.filter(s=>s.c===c&&stockInfo(s).out).length,flags=below+low+out;
-    return`<button type="button" class="crow" data-cat="${esc(c)}">
-     <div class="cn"><span class="av2" style="--cc:${catCol(c)}">${esc(c.slice(0,2))}</span><span class="nm"><b>${esc(c)}${flags?`<em title="Orders, prices or stock to check">${flags} to check</em>`:''}</b><small>${esc(cmOf(c))}<span class="mo"> · ${J(y.rev)} YTD · GP ${P(y.gpp)}</span></small></span></div>
-     <div class="cm dk"><span>${J(y.rev)}</span><small class="${cl(y.yoy)}">${y.yoy==null?'New':SP(y.yoy)} vs LY</small></div>
-     <div class="cm dk"><span>${P(y.gpp)}</span><small class="${cl(dgp)}">${dgp==null?'':PTS(dgp)}</small></div>
-     <div class="cm tg"><span>${p.bud?J(p.bud):'–'}</span><small class="mo">${mn} target</small></div>
-     <div class="cb"><span>${J(p.mtd)}</span><div class="bt"><i class="${pc}" style="width:${Math.min(100,(done||0)*100).toFixed(1)}%"></i><u style="left:${Math.min(100,el*100).toFixed(1)}%"></u></div><small>${done==null?'':P(done,0)+' of target'}</small></div>
-     <div class="cm pcell"><span class="pp ${pc}">${r2==null?'–':P(r2,0)}</span><small>${pv==null?'':'on pace for '+J(pv)}</small></div></button>`;}).join('');
-  return`<div class="hcard cats"><header><div class="ht">${hic(COL.blue,'stock')}<div><h2>Categories</h2><p>${mn} target and progress, with the year so far. Tap one to focus on it.</p></div></div>
+const ring=(done,el,col,sz)=>{const r=40,C=2*Math.PI*r,p=Math.min(1,done||0),a=el*2*Math.PI-Math.PI/2,x1=50+Math.cos(a)*32,y1=50+Math.sin(a)*32,x2=50+Math.cos(a)*48,y2=50+Math.sin(a)*48;
+ return`<svg class="ring" viewBox="0 0 100 100" width="${sz}" height="${sz}" aria-hidden="true"><circle cx="50" cy="50" r="${r}" fill="none" stroke="#E6EBF5" stroke-width="10"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(C*p).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/><line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#1A2340" stroke-width="2.5" stroke-linecap="round"/><text x="50" y="${sz>60?57:56}" text-anchor="middle" font-family="Montserrat,sans-serif" font-weight="800" font-size="${sz>60?21:24}" fill="#1A2340">${done==null?'–':P(done,0)}</text></svg>`;};
+const pcol=pc=>pc==='ok'?COL.green:pc==='mid'?COL.amber:pc==='low'?COL.red:COL.grey;
+const catStats=c=>{const y=ytdPart([c]),p=projFor([c]),pv=projVal(p,UI.proj.method),el=p.wt?p.we/p.wt:0,done=p.bud?p.mtd/p.bud:null,r2=p.bud&&pv!=null?pv/p.bud:null;return{y,p,pv,el,done,r2,pc:paceCls(r2),dgp:y.gpp!=null&&y.lgpp!=null?y.gpp-y.lgpp:null};};
+const typeCounts=mine=>{const m={};mine.forEach(a=>m[a.type]=(m[a.type]||0)+1);return Object.entries(m);};
+const icard=(a,tk,sc)=>{a.id=a.type+'|'+a.t;const dn=!!tk[a.id],hot=(a.type==='fix'||a.type==='slip')&&a.amt.startsWith('−');return`<div class="icard ${dn?'done':''}" style="--ftc:${TYPE_COL[a.type]}"><div class="ic1"><span class="ti">${ico(TYPE_ICO[a.type])}</span><span class="ty">${TYPE_ONE[a.type]}</span>${sc&&a.cat?`<span class="cc" style="--cc:${catCol(a.cat)}">${esc(a.cat)}</span>`:''}<span class="amt ${hot?'dn':''}">${a.amt}</span></div><div class="tt">${a.t}</div><p class="iw">${a.w}</p><div class="iact"><button type="button" class="lnk" ${a.att}>${a.btn} <span aria-hidden="true">→</span></button><button type="button" class="dn2" data-tick="${esc(a.id)}" aria-pressed="${dn}">${dn?'↺ Put back':'✓ Done'}</button></div></div>`;};
+const pickOpen=(cs,items)=>{if(UI.openCat===undefined)UI.openCat=(cs.map(c=>[c,items.filter(a=>a.cat===c).length]).sort((a,b)=>b[1]-a[1])[0]||[])[0]||null;};
+const BKEY=()=>`cmd.board.${D.max}`,NKEY=()=>`cmd.notes.${D.max}`;
+const BSTAT=()=>{try{return JSON.parse(localStorage.getItem(BKEY())||'{}');}catch(e){return{};}};
+const NOTES=()=>{try{return JSON.parse(localStorage.getItem(NKEY())||'{}');}catch(e){return{};}};
+const statOf=(a,tk,bs)=>tk[a.id]?'done':(bs[a.id]==='prog'?'prog':'todo');
+function setStat(id,s){const bs=BSTAT(),tk=TICKS();if(s==='todo')delete bs[id];else bs[id]=s;if(s==='done')tk[id]=1;else delete tk[id];try{localStorage.setItem(BKEY(),JSON.stringify(bs));}catch(e){}saveTicks(tk);}
+function saveNote(id,v){const n=NOTES();if(v)n[id]=v;else delete n[id];try{localStorage.setItem(NKEY(),JSON.stringify(n));}catch(e){}}
+const COLS=[['todo','To review',COL.amber],['prog','In progress',COL.blue],['done','Done',COL.green]];
+const bcard=(a,st)=>{const hot=(a.type==='fix'||a.type==='slip')&&a.amt.startsWith('−');return`<div class="bcard ${st}" draggable="true" data-drag="${esc(a.id)}" data-open="${esc(a.id)}" style="--ftc:${TYPE_COL[a.type]}" tabindex="0" role="button" aria-label="${esc(TYPE_ONE[a.type])}: open details">
+  <div class="bc1"><span class="ti">${ico(TYPE_ICO[a.type])}</span><span class="ty">${TYPE_ONE[a.type]}</span><span class="amt ${hot?'dn':''}">${a.amt}</span></div>
+  <div class="tt">${a.t}</div>
+  <div class="bc2">${a.cat?`<span class="cc" style="--cc:${catCol(a.cat)}">${esc(a.cat)}</span>`:'<span class="cc" style="--cc:#6B7894">All categories</span>'}<span class="grip" aria-hidden="true">⋮⋮</span></div></div>`;};
+function modalHtml(a,tk,bs){
+  const st=statOf(a,tk,bs),note=NOTES()[a.id]||'',hot=(a.type==='fix'||a.type==='slip')&&a.amt.startsWith('−');
+  return`<div class="mback" data-mclose="1"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(a.t)}" style="--ftc:${TYPE_COL[a.type]}" onclick="event.stopPropagation()">
+   <div class="mhd"><span class="ti">${ico(TYPE_ICO[a.type])}</span><div class="mht"><div class="mtags"><span class="ty">${TYPE_ONE[a.type]}</span>${a.cat?`<span class="cc" style="--cc:${catCol(a.cat)}">${esc(a.cat)}</span>`:''}</div><h3>${a.t}</h3></div><div class="mam"><small>${a.type==='fix'||a.type==='slip'?'At stake':'Value'}</small><b class="${hot?'dn':''}">${a.amt}</b></div><button type="button" class="mx" data-mclose="1" aria-label="Close">✕</button></div>
+   <div class="mbd"><div class="mcol"><h5>What's happening</h5><p class="mtxt">${a.w}</p>
+     ${a.facts?`<dl class="facts">${a.facts.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(String(v))}</dd></div>`).join('')}</dl>`:''}</div>
+    <div class="mcol side"><h5>What to do</h5><p class="mtxt todo">${a.todo||'Have a look and decide the next step.'}</p>
+     <h5>Your notes</h5><textarea class="mnote" data-note="${esc(a.id)}" placeholder="Add a note, for example who you spoke to and what was agreed">${esc(note)}</textarea>
+     <button type="button" class="lnk big" ${a.att}>${a.btn} <span aria-hidden="true">→</span></button><small class="mhint">Opens the full detail. This window closes.</small></div></div>
+   <div class="mft"><span class="mf">Status</span><div class="mseg">${COLS.map(([k,l,c])=>`<button type="button" data-mstat="${k}" aria-pressed="${st===k}" style="--sc:${c}"><i></i>${l}</button>`).join('')}</div></div></div></div>`;}
+function catGlance(items,tk){
+  const mn=MONTHS[D.curM-1],cs=D.cats.filter(inScope),bs=BSTAT();
+  if(UI.bcat===undefined||(UI.bcat!=='All'&&!cs.includes(UI.bcat)))UI.bcat='All';if(UI.btype===undefined)UI.btype='all';
+  const cols=cs.length<=1?1:cs.length===2?2:cs.length===4?2:3;
+  const inView=items.filter(a=>!a.cat||cs.includes(a.cat));inView.forEach(a=>a.id=a.type+'|'+a.t);
+  const open=a=>statOf(a,tk,bs)!=='done';
+  const cards=cs.map(c=>{const k=catStats(c),mine=inView.filter(a=>a.cat===c),left=mine.filter(open).length,sel=UI.bcat===c,col=pcol(k.pc);
+    return`<button type="button" class="ccard ${sel?'sel':''}" style="--cc:${catCol(c)}" data-bcat="${esc(c)}" aria-pressed="${sel}">
+     <span class="cch"><span class="av2">${esc(c.slice(0,2))}</span><span class="nm"><b>${esc(c)}</b><small>${esc(cmOf(c))}</small></span><span class="rv ${left?'':'ok'}">${left?left+' to review':'All clear'}</span></span>
+     <span class="ccb">${ring(k.done,k.el,col,104)}<span class="ccs"><span><small>${mn} target</small><b class="tg">${k.p.bud?J(k.p.bud):'–'}</b></span><span><small>So far</small><b>${J(k.p.mtd)}</b></span><span><small>On pace for</small><b style="color:${col}">${k.pv==null?'–':J(k.pv)}</b></span></span></span>
+     <span class="ccf"><span>Year <b>${J(k.y.rev)}</b> <em class="${cl(k.y.yoy)}">${k.y.yoy==null?'New':SP(k.y.yoy)}</em></span><span>GP <b>${P(k.y.gpp)}</b></span></span></button>`;}).join('');
+  const typesIn=Object.keys(TYPE_LAB).filter(t=>inView.some(a=>a.type===t));
+  const base=inView.filter(a=>UI.bcat==='All'||a.cat===UI.bcat);
+  const shown=base.filter(a=>UI.btype==='all'||a.type===UI.btype);
+  const optB=(attr,col,text,n,sel)=>`<button type="button" class="ddo ${sel?'on':''}" ${attr} role="option" aria-selected="${sel}"><i style="background:${col}"></i><span>${text}</span><b>${n}</b><em>${sel?'✓':''}</em></button>`;
+  const ddW=(key,label,val,opts)=>`<div class="dd ${UI.dd===key?'open':''}"><button type="button" class="ddb" data-dd="${key}" aria-haspopup="listbox" aria-expanded="${UI.dd===key}"><span class="ddl">${label}</span><span class="ddv">${val}</span><i aria-hidden="true">▾</i></button>${UI.dd===key?`<div class="ddm" role="listbox">${opts}</div>`:''}</div>`;
+  const filtered=UI.bcat!=='All'||UI.btype!=='all';
+  const catVal=UI.bcat==='All'?'All categories':`<s style="background:${catCol(UI.bcat)}"></s>${esc(UI.bcat)}`,typeVal=UI.btype==='all'?'All types':`<s style="background:${TYPE_COL[UI.btype]}"></s>${TYPE_LAB[UI.btype]}`;
+  const fbar=`<div class="fbar">${cs.length>1?ddW('cat','Category',catVal,optB('data-bcat="All"','#8A95B0','All categories',inView.length,UI.bcat==='All')+cs.map(c=>optB(`data-bcat="${esc(c)}"`,catCol(c),esc(c),inView.filter(a=>a.cat===c).length,UI.bcat===c)).join('')):''}
+   ${ddW('type','Type',typeVal,optB('data-btype="all"','#8A95B0','All types',base.length,UI.btype==='all')+typesIn.map(t=>optB(`data-btype="${t}"`,TYPE_COL[t],TYPE_LAB[t],base.filter(a=>a.type===t).length,UI.btype===t)).join(''))}
+   <span class="fcount">Showing <b>${shown.length}</b> of ${inView.length}</span>${filtered?'<button type="button" class="fclear" data-fclear="1">Clear filters</button>':''}</div>`;
+  const board=COLS.map(([k,l,c])=>{const list=shown.filter(a=>statOf(a,tk,bs)===k);return`<section class="bcol ${k}" style="--sc:${c}" data-col="${k}"><header><i></i><b>${l}</b><span>${list.length}</span></header><div class="bbody">${list.map(a=>bcard(a,k)).join('')||`<div class="bempty">${k==='todo'?'Nothing waiting. Nice.':k==='prog'?'Drag a card here when you start on it':'Drag a card here when it is done'}</div>`}</div></section>`;}).join('');
+  const m=UI.modal&&inView.find(a=>a.id===UI.modal);
+  return`<div class="hcard cats flat"><header><div class="ht">${hic(COL.blue,'stock')}<div><h2>Categories</h2><p>${mn} progress against target. Tap a category to show only its items on the board below.</p></div></div>
    <div class="hact"><span class="plab">Pace based on</span>${segi('ui.proj.method',[['pace','Month to date'],['seas','Last year']],UI.proj.method)}</div></header>
-   <div class="chead"><span>Category</span><span class="dk">Sales YTD</span><span class="dk">GP %</span><span>${mn} target</span><span>${mn} so far</span><span>Pace</span></div>${rows}</div>`;
+   <div class="cgal c${cols}" style="--cols:${cols}">${cards}</div></div>
+  <div class="hcard board"><header><div class="ht">${hic(COL.red,'orders')}<div><h2>Review board</h2><p>Drag a card across as you work on it, or open it to see everything you need. Done items clear tomorrow.</p></div></div></header>${fbar}<div class="bgrid">${board}</div></div>${m?modalHtml(m,tk,bs):''}`;
 }
 function vToday(){
   const X=computeExc(),cats=scopeCats(),pr=projFor(cats),pj=projVal(pr,UI.proj.method),mn=MONTHS[D.curM-1],y=X.y,tk=TICKS();
-  const items=todayItems(X),pc=pr.bud&&pj!=null?pj/pr.bud:null,pcl=paceCls(pc),el=pr.wt?pr.we/pr.wt:0;
-  const types=Object.keys(TYPE_LAB).filter(k=>items.some(x=>x.type===k)),f=UI.todoF&&types.includes(UI.todoF)?UI.todoF:'all';
-  const scoped=S.cat!=='All'||S.mgr!=='All';
-  const list=items.filter(x=>f==='all'||x.type===f),LIM=5,show=UI.all.todo||f!=='all'?list:list.slice(0,LIM);
-  const tabT=(k,l,n)=>`<button type="button" data-set="ui.todoF" data-val="${k}" aria-pressed="${f===k}">${l}<b>${n}</b></button>`;
-  const left=`<div class="hcard todo"><header><div class="ht">${hic(COL.red,'orders')}<div><h2>Needs reviewing${scoped?` <span class="scp" style="--cc:${S.cat!=='All'?catCol(S.cat):COL.blue}">${esc(scopeName())}</span>`:''}</h2><p>${scoped?`Only ${esc(scopeName())}. `:''}Biggest money at stake first. Orders that can still be repriced come before anything else.</p></div></div></header>
-   <div class="ttabs">${tabT('all','All',items.length)}${types.map(k=>tabT(k,TYPE_LAB[k],items.filter(x=>x.type===k).length)).join('')}</div>
-   ${list.length?show.map(a=>{a.id=a.type+'|'+a.t;const dn=!!tk[a.id],hot=(a.type==='fix'||a.type==='slip')&&a.amt.startsWith('−');return`<div class="trow ${dn?'done':''}" style="--ftc:${TYPE_COL[a.type]}"><span class="ti">${ico(TYPE_ICO[a.type])}</span><div class="tb"><div class="tt">${a.t}</div><div class="tw"><span class="ty">${TYPE_ONE[a.type]}</span>${a.cat?`<span class="cc" style="--cc:${catCol(a.cat)}">${esc(a.cat)}</span>`:''}${a.w}</div></div>
-    <span class="amt ${hot?'dn':''}">${a.amt}</span><button type="button" class="lnk" ${a.att}>${a.btn} <span aria-hidden="true">→</span></button><button type="button" class="tick" data-tick="${esc(a.id)}" aria-pressed="${dn}" title="${dn?'Put back on the list':'Mark as done'}" aria-label="${dn?'Put back on the list':'Mark as done'}">${dn?'↺':'✓'}</button></div>`;}).join('')
-    :`<div class="empty" style="margin:0 20px 16px">Nothing urgent for ${esc(scopeName())} today. Orders are priced above the floor, nothing important is out of stock and no Key or Chain store has dropped.</div>`}
-   ${f==='all'&&list.length>LIM?`<div class="more"><button type="button" class="btn ghost sm" data-all="todo">${UI.all.todo?'Show fewer':`Show ${list.length-LIM} more`}</button></div>`:''}</div>`;
-  const banner=scoped?`<div class="scopebar" style="--cc:${S.cat!=='All'?catCol(S.cat):COL.blue}"><span class="av2">${S.cat!=='All'?esc(S.cat.slice(0,2)):'●'}</span><span>Showing <b>${esc(scopeName())}</b> only${S.cat!=='All'&&cmOf(S.cat)?' · '+esc(cmOf(S.cat)):''}. The figures and everything below are for this selection.</span><button type="button" class="btn ghost sm" data-allcats="1">Show all categories</button></div>`:'';
-  return`${banner}<div class="ktiles">
+  const items=todayItems(X),pc=pr.bud&&pj!=null?pj/pr.bud:null,el=pr.wt?pr.we/pr.wt:0;
+  return`<div class="ktiles">
    <div class="kt" style="--ftc:${COL.purple}"><span class="ic">${ico('margin')}</span><span class="l">${mn} target</span><b>${pr.bud?J(pr.bud):'–'}</b><small>Day ${pr.we} of ${pr.wt} working days</small></div>
    <div class="kt" style="--ftc:${COL.blue}"><span class="ic">${ico('sales')}</span><span class="l">Sales so far</span><b>${J(pr.mtd)}</b><div class="bt"><i style="width:${Math.min(100,(pr.bud?pr.mtd/pr.bud:0)*100).toFixed(1)}%"></i><u style="left:${Math.min(100,el*100).toFixed(1)}%"></u></div><small>${pr.bud?P(pr.mtd/pr.bud,0)+' of target':'no target set'}${pr.ly?' · last year '+J(pr.ly):''}</small></div>
    <div class="kt" style="--ftc:${pc==null?COL.grey:pc>=.97?COL.green:pc>=.85?COL.amber:COL.red}"><span class="ic">${ico('today')}</span><span class="l">On pace for</span><b>${pj==null?'–':J(pj)}</b><small>${pc==null?'no target set':P(pc,0)+' of target'}${pr.bud&&pj!=null&&pj<pr.bud?' · '+J(pr.bud-pj)+' short':''}</small></div>
    <div class="kt" style="--ftc:${COL.teal}"><span class="ic">${ico('sales')}</span><span class="l">Sales year to date</span><b>${J(y.rev)}</b><small>${y.yoy==null?'':SP(y.yoy,1)+' on last year'}${y.gpp!=null?' · GP '+P(y.gpp)+(y.lgpp!=null?' ('+PTS(y.gpp-y.lgpp)+')':''):''}</small></div></div>
-  <div class="tstack">${catGlance()}${left}</div>`;
+  <div class="tstack">${catGlance(items,tk)}</div>`;
 }
 
 /* ===== REP BRIEFS ===== */

@@ -49,16 +49,26 @@ function jump(tab,seg){S.tab=tab;if(seg)S.seg[tab]=seg;saveS();render();window.s
 /* ===== events ===== */
 let inT=null;
 document.addEventListener('click',e=>{
+  if(UI.dd&&!e.target.closest('.dd')){UI.dd=null;render();return;}
+  const oc=e.target.closest('[data-open]');if(oc&&!e.target.closest('button')){UI.modal=oc.dataset.open;render();return;}
   const b=e.target.closest('button,[data-tab]');if(!b)return;const d=b.dataset;
+  if(d.mclose){UI.modal=null;render();return;}
+  if(d.mstat){setStat(UI.modal,d.mstat);render();return;}
+  if(d.dd){UI.dd=UI.dd===d.dd?null:d.dd;render();return;}
+  if(d.fclear){UI.bcat='All';UI.btype='all';render();return;}
+  if(d.bcat){UI.bcat=UI.bcat===d.bcat&&d.bcat!=='All'&&!UI.dd?'All':d.bcat;UI.dd=null;render();return;}
+  if(d.btype){UI.btype=d.btype;UI.dd=null;render();return;}
   if(d.tab){jump(d.tab);return;}
   if(d.seg){const[t,k]=d.seg.split('|');jump(t,k);return;}
-  if(d.go){const[t,k]=d.go.split('|');if(d.sp)setPath(d.sp,d.sv);if(d.sp2)setPath(d.sp2,d.sv2);if(d.gocat){S.cat=d.gocat;S.mgr=cmOf(d.gocat)==='No manager'?'All':S.mgr;}jump(t,k);return;}
+  if(d.go){UI.modal=null;const[t,k]=d.go.split('|');if(d.sp)setPath(d.sp,d.sv);if(d.sp2)setPath(d.sp2,d.sv2);if(d.gocat){S.cat=d.gocat;S.mgr=cmOf(d.gocat)==='No manager'?'All':S.mgr;}jump(t,k);return;}
   if(d.tick){const k=d.tick,t=TICKS();t[k]?delete t[k]:t[k]=1;saveTicks(t);render();return;}
   if(d.info){UI.info[d.info]=!UI.info[d.info];render();return;}
   if(d.pexp){UI.pen.exp[d.pexp]=!UI.pen.exp[d.pexp];render();return;}
   if(d.rexp){UI.reps.exp[d.rexp]=!UI.reps.exp[d.rexp];render();return;}
   if(d.copyrep){const o=repAgg().find(x=>x.rep===d.copyrep);if(o)copyText(repText(o),'Copied. Paste it into WhatsApp.');return;}
   if(d.allcats){S.cat='All';S.mgr='All';saveS();render();window.scrollTo(0,0);return;}
+  if(d.allrev){UI.allRev=!UI.allRev;render();return;}
+  if(d.xcat){UI.openCat=d.xcat;render();return;}
   if(d.cat){S.cat=d.cat;S.mgr=cmOf(d.cat)==='No manager'?'All':S.mgr;saveS();render();window.scrollTo(0,0);return;}
   if(d.reload){loadAll();return;}
   if(d.sort){const[id,i]=d.sort.split('|'),s=UI.sort[id];UI.sort[id]={i:+i,d:s&&s.i===+i?-s.d:(b.closest('th').classList.contains('n')?-1:1)};render();return;}
@@ -119,3 +129,12 @@ document.addEventListener('keydown',e=>{
   if(e.key==='/'&&!/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement||{}).tagName||'')){e.preventDefault();const g=$('#gq');g&&g.focus();return;}
   if(e.target.id==='gq'){if(e.key==='Enter')pickQ(0);else if(e.key==='Escape'){hideQ();e.target.blur();}}});
 document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('.qrow');if(r){pickQ(+r.dataset.qi);return;}if(!e.target.closest('.search'))hideQ();},true);
+
+document.addEventListener('mousedown',e=>{if(e.target.classList&&e.target.classList.contains('mback')){UI.modal=null;render();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(UI.dd||UI.modal)){UI.dd=null;UI.modal=null;render();}else if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.bcard')){e.preventDefault();UI.modal=e.target.dataset.open;render();}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.note)saveNote(t.dataset.note,t.value);});
+document.addEventListener('dragstart',e=>{const c=e.target.closest&&e.target.closest('[data-drag]');if(!c)return;e.dataTransfer.setData('text/plain',c.dataset.drag);e.dataTransfer.effectAllowed='move';setTimeout(()=>c.classList.add('drag'),0);});
+document.addEventListener('dragend',()=>document.querySelectorAll('.drag,.over').forEach(n=>n.classList.remove('drag','over')));
+document.addEventListener('dragover',e=>{const col=e.target.closest&&e.target.closest('[data-col]');if(col){e.preventDefault();col.classList.add('over');}});
+document.addEventListener('dragleave',e=>{const col=e.target.closest&&e.target.closest('[data-col]');if(col&&!col.contains(e.relatedTarget))col.classList.remove('over');});
+document.addEventListener('drop',e=>{const col=e.target.closest&&e.target.closest('[data-col]');if(!col)return;e.preventDefault();const id=e.dataTransfer.getData('text/plain');if(id){setStat(id,col.dataset.col);render();}});
