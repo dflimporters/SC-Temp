@@ -111,7 +111,7 @@ function todayItems(X){
   return out.slice(0,30);
 }
 const TYPE_LAB={fix:'Orders to fix',slip:'Slipped through',out:'Out of stock',down:'Stores down',decl:'Products down',bo:'Back orders',slow:'Slow movers',ret:'Returns',pace:'Behind target'};
-const TYPE_ONE={ord:'Open order',fix:'Order to fix',slip:'Slipped through',out:'Out of stock',down:'Store down',decl:'Product down',bo:'Back orders',slow:'Slow mover',ret:'Return',pace:'Behind target'};
+const TYPE_ONE={ord:'Open order',area:'Sales',fix:'Order to fix',slip:'Slipped through',out:'Out of stock',down:'Store down',decl:'Product down',bo:'Back orders',slow:'Slow mover',ret:'Return',pace:'Behind target'};
 const paceCls=r=>r==null?'':r>=.97?'ok':r>=.85?'mid':'low';
 const CATPAL=[COL.blue,COL.purple,COL.teal,COL.amber,COL.green,'#C0446B','#3F4FB5','#4B6584','#8B5A2B'];
 let _cc=null,_ccKey='';
@@ -119,7 +119,7 @@ function catColors(){const key=D.cats.join('|');if(_cc&&_ccKey===key)return _cc;
   D.cats.forEach((c,i)=>{const mg=cmOf(c),mine=by.get(mg)||by.set(mg,[]).get(mg),used=new Set(mine);[D.cats[i-1],D.cats[i-2]].forEach(n=>{if(n&&m.has(n))used.add(m.get(n));});
     const pick=CATPAL.find(p=>!used.has(p))||CATPAL.find(p=>!mine.includes(p))||CATPAL[i%CATPAL.length];m.set(c,pick);mine.push(pick);});
   _cc=m;_ccKey=key;return m;}
-const TYPE_ICO={ord:'orders',fix:'orders',slip:'undo',out:'stock',down:'users',decl:'sales',bo:'orders',slow:'stock',ret:'undo',pace:'margin'};
+const TYPE_ICO={ord:'orders',area:'sales',fix:'orders',slip:'undo',out:'stock',down:'users',decl:'sales',bo:'orders',slow:'stock',ret:'undo',pace:'margin'};
 const TYPE_COL={fix:COL.red,slip:COL.amber,out:COL.purple,down:COL.blue,decl:COL.blue,bo:COL.teal,slow:COL.grey,ret:COL.purple,pace:COL.amber};
 const catCol=c=>catColors().get(c)||COL.grey;
 const hic=(c,k)=>`<span class="hic" style="--ftc:${c}">${ico(k)}</span>`;
@@ -146,9 +146,9 @@ function modalHtml(a,tk,bs){
   const st=statOf(a,tk,bs),note=NOTES()[a.id]||'',hot=(a.type==='fix'||a.type==='slip')&&a.amt.startsWith('−');
   const tab=t=>t&&t.rows&&t.rows.length?`<div class="mrank"><h5>${esc(t.h)}</h5>${t.rows.map(([k,v],i)=>`<div><em>${i+1}</em><span>${esc(k)}</span><b class="dn">${esc(v)}</b></div>`).join('')}</div>`:'';
   const pair=(a.tab&&a.tab.rows&&a.tab.rows.length&&a.tab2&&a.tab2.rows&&a.tab2.rows.length)?`<div class="mpair">${tab(a.tab)}${tab(a.tab2)}</div>`:tab(a.tab)+tab(a.tab2);
-  const who=['fix','slip','down','ord'].includes(a.type);
+  const who=['fix','slip','down','ord','area'].includes(a.type);
   const facts=a.facts?`<dl class="facts">${a.facts.map(([k,v],i)=>`<div class="${i<2&&who?'who':''}"><dt>${esc(k)}</dt><dd>${esc(String(v))}</dd></div>`).join('')}</dl>`:'';
-  const lines=a.lines?`<h5>${a.lines.title||(a.type==='fix'?'Flagged lines on this order':'Lines sold below cost')}</h5><table class="ltab"><thead><tr>${a.lines.head.map((h,i)=>`<th class="${i?'r':''}">${h}</th>`).join('')}</tr></thead><tbody>${a.lines.rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${i?'r':''}${i===r.length-1&&a.lines.head[i]==='Lost'?' dn':''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'';
+  const lines=a.lines?`<h5>${a.lines.title||(a.type==='fix'?'Flagged lines on this order':'Lines sold below cost')}</h5><table class="ltab ${a.lines.cls||''}"><thead><tr>${a.lines.head.map((h,i)=>`<th class="${i?'r':''}">${h}</th>`).join('')}</tr></thead><tbody>${a.lines.rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${i?'r':''}${i===r.length-1&&a.lines.head[i]==='Lost'?' dn':''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'';
   const w=a.why,pill=([c,t])=>`<span class="pill ${c}">${esc(t)}</span>`;
   const why=!w?'':w.pills&&w.pills.length?`<h5>${esc(w.h)}</h5><div class="wpills">${w.pills.map(pill).join('')}</div>`:w.rows&&w.rows.length?`<h5>${esc(w.h)}</h5>${w.summary?`<p class="wsum">${esc(w.summary)}</p>`:''}<div class="irows">${w.rows.map(r=>`<div><span class="il">${esc(r.l)}</span><span class="iv">${esc(r.v)}</span>${r.p?`<span class="pill ${r.p[0]}">${esc(r.p[1])}</span>`:'<span></span>'}</div>`).join('')}</div>`:'';
   const act=a.noAct?'':a.ext?`<a class="lnk big" href="${a.ext.href}" target="_blank" rel="noopener">${esc(a.ext.label)} ↗</a><small class="mhint">Opens in Acumatica in a new tab.</small>`:`<button type="button" class="lnk big ghostl" ${a.att}>${({'See why':'Open the full product page','Rep briefs':'Open rep briefs','See the store':'Open the store page','See stock':'Open in Stock','See returns':'Open returns','Look back':'Open in Slipped through'})[a.btn]||a.btn} <span aria-hidden="true">→</span></button><small class="mhint">Opens the full page. This window closes.</small>`;
@@ -163,7 +163,7 @@ function prodItem(sku){const s=D.skuBy.get(sku);if(!s)return null;const i=stockI
   if(drop<0){b.t=`${esc(shortName(s.d))} is up ${P(-drop/(ly||1),0)} on last year`;b.amt='+'+J(-drop);b.why=null;b.todo='Find out what is working and whether stock and pricing can keep it going.';}
   return{type:'decl',cat:s.c,id:'pd|'+sku,noStat:1,noAct:1,...b};}
 function extraModal(){const k=String(UI.modal||'').split('|');let a=null;
-  if(k[0]==='ord')a=ordItem(k[1]);else if(k[0]==='st')a=storeItem(k[1],k.slice(2).join('|'));else if(k[0]==='pd')a=prodItem(k[1]);
+  if(k[0]==='ord')a=ordItem(k[1]);else if(k[0]==='st')a=storeItem(k[1],k.slice(2).join('|'));else if(k[0]==='pd')a=prodItem(k[1]);else if(k[0]==='ar')a=areaItem(k[1],k.slice(2).join('|'));else if(k[0]==='rp')return repModal(k.slice(1).join('|'));
   return a?modalHtml(a,TICKS(),BSTAT()):'';}
 function catGlance(items,tk){
   const mn=MONTHS[D.curM-1],cs=D.cats.filter(inScope),bs=BSTAT();
