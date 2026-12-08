@@ -419,3 +419,13 @@ button.prow:hover{background:var(--blue-t)}
 .crow .tg .mo{display:none}
 @media (max-width:1000px){.crow .tg small.mo{display:block;margin-top:2px}.crow .tg{display:flex;flex-direction:column}}
 @media (max-width:760px){.trow .amt{justify-self:start}}
+
+/* scope banner, category chips, toggle label */
+.scopebar{--cc:var(--blue);display:flex;align-items:center;gap:12px;margin:6px 0 4px;padding:10px 14px;border-radius:var(--r);background:color-mix(in srgb,var(--cc) 10%,#fff);border:1px solid color-mix(in srgb,var(--cc) 30%,#fff);color:var(--ink);font-size:13px;flex-wrap:wrap}
+.scopebar .av2{width:28px;height:28px;font-size:10px;background:var(--cc);box-shadow:0 0 0 3px color-mix(in srgb,var(--cc) 18%,#fff)}
+.scopebar>span:nth-child(2){flex:1 1 280px;min-width:0}
+.scopebar b{font-family:var(--head)}
+.scopebar+.ktiles{margin-top:10px}
+.scp{display:inline-block;vertical-align:middle;margin-left:8px;font-family:var(--head);font-size:11px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;border-radius:999px;padding:3px 11px;background:var(--cc);color:#fff}
+.trow .tw .cc{display:inline-block;font-family:var(--head);font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;border-radius:999px;padding:2px 9px;margin-right:8px;border:1px solid color-mix(in srgb,var(--cc) 45%,#fff);color:var(--cc);background:#fff}
+.plab{font-size:12px;color:var(--ink3);font-weight:600}
