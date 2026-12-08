@@ -66,28 +66,6 @@ function vProd(){
    {h:'GP %',n:1,v:r=>r.gpa,f:r=>`${gppHtml(r.gpa,S.t.gpFloor)}<small>${r.gpb==null?'':'LY '+P(r.gpb)}</small>`},{h:'Why',v:r=>0,f:r=>`<div class="why">${whyChips(r.s,r.i).slice(0,4).map(([c,t])=>`<span class="pill ${c}">${esc(t)}</span>`).join('')}</div>`}],list,{si:u.mode==='ytd'?3:3,sd:u.show==='up'?-1:1,max:20,empty:'No products meet the decline test for this scope. Lower the thresholds above to see more.'})}`;
 }
 
-/* ===== BACK ORDERS AND OPEN ORDERS ===== */
-function vBo(){
-  const u=UI.bo,cs=new Set(scopeCats()),all=D.lines.filter(l=>cs.has(l.c)),sts=['all',...OPEN_ST];
-  const ln=all.filter(l=>(u.st==='all'||l.st===u.st)&&qmatch(u.q,l.ord,l.cn,l.sku,l.d,l.rep,l.area)),val=ln.reduce((a,l)=>a+l.val,0);
-  const byCat=new Map();all.filter(l=>l.st==='Back Order').forEach(l=>byCat.set(l.c,(byCat.get(l.c)||0)+l.val));
-  const agg=f=>{const m=new Map();ln.forEach(l=>{const k=f(l),o=m.get(k)||m.set(k,{k,l0:l,q:0,val:0,ords:new Set(),custs:new Set(),old:null,oh:l.oh}).get(k);o.q+=l.q;o.val+=l.val;o.ords.add(l.ord);o.custs.add(l.cid);if(l.dt&&(!o.old||l.dt<o.old))o.old=l.dt;});return[...m.values()];};
-  const views=[['sku','By product'],['cust','By customer'],['ord','By order'],['lines','All lines']];
-  let body;
-  if(u.view==='sku')body=tbl('boS',[{h:'Product',v:r=>r.l0.d,f:r=>`${esc(r.l0.d)}<small>${esc(r.l0.sku)} · ${esc(r.l0.c)}</small>`},{h:'Qty owed',n:1,v:r=>r.q,f:r=>q1(r.q)},{h:'Value',n:1,v:r=>r.val,f:r=>J(r.val)},{h:'On hand',n:1,v:r=>r.oh,f:r=>`<span class="${r.oh<r.q?'dn':'up'}">${q1(r.oh)}</span>`},{h:'Can ship now?',v:r=>r.oh>=r.q?1:0,f:r=>r.oh>=r.q?'<span class="pill green">Yes, stock is in</span>':r.oh>0?'<span class="pill amber">Part</span>':'<span class="pill red">No stock</span>'},{h:'Orders',n:1,v:r=>r.ords.size,f:r=>r.ords.size},{h:'Customers',n:1,v:r=>r.custs.size,f:r=>r.custs.size},{h:'Oldest',n:1,v:r=>r.old||'',f:r=>r.old?`${fmtD(String(r.old).slice(0,10))}<small>${daysBetween(String(r.old).slice(0,10),D.max)}d</small>`:'–'}],agg(l=>l.sku),{si:2});
-  else if(u.view==='cust')body=tbl('boC',[{h:'Customer',v:r=>r.l0.cn,f:r=>`${esc(tc(r.l0.cn))} ${segPill(r.l0.seg)}<small>${esc(r.l0.rep)} · ${esc(r.l0.area)}</small>`},{h:'Value',n:1,v:r=>r.val,f:r=>J(r.val)},{h:'Orders',n:1,v:r=>r.ords.size,f:r=>r.ords.size},{h:'Oldest',n:1,v:r=>r.old||'',f:r=>r.old?`${fmtD(String(r.old).slice(0,10))}<small>${daysBetween(String(r.old).slice(0,10),D.max)}d</small>`:'–'}],agg(l=>l.cid),{si:1});
-  else if(u.view==='ord')body=tbl('boO',[{h:'Order',v:r=>r.k,f:r=>`<b>${esc(r.k)}</b> <span class="pill ${r.l0.st==='Back Order'?'amber':r.l0.st==='Open'?'blue':'grey'}">${esc(r.l0.st)}</span><small>${esc(tc(r.l0.cn))}</small>`},{h:'Rep',v:r=>r.l0.rep,f:r=>esc(r.l0.rep)},{h:'Lines',n:1,v:r=>0,f:r=>ln.filter(l=>l.ord===r.k).length},{h:'Value',n:1,v:r=>r.val,f:r=>J(r.val)},{h:'Ordered',n:1,v:r=>r.old||'',f:r=>r.old?`${fmtD(String(r.old).slice(0,10))}<small>${daysBetween(String(r.old).slice(0,10),D.max)}d ago</small>`:'–'}],agg(l=>l.ord),{si:3});
-  else body=tbl('boL',[{h:'Order',v:l=>l.ord,f:l=>`${esc(l.ord)}<small>${esc(l.st)}</small>`},{h:'Customer',v:l=>l.cn,f:l=>esc(tc(l.cn))},{h:'Product',v:l=>l.d,f:l=>`${esc(l.d)}<small>${esc(l.sku)}</small>`},{h:'Open qty',n:1,v:l=>l.q,f:l=>q1(l.q)},{h:'Value',n:1,v:l=>l.val,f:l=>J(l.val)},{h:'On hand',n:1,v:l=>l.oh,f:l=>`<span class="${l.oh<l.q?'dn':''}">${q1(l.oh)}</span>`},{h:'GP %',n:1,v:l=>l.gpp,f:l=>gppHtml(l.gpp)},{h:'Rep',v:l=>l.rep,f:l=>esc(l.rep)}],ln,{si:4});
-  const boV=all.filter(l=>l.st==='Back Order'),boOrd=new Set(boV.map(l=>l.ord)).size,ready=boV.filter(l=>l.oh>=l.q);
-  return`${info('bo',`What we owe customers and what is still open, read live from Acumatica. ${esc(scopeName())}.`,`Click a tile to filter. "Can ship now" are back-order lines where the stock on hand covers the quantity, so they can be released.`)}
-  <div class="ftiles">${ftf(COL.amber,'orders','All open orders',J(all.reduce((a,l)=>a+l.val,0)),`${new Set(all.map(l=>l.ord)).size} orders · ${all.length.toLocaleString()} lines`,'ui.bo.st','all',u.st)}
-   ${ftf(COL.red,'undo','On back order',J(boV.reduce((a,l)=>a+l.val,0)),`${boOrd} orders`,'ui.bo.st','Back Order',u.st)}
-   ${ftf(COL.green,'stock','Can ship now',J(ready.reduce((a,l)=>a+l.val,0)),`${ready.length} back-order lines with stock in`)}</div>
-  <div class="ctl">${search('bo_q',u.q,'Search order, customer, product or rep')}${sel('ui.bo.st',sts.map(s=>[s,(s==='all'?'All open':s)+' ('+all.filter(l=>s==='all'||l.st===s).length+')']),u.st,'Status')}${segi('ui.bo.view',views,u.view)}</div>
-  ${body}
-  ${byCat.size>1?`<details class="fold"><summary>Back order value by category</summary><div class="card" style="margin-top:6px">${bars([...byCat.entries()].sort((a,b)=>b[1]-a[1]).map(([n,v])=>({n,v})))}</div></details>`:''}`;
-}
-
 /* ===== RETURNS ===== */
 function vRet(){
   const u=UI.ret,cs=scopeCats(),csS=new Set(cs),ytd=ytdYms(D.curY,D.curM),lytd=ytdYms(D.curY-1,D.curM-1);

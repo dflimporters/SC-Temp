@@ -1,8 +1,8 @@
 /* ===== shell ===== */
 const NAV=[['today','Today'],['orders','Orders'],['sales','Sales'],['stock','Stock'],['margin','Margin & returns']];
-const SEGS={orders:[['fix','Fix before shipping'],['slip','Slipped through'],['bo','Back orders']],sales:[['down','Areas & reps'],['stores','Key & Chain stores'],['prod','Products'],['pen','Penetration'],['reps','Rep briefs']],
-  stock:[['low','Low & out of stock'],['slow','Slow movers']],margin:[['gp','GP tracker'],['ret','Returns']]};
-const VIEWS={today:vToday,'orders.fix':vOrders,'orders.slip':vSlip,'orders.bo':vBo,'sales.down':vMap,'sales.stores':vStores,'sales.prod':vProd,'sales.pen':vPen,'sales.reps':vReps,'stock.low':vStock,'stock.slow':vSlow,'margin.gp':vGp,'margin.ret':vRet};
+const SEGS={orders:[['open','Open orders']],sales:[['down','Areas & reps'],['stores','Key & Chain stores'],['prod','Products'],['pen','Penetration'],['reps','Rep briefs']],
+  stock:[['low','Low & out of stock'],['slow','Slow movers']],margin:[['gp','GP tracker'],['ret','Returns'],['slip','Slipped through']]};
+const VIEWS={today:vToday,'orders.open':vOrders,'margin.slip':vSlip,'sales.down':vMap,'sales.stores':vStores,'sales.prod':vProd,'sales.pen':vPen,'sales.reps':vReps,'stock.low':vStock,'stock.slow':vSlow,'margin.gp':vGp,'margin.ret':vRet};
 const INPUTS={ord_q:['ord','q'],slip_q:['slip','q'],decl_q:['decl','q'],stock_q:['stock','q'],slow_q:['slow','q'],prod_q:['prod','q'],bo_q:['bo','q'],ret_q:['ret','q'],reps_q:['reps','q'],pen_q:['pen','q']};
 const curSeg=t=>S.seg[t]||(SEGS[t]||[[]])[0][0];
 const viewKey=()=>S.tab==='today'?'today':S.tab+'.'+curSeg(S.tab);
@@ -13,7 +13,7 @@ function segCounts(X){
   return{fix:ordN,slip:sl,bo:X.bo.length,low:X.out.length+X.lowStock.length,slow:X.slow.length,ret:X.retBig.length,prod:X.decl.length,stores:keyDown(new Set(scopeCats())).length};
 }
 const TITLES={today:'Today',orders:'Orders',sales:'Sales',stock:'Stock',margin:'Margin & returns'};
-const SUBS={today:'The most urgent things for your categories, and where to start',orders:'Fix prices before goods ship, and look back at what slipped through',sales:'Who is down, which products, who has not bought, and a brief for each rep',stock:'What is running out and what is not moving',margin:'Why margin moves, and what is coming back'};
+const SUBS={today:'The most urgent things for your categories, and where to start',orders:'What is on hold, shipping or waiting on stock, and which orders need moving',sales:'Who is down, which products, who has not bought, and a brief for each rep',stock:'What is running out and what is not moving',margin:'Why margin moves, and what is coming back'};
 function render(){
   const app=$('#app');
   if(LOADING){$('#ldr').hidden=false;return;}$('#ldr').hidden=true;
@@ -23,7 +23,7 @@ function render(){
   if(S.cat!=='All'&&!D.catSet.has(S.cat))S.cat='All';
   if(S.mgr!=='All'&&!D.mgrs.includes(S.mgr)&&S.mgr!=='No manager')S.mgr='All';
   CUR_INFO=null;const html=VIEWS[viewKey()](),X=computeExc(),C=segCounts(X);
-    const badge={orders:C.fix,stock:X.out.length};
+    const badge={stock:X.out.length};
   $('#nav').innerHTML=NAV.map(([k,t])=>`<button type="button" role="tab" data-tab="${k}" aria-selected="${S.tab===k}">${ico(k)}<span>${t}</span>${badge[k]?`<span class="ct">${badge[k]}</span>`:''}</button>`).join('');
   const dw=d=>{const x=new Date(d+'T12:00:00');return`${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getDay()]} ${x.getDate()} ${MONTHS[x.getMonth()]}`;};
   const rt=(()=>{const d=new Date(D.meta.refreshed_at);return isNaN(d)?'':d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Jamaica'}).replace(' ','').toLowerCase();})();
@@ -33,7 +33,7 @@ function render(){
   const mgrs=['All',...D.mgrs,...(D.cats.some(c=>cmOf(c)==='No manager')?['No manager']:[])],inMgr=D.cats.filter(c=>S.mgr==='All'||cmOf(c)===S.mgr);
   $('#scope').innerHTML=`<label>Category manager<select data-scope="mgr">${mgrs.map(m=>`<option value="${esc(m)}" ${m===S.mgr?'selected':''}>${m==='All'?'Everyone':esc(m)}</option>`).join('')}</select></label>
    <label>Category<select data-scope="cat"><option value="All">${S.mgr==='All'?'All categories':'All of '+esc(S.mgr)+"'s"}</option>${inMgr.map(c=>`<option ${c===S.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`;
-  $('#segs').innerHTML=SEGS[S.tab]?`<div class="segrow"><div class="seg" role="tablist">${SEGS[S.tab].map(([k,t])=>{const n=C[k];return`<button type="button" role="tab" data-seg="${S.tab}|${k}" aria-selected="${curSeg(S.tab)===k}">${t}${n?` <span>${n}</span>`:''}</button>`;}).join('')}</div>${CUR_INFO?`<button type="button" class="info" data-info="${CUR_INFO.id}" aria-expanded="${!!UI.info[CUR_INFO.id]}" aria-label="About this page" title="${esc(CUR_INFO.text)}">i</button>`:''}</div>`:'';
+  $('#segs').innerHTML=SEGS[S.tab]&&(SEGS[S.tab].length>1||CUR_INFO)?`<div class="segrow">${SEGS[S.tab].length>1?`<div class="seg" role="tablist">${SEGS[S.tab].map(([k,t])=>{const n=C[k];return`<button type="button" role="tab" data-seg="${S.tab}|${k}" aria-selected="${curSeg(S.tab)===k}">${t}${n?` <span>${n}</span>`:''}</button>`;}).join('')}</div>`:''}${CUR_INFO?`<button type="button" class="info" data-info="${CUR_INFO.id}" aria-expanded="${!!UI.info[CUR_INFO.id]}" aria-label="About this page" title="${esc(CUR_INFO.text)}">i</button>`:''}</div>`:'';
   app.innerHTML=html;
   if(UI.focus){const e=document.getElementById(UI.focus);if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length);}catch(x){}}UI.focus=null;}
 }
@@ -45,11 +45,12 @@ function errHtml(){
   <p><button type="button" class="btn pri" data-reload="1">Try again</button></p></div>`;
 }
 function hashSet(){try{history.replaceState(null,'','#'+S.tab+(SEGS[S.tab]?'/'+curSeg(S.tab):''));}catch(x){}}
-function jump(tab,seg){S.tab=tab;if(seg)S.seg[tab]=seg;saveS();render();window.scrollTo(0,0);hashSet();}
+function jump(tab,seg){UI.modal=null;S.tab=tab;if(seg)S.seg[tab]=seg;saveS();render();window.scrollTo(0,0);hashSet();}
 /* ===== events ===== */
 let inT=null;
 document.addEventListener('click',e=>{
   if(UI.dd&&!e.target.closest('.dd')){UI.dd=null;render();return;}
+  const pr=e.target.closest('[data-prod]');if(pr){UI.ord.q=pr.dataset.prod;UI.ord.view='ord';UI.ord.st='all';render();return;}
   const oc=e.target.closest('[data-open]');if(oc&&!e.target.closest('button')){UI.modal=oc.dataset.open;render();return;}
   const b=e.target.closest('button,[data-tab]');if(!b)return;const d=b.dataset;
   if(d.mclose){UI.modal=null;render();return;}
@@ -74,8 +75,6 @@ document.addEventListener('click',e=>{
   if(d.sort){const[id,i]=d.sort.split('|'),s=UI.sort[id];UI.sort[id]={i:+i,d:s&&s.i===+i?-s.d:(b.closest('th').classList.contains('n')?-1:1)};render();return;}
   if(d.all){UI.all[d.all]=!UI.all[d.all];render();return;}
   if(d.set){setPath(d.set,parseVal(d.val));render();return;}
-  if(d.exp){UI.ord.exp[d.exp]=!UI.ord.exp[d.exp];render();return;}
-  if(d.copyord){copyText(ordText(),'Copied. Paste it into WhatsApp.');return;}
   if(d.csv){csvOut(d.csv);return;}
 });
 document.addEventListener('change',e=>{const t=e.target;
@@ -85,14 +84,9 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.chkVal){setPath(t.dataset.chkVal,t.checked?'stopped':'all');render();return;}});
 document.addEventListener('input',e=>{const t=e.target,m=t.dataset&&INPUTS[t.dataset.in];if(!m)return;UI[m[0]][m[1]]=t.value;clearTimeout(inT);inT=setTimeout(()=>{UI.focus=t.id;render();},220);});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('oh'))e.target.click();});
-function ordText(){
-  const cs=new Set(scopeCats()),ls=D.lines.filter(l=>cs.has(l.c)&&!l.nocost&&!l.zero&&(l.p<l.uc||openFlag(l))&&(UI.ord.st==='all'||l.st===UI.ord.st)&&(!UI.ord.below||l.p<l.uc));
-  const by=new Map();ls.forEach(l=>(by.get(l.ord)||by.set(l.ord,[]).get(l.ord)).push(l));
-  return`Open orders under ${P(S.t.gp,0)} GP (${scopeName()}), ${fmtD(D.max)}\n\n`+[...by.entries()].map(([o,a])=>`${o} · ${tc(a[0].cn)} · ${a[0].rep} · ${a[0].st}\n`+a.map(l=>`  - ${l.d}: price ${Jf(l.p)}, cost ${Jf(l.uc)}, GP ${P(l.gpp)}`).join('\n')).join('\n\n');
-}
 function csvOut(w){
   const cs=new Set(scopeCats());
-  if(w==='ord'){const ls=D.lines.filter(l=>cs.has(l.c)&&!l.nocost&&!l.zero&&(l.p<l.uc||openFlag(l)));dlCsv('open-orders-low-gp.csv',[['Order','Status','Customer','Rep','Area','Category','SKU','Product','Open qty','Price','Cost','GP %','GP']].concat(ls.map(l=>[l.ord,l.st,l.cn,l.rep,l.area,l.c,l.sku,l.d,l.q,l.p,l.uc,l.gpp==null?'':(l.gpp*100).toFixed(1),Math.round(l.gp)])));}
+  if(w==='ord'){const ls=ordData().sel.flatMap(o=>o.ls);dlCsv('open-orders.csv',[['Order','Status','Customer','Rep','Area','Category','SKU','Product','Open qty','Price','Cost','Value','GP %','On hand']].concat(ls.map(l=>[l.ord,l.st,l.cn,l.rep,l.area,l.c,l.sku,l.d,l.q,l.p,l.uc,Math.round(l.val),l.gpp==null?'':(l.gpp*100).toFixed(1),l.oh])));}
   else if(w==='slip'){const ls=D.slip.filter(r=>cs.has(r.c)&&daysBetween(String(r.dt).slice(0,10),D.max)<UI.slip.days);dlCsv('slipped-through.csv',[['Date','Invoice','Customer','Rep','Area','Category','SKU','Product','Qty','Price','Cost','Sales','GP']].concat(ls.map(r=>[String(r.dt).slice(0,10),r.ref,r.cn,r.rep,r.area,r.c,r.sku,r.d,r.qty,r.price,r.cost,r.rev,r.gp])));}
   else if(w==='slow'){const X=computeExc();dlCsv('slow-movers.csv',[['SKU','Product','Category','Status','On hand','Stock value','Last sold','Sales LY','Sales YTD']].concat(X.slow.map(x=>[x.s.sku,x.s.d,x.s.c,x.s.status,x.s.oh,Math.round(x.i.val),x.s.last_sale||'',Math.round(N(x.s.ly_rev)),Math.round(N(x.s.ytd_rev))])));}
 }
@@ -109,7 +103,7 @@ async function refreshOpen(){ // keep open orders current without reloading the 
 let QI=null,QR=[];
 function qIndex(){
   if(QI)return QI;const o=[],so=new Set(),sc=new Set(),sp=new Set(),sr=new Set();
-  D.lines.forEach(l=>{if(!so.has(l.ord)){so.add(l.ord);o.push({t:'Order',l:l.ord,s:`${tc(l.cn)} · ${l.st} · ${l.rep}`,k:`${l.ord} ${l.cn} ${l.rep}`.toLowerCase(),go(){UI.bo.q=l.ord;UI.bo.st='all';UI.bo.view='ord';jump('orders','bo');}});}});
+  D.lines.forEach(l=>{if(!so.has(l.ord)){so.add(l.ord);o.push({t:'Order',l:l.ord,s:`${tc(l.cn)} · ${l.st} · ${l.rep}`,k:`${l.ord} ${l.cn} ${l.rep}`.toLowerCase(),go(){UI.ord.q=l.ord;UI.ord.st='all';UI.ord.view='ord';jump('orders','open');UI.modal='ord|'+l.ord;render();}});}});
   D.cust.forEach(r=>{if(!sc.has(r.cid)){sc.add(r.cid);o.push({t:'Customer',l:tc(r.cn),s:`${r.cid} · ${r.area||''}${r.seg==='Key'||r.seg==='Chain'?' · '+r.seg:''}`,k:`${r.cn} ${r.cid}`.toLowerCase(),go(){UI.decl.seg='all';UI.decl.area='All';UI.decl.rep='All';UI.decl.status='all';UI.decl.show='both';UI.decl.q=tc(r.cn);jump('sales','stores');}});}});
   D.sku.forEach(s=>{if(!sp.has(s.sku)){sp.add(s.sku);o.push({t:'Product',l:s.d,s:`${s.sku} · ${s.c}`,k:`${s.d} ${s.sku}`.toLowerCase(),go(){UI.prod.q=s.sku;UI.prod.show='both';jump('sales','prod');}});}});
   [...D.cr.map(r=>r.rep),...D.cust.map(r=>r.rep),...D.lines.map(l=>l.rep)].forEach(r=>{if(r&&r!=='Unassigned'&&!sr.has(r)){sr.add(r);o.push({t:'Rep',l:r,s:'Rep brief',k:r.toLowerCase(),go(){UI.reps.q=r;UI.reps.show='all';UI.reps.exp[r]=true;jump('sales','reps');}});}});
@@ -131,7 +125,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('.qrow');if(r){pickQ(+r.dataset.qi);return;}if(!e.target.closest('.search'))hideQ();},true);
 
 document.addEventListener('mousedown',e=>{if(e.target.classList&&e.target.classList.contains('mback')){UI.modal=null;render();}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(UI.dd||UI.modal)){UI.dd=null;UI.modal=null;render();}else if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.bcard')){e.preventDefault();UI.modal=e.target.dataset.open;render();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(UI.dd||UI.modal)){UI.dd=null;UI.modal=null;render();}else if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.bcard,tr[data-open]')){e.preventDefault();UI.modal=e.target.dataset.open;render();}});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.note)saveNote(t.dataset.note,t.value);});
 document.addEventListener('dragstart',e=>{const c=e.target.closest&&e.target.closest('[data-drag]');if(!c)return;e.dataTransfer.setData('text/plain',c.dataset.drag);e.dataTransfer.effectAllowed='move';setTimeout(()=>c.classList.add('drag'),0);});
 document.addEventListener('dragend',()=>document.querySelectorAll('.drag,.over').forEach(n=>n.classList.remove('drag','over')));

@@ -58,40 +58,50 @@ function dlCsv(name,rows){const csv=rows.map(r=>r.map(v=>{v=v==null?'':String(v)
 
 const fmtT=t=>{const d=new Date(t);return isNaN(d)?'–':d.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'America/Jamaica'});};
 
-/* ===== OPEN ORDERS (before they ship) ===== */
-function vOrders(){
-  const u=UI.ord,cs=new Set(scopeCats());let ln=D.lines.filter(l=>cs.has(l.c));
-  const sts=['all',...OPEN_ST];
-  const flag=l=>!l.nocost&&!l.zero&&((u.below?l.p<l.uc:openFlag(l)||l.p<l.uc));
-  const base=ln.filter(l=>qmatch(u.q,l.ord,l.cn,l.sku,l.d,l.rep,l.area));
-  const stCount=s=>base.filter(l=>flag(l)&&(s==='all'||l.st===s)).length;
-  const fl=base.filter(l=>flag(l)&&(u.st==='all'||l.st===u.st));
-  const orders=new Map();base.filter(l=>u.st==='all'||l.st===u.st).forEach(l=>{(orders.get(l.ord)||orders.set(l.ord,[]).get(l.ord)).push(l);});
-  const cards=[...orders.entries()].map(([o,ls])=>{const f=ls.filter(flag),h=ls[0];return{o,ls,f,h,loss:f.reduce((a,l)=>a+Math.min(0,l.gp),0),short:f.reduce((a,l)=>a+Math.max(0,l.q*l.p*S.t.gp-l.gp),0),val:ls.reduce((a,l)=>a+l.val,0),
-    worst:Math.min(...f.map(l=>l.gpp??1)),below:f.some(l=>l.p<l.uc)};}).filter(c=>c.f.length).sort((a,b)=>(b.below-a.below)||(a.worst-b.worst));
-  const zero=ln.filter(l=>l.zero&&(u.st==='all'||l.st===u.st));
-  const belowN=fl.filter(l=>l.p<l.uc),loss=-belowN.reduce((a,l)=>a+l.gp,0),short=fl.reduce((a,l)=>a+Math.max(0,l.q*l.p*S.t.gp-l.gp),0);
-  const nocost=ln.filter(l=>l.nocost&&!l.zero).length;
-  return`${info('ord',`Orders still open, so the price can be fixed before the goods ship. ${esc(scopeName())}.`,`Cost is the item cost on the order line. Click a tile to filter. Under ${P(S.t.gp,0)} GP is flagged; below cost is the urgent part.`)}
-  <div class="ftiles">${ftf(COL.amber,'orders',`Under ${P(S.t.gp,0)} GP or below`,cards.length,`${fl.length} lines · ${J(short)} short of the floor`,'ui.ord.below','false',String(u.below))}
-   ${ftf(COL.red,'undo','Below cost',belowN.length,`${J(loss)} loss if shipped as keyed`,'ui.ord.below','true',String(u.below))}
-   ${ftf(COL.navy,'sales','Value of flagged lines',J(fl.reduce((a,l)=>a+l.val,0)),'at current prices')}</div>
-  <div class="ctl">${search('ord_q',u.q,'Search order, customer, product or rep')}${sel('ui.ord.st',sts.map(s=>[s,(s==='all'?'All statuses':s)+' ('+stCount(s)+')']),u.st,'Status')}${gpSel()}</div>
-  ${cards.length?`<div>${cards.slice(0,UI.all.ord?9999:15).map(c=>ordCard(c)).join('')}</div>${cards.length>15&&!UI.all.ord?`<button type="button" class="btn" data-all="ord">Show all ${cards.length} orders</button>`:''}
-   <p class="note"><button type="button" class="btn sm" data-copyord="1">Copy list for WhatsApp</button> <button type="button" class="btn sm" data-csv="ord">Download CSV</button></p>`:`<div class="empty">No open order lines are under ${P(S.t.gp,0)} GP${u.q?' for this search':''}. Nice.</div>`}
-  ${zero.length||nocost?`<div class="sec"><div class="call warn"><b>Check these too.</b> ${zero.length?`${zero.length} open lines have a zero price (free goods, or a price that was never keyed). `:''}${nocost?`${nocost} open lines have no cost on file, so their margin can't be judged. `:''}${zero.length?`<button type="button" class="btn sm" data-set="ui.ord.zero" data-val="${!u.zero}">${u.zero?'Hide':'Show'} zero-price lines</button>`:''}</div>
-   ${u.zero?tbl('ordzero',[{h:'Order',v:r=>r.ord,f:r=>esc(r.ord)},{h:'Customer',v:r=>r.cn,f:r=>esc(tc(r.cn))},{h:'Product',v:r=>r.d,f:r=>`${esc(r.d)}<small>${esc(r.sku)}</small>`},{h:'Open qty',n:1,v:r=>r.q,f:r=>q1(r.q)},{h:'Cost / unit',n:1,v:r=>r.uc,f:r=>Jf(r.uc)},{h:'Cost value',n:1,v:r=>r.q*r.uc,f:r=>J(r.q*r.uc)},{h:'Status',v:r=>r.st,f:r=>esc(r.st)},{h:'Rep',v:r=>r.rep,f:r=>esc(r.rep)}],zero,{si:5}):''}</div>`:''}`;
+/* ===== OPEN ORDERS ===== */
+const ORD_ST=[['Back Order','Back order','amber','Waiting on stock','undo'],['Shipping','Shipping','green','On its way out','orders'],['Open','Open','blue','Not yet picked','orders'],['On Hold','On hold','grey','Held by us','stock'],['Credit Hold','Credit hold','red',"Held on the customer's credit",'undo']];
+const ordStCol={'Back Order':'amber','Shipping':'green','Open':'blue','On Hold':'grey','Credit Hold':'red'};
+const ordStPill=s=>`<span class="pill ${ordStCol[s]||'grey'}">${esc((ORD_ST.find(x=>x[0]===s)||[0,s])[1])}</span>`;
+function ordData(){
+  const u=UI.ord,cs=new Set(scopeCats()),all=D.lines.filter(l=>cs.has(l.c)&&qmatch(u.q,l.ord,l.cn,l.sku,l.d,l.rep,l.area)),m=new Map();
+  all.forEach(l=>(m.get(l.ord)||m.set(l.ord,[]).get(l.ord)).push(l));
+  const orders=[...m.entries()].map(([o,ls])=>{const h=ls[0],priced=ls.filter(l=>!l.nocost&&!l.zero),below=priced.some(l=>l.p<l.uc);
+    return{o,ls,h,st:h.st,val:ls.reduce((a,l)=>a+l.val,0),below,low:!below&&priced.some(openFlag),ready:ls.every(l=>l.q>0&&l.oh>=l.q),age:h.dt?daysBetween(String(h.dt).slice(0,10),D.max):null};});
+  return{orders,sel:orders.filter(o=>u.st==='all'||o.st===u.st)};
 }
-function ordCard(c){
-  const h=c.h,open=UI.ord.exp[c.o],age=h.dt?daysBetween(String(h.dt).slice(0,10),D.max):null;
-  const stc=h.st==='Back Order'?'amber':h.st==='Open'?'blue':h.st==='Shipping'?'green':'grey';
-  return`<div class="ord ${c.below?'red':''}"><button type="button" class="oh" data-exp="${esc(c.o)}" aria-expanded="${!!open}">
-   <div><span class="t">${esc(c.o)}</span> <span class="pill ${stc}">${esc(h.st)}</span> ${segPill(h.seg)}<small>${esc(tc(h.cn))} · ${esc(h.rep)} · ${esc(h.area)}${age!=null?` · ${age}d old`:''}</small></div>
-   <div class="mut" style="font-size:12.5px">${c.f.length} of ${c.ls.length} lines flagged<small>${J(c.val)} order value</small></div>
-   <div style="text-align:right"><b class="${c.below?'dn':''}">${P(c.worst)}</b><small>worst line</small></div>
-   <div style="text-align:right"><b class="${c.loss<0?'dn':''}">${c.loss<0?J(c.loss):J(-c.short)}</b><small>${c.loss<0?'loss':'GP short'}</small></div></button>
-   ${open?`<div class="ob"><div class="tbl" style="box-shadow:none;border:1px solid var(--line2)"><table><thead><tr><th>Product</th><th class="n">Open qty</th><th class="n">Price</th><th class="n">Cost</th><th class="n">GP %</th><th class="n">GP</th><th class="n">Price for ${P(S.t.gp,0)}</th><th class="n">On hand</th></tr></thead><tbody>
-   ${c.ls.slice().sort((a,b)=>(a.gpp??9)-(b.gpp??9)).map(l=>{const f=!l.nocost&&!l.zero&&(openFlag(l)||l.p<l.uc),need=l.uc/(1-S.t.gp);return`<tr style="${f?'background:#FFF8F1':''}"><td>${esc(l.d)}<small>${esc(l.sku)} · ${esc(l.c)}</small></td><td class="n">${q1(l.q)}</td><td class="n">${Jf(l.p)}</td><td class="n">${Jf(l.uc)}</td><td class="n">${l.gpp==null?'–':`<b class="${f?'dn':''}">${P(l.gpp)}</b>`}</td><td class="n ${l.gp<0?'dn':''}">${J(l.gp)}</td><td class="n">${f?Jf(need):'–'}</td><td class="n ${l.oh<l.q?'dn':''}">${q1(l.oh)}</td></tr>`;}).join('')}</tbody></table></div></div>`:''}</div>`;
+function ordItem(nbr){
+  const cs=new Set(scopeCats()),ls=D.lines.filter(l=>l.ord===nbr&&cs.has(l.c));if(!ls.length)return null;
+  const h=ls[0],val=ls.reduce((a,l)=>a+l.val,0),priced=ls.filter(l=>!l.nocost&&!l.zero),below=priced.filter(l=>l.p<l.uc),low=priced.filter(l=>l.p>=l.uc&&openFlag(l)),ready=ls.every(l=>l.q>0&&l.oh>=l.q);
+  const age=h.dt?daysBetween(String(h.dt).slice(0,10),D.max):null,cats=[...new Set(ls.map(l=>l.c))],stCol={amber:COL.amber,green:COL.green,blue:COL.blue,grey:COL.grey,red:COL.red}[ordStCol[h.st]]||COL.blue;
+  const todo={'Back Order':ready?'Stock is now on hand for every line. Release it so the customer is not left waiting.':'Check when stock is due. If it will be a while, tell the rep so the customer can be told.','Shipping':'This is on its way out. Nothing to do unless the customer asks about it.','Open':'Waiting to be picked. If it has been sitting for days, find out why.','On Hold':'Held on our side. Find out why, then release it or cancel it.','Credit Hold':"Held because of the customer's credit. Check with Accounts whether it can be released."}[h.st]||'Check the order and decide the next step.';
+  const flag=below.length?` ${below.length} line${below.length===1?' is':'s are'} priced below cost, so speak to the rep before it ships.`:low.length?` ${low.length} line${low.length===1?' is':'s are'} under ${P(S.t.gp,0)} GP, so the price may need a look.`:'';
+  return{type:'ord',id:'ord|'+nbr,mcol:stCol,noStat:1,cat:cats.length===1?cats[0]:null,t:`${esc(nbr)} · ${esc(tc(h.cn))}`,amt:J(val),w:'',
+    facts:[['Customer',tc(h.cn)],['Salesperson',h.rep],['Order status',(ORD_ST.find(x=>x[0]===h.st)||[0,h.st])[1]],['Order number',nbr],['Order date',h.dt?fmtD(String(h.dt).slice(0,10))+(age!=null?(age===0?' · today':` · ${age} day${age===1?'':'s'} ago`):''):'–'],['Order value',J(val)],['Lines',ls.length]],
+    lines:{title:'What is on this order',head:['Item','Qty','Price','On hand','GP %'],rows:ls.slice().sort((a,b)=>(a.gpp??9)-(b.gpp??9)).map(l=>[prodCell(l.d,l.sku),q1(l.q),Jf(l.p),`<span class="${l.oh<l.q?'dn':''}">${q1(l.oh)}</span>`,l.zero?'Free':l.nocost?'–':`<span class="${l.p<l.uc?'dn':openFlag(l)?'am':''}">${P(l.gpp)}</span>`])},
+    ext:{href:ACU+'?ScreenId=SO301000&OrderType=SO&OrderNbr='+encodeURIComponent(nbr),label:'Open order '+nbr+' in Acumatica'},todo:todo+flag};
+}
+function vOrders(){
+  const u=UI.ord,{orders,sel}=ordData(),sum=l=>l.reduce((a,o)=>a+o.val,0);
+  const tiles=ftf(COL.navy,'orders','All open',orders.length,`${J(sum(orders))} · everything still to ship`,'ui.ord.st','all',u.st)+ORD_ST.map(([k,l,c,hint,ic])=>{const a=orders.filter(o=>o.st===k);return ftf(COL[c==='grey'?'grey':c]||COL.navy,ic,l,a.length,`${J(sum(a))} · ${hint}`,'ui.ord.st',k,u.st);}).join('');
+  let body;
+  if(u.view==='sku'){
+    const m=new Map();sel.forEach(o=>o.ls.forEach(l=>{const r=m.get(l.sku)||m.set(l.sku,{sku:l.sku,d:l.d,c:l.c,q:0,val:0,oh:l.oh,ords:new Set()}).get(l.sku);r.q+=l.q;r.val+=l.val;r.ords.add(l.ord);}));
+    body=tbl('ordS',[{h:'Product',v:r=>r.d,f:r=>prodCell(r.d,r.sku+' · '+r.c)},{h:'Still to ship',n:1,v:r=>r.q,f:r=>q1(r.q)},{h:'Value',n:1,v:r=>r.val,f:r=>J(r.val)},{h:'In stock',n:1,v:r=>r.oh,f:r=>`<span class="${r.oh<r.q?'dn':'up'}">${q1(r.oh)}</span>`},
+     {h:'Can ship now?',v:r=>r.oh>=r.q?1:0,f:r=>r.oh>=r.q?'<span class="pill green">Yes</span>':r.oh>0?'<span class="pill amber">Part</span>':'<span class="pill red">No stock</span>'},{h:'On orders',n:1,v:r=>r.ords.size,f:r=>r.ords.size}],[...m.values()],{si:2,max:25,row:r=>`class="clk" data-prod="${esc(r.sku)}" tabindex="0"`,empty:'No products match.'});
+  }else body=tbl('ordO',[
+    {h:'Order',v:o=>o.o,f:o=>`<b>${esc(o.o)}</b> ${ordStPill(o.st)}`},
+    {h:'Customer',v:o=>o.h.cn,f:o=>`${esc(tc(o.h.cn))} ${segPill(o.h.seg)}<small>${esc(o.h.rep)}${o.h.area&&o.h.area!=='–'?' · '+esc(o.h.area):''}</small>`},
+    {h:'What is on it',v:o=>o.ls.length,f:o=>`${esc(shortName(o.ls[0].d))}<small>${o.ls.length===1?'1 line':`+ ${o.ls.length-1} more line${o.ls.length===2?'':'s'}`}</small>`},
+    {h:'Value',n:1,v:o=>o.val,f:o=>J(o.val)},
+    {h:'Waiting',n:1,v:o=>o.age??-1,f:o=>o.age==null?'–':`<span class="${o.age>=14&&o.st!=='Shipping'?'dn':''}">${o.age}d</span>`},
+    {h:'Heads-up',v:o=>(o.below?3:o.low?2:o.ready&&o.st==='Back Order'?1:0),f:o=>o.below?'<span class="pill red">Below cost</span>':o.low?`<span class="pill amber">Under ${P(S.t.gp,0)} GP</span>`:o.ready&&o.st==='Back Order'?'<span class="pill green">Can ship now</span>':''}],
+    sel,{si:3,max:25,row:o=>`class="clk" data-open="ord|${esc(o.o)}" tabindex="0"`,empty:'No orders match. Try another status, or clear the search.'});
+  const m=UI.modal&&String(UI.modal).startsWith('ord|')?ordItem(UI.modal.slice(4)):null;
+  return`<h2>Open orders</h2><p class="lead">Every order still to ship for ${esc(scopeName())}. Pick a status, or search for a customer or a product. Tap an order to see what is on it.</p>
+  <div class="ftiles ostat">${tiles}</div>
+  <div class="ctl">${search('ord_q',u.q,'Search customer, product, order number or rep')}${segi('ui.ord.view',[['ord','By order'],['sku','By product']],u.view)}<span class="fcount">${u.view==='sku'?'':`<b>${sel.length}</b> order${sel.length===1?'':'s'} · ${J(sum(sel))}`}</span></div>
+  ${body}
+  <p class="note">Heads-up: <b>Below cost</b> or <b>under ${P(S.t.gp,0)} GP</b> means a price needs a look before it ships. <b>Can ship now</b> means stock covers every line on a back order. <button type="button" class="btn sm" data-csv="ord">Download CSV</button></p>${m?modalHtml(m,TICKS(),BSTAT()):''}`;
 }
 
 /* ===== SLIPPED THROUGH ===== */
