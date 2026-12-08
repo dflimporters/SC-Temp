@@ -98,7 +98,7 @@ function vToday(){
   const types=Object.keys(TYPE_LAB).filter(k=>items.some(x=>x.type===k)),f=UI.todoF&&types.includes(UI.todoF)?UI.todoF:'all';
   const list=items.filter(x=>f==='all'||x.type===f),LIM=5,show=UI.all.todo||f!=='all'?list:list.slice(0,LIM);
   const tabT=(k,l,n)=>`<button type="button" data-set="ui.todoF" data-val="${k}" aria-pressed="${f===k}">${l}<b>${n}</b></button>`;
-  const left=`<div class="hcard todo"><header><div class="ht">${hic(COL.red,'orders')}<div><h2>Do these first</h2><p>Biggest money at stake first. Orders that can still be repriced come before anything else.</p></div></div></header>
+  const left=`<div class="hcard todo"><header><div class="ht">${hic(COL.red,'orders')}<div><h2>Needs reviewing</h2><p>Biggest money at stake first. Orders that can still be repriced come before anything else.</p></div></div></header>
    <div class="ttabs">${tabT('all','All',items.length)}${types.map(k=>tabT(k,TYPE_LAB[k],items.filter(x=>x.type===k).length)).join('')}</div>
    ${list.length?show.map(a=>{a.id=a.type+'|'+a.t;const dn=!!tk[a.id],hot=(a.type==='fix'||a.type==='slip')&&a.amt.startsWith('−');return`<div class="trow ${dn?'done':''}" style="--ftc:${TYPE_COL[a.type]}"><span class="ti">${ico(TYPE_ICO[a.type])}</span><div class="tb"><div class="tt">${a.t}</div><div class="tw"><span class="ty">${TYPE_ONE[a.type]}</span>${a.w}</div></div>
     <span class="amt ${hot?'dn':''}">${a.amt}</span><button type="button" class="lnk" ${a.att}>${a.btn} <span aria-hidden="true">→</span></button><button type="button" class="tick" data-tick="${esc(a.id)}" aria-pressed="${dn}" title="${dn?'Put back on the list':'Mark as done'}" aria-label="${dn?'Put back on the list':'Mark as done'}">${dn?'↺':'✓'}</button></div>`;}).join('')
