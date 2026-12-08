@@ -1,7 +1,15 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0D1B3E">
+<link rel="icon" href="/favicon.ico">
 <title>Category Manager Dashboard — DFL Importers</title>
+<style>body { visibility: hidden; }</style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Open+Sans:wght@400;600;700&display=swap">
+<!--
+  Category Manager Dashboard. Standalone portal page, shared by direct link only (not in the rail or the hub).
+  Access: sign-in guard + DFL_PAGE_ROLES['/category-manager-dashboard.html'] (page), can_view_cmd() (data).
+  Data: cmd_* cache tables (filled by cmd_refresh()) and cmd_open_orders() for live open orders. Source: SC-Temp repo, cm-dashboard-src/.
+-->
 <style>
 [hidden]{display:none!important}
 :root{--navy:#0D1B3E;--navy2:#1a2e5a;--blue:#326BD3;--blue-t:#E8F0FC;--bg:#F5F7FA;--card:#fff;--line:#E1E6EF;--line2:#EEF1F6;--ink:#1A2340;--ink2:#4A5578;--ink3:#8A95B0;
@@ -318,11 +326,21 @@ button.prow:hover{background:var(--blue-t)}
 <nav class="ptabs" id="nav" role="tablist" aria-label="Sections"></nav>
 <div class="asofline" id="asof"></div>
 <div id="segs"></div><main id="app"></main></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/shared/supabase-client.js"></script>
+<script src="/shared/routes.js"></script>
+<script src="/shared/auth-guard.js"></script>
 <script>
 'use strict';
 /* ===== config ===== */
-const SB='https://hzagwndglwhcepsirafi.supabase.co', KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh6YWd3bmRnbHdoY2Vwc2lyYWZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMTA1OTcsImV4cCI6MjA5MTY4NjU5N30.ZtU8gCK4TqDMRyES0sOm8iWDOHjkWPwHQEjepvu7PP4';
-const HDR={apikey:KEY,Authorization:'Bearer '+KEY};
+/* Runs inside the DFL portal: /shared/supabase-client.js gives `sb` and SUPABASE_URL, and /shared/auth-guard.js signs the person in.
+   Every request carries the signed-in user's token (never the anon key); the database only answers for the approved viewer. */
+const SB=SUPABASE_URL;
+async function authHdr(){
+  const r=await sb.auth.getSession(),s=r&&r.data&&r.data.session;
+  if(!s)throw Object.assign(new Error('not signed in'),{status:401});
+  return{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+s.access_token};
+}
 const OPEN_ST=['Open','Back Order','Shipping','On Hold','Credit Hold'];
 const NONPROD=new Set(['0','Z-NONSTOCK','SALES']);
 const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -366,7 +384,8 @@ let D=null, LOADING=true, ERR=null;
 
 /* ===== data loading ===== */
 async function restPage(tbl,q,off,limit,count){
-  const r=await fetch(`${SB}/rest/v1/${tbl}?${q}${q?'&':''}limit=${limit}&offset=${off}`,{headers:count?{...HDR,Prefer:'count=exact'}:HDR});
+  const H=await authHdr();
+  const r=await fetch(`${SB}/rest/v1/${tbl}?${q}${q?'&':''}limit=${limit}&offset=${off}`,{headers:count?{...H,Prefer:'count=exact'}:H});
   if(!r.ok){const e=new Error(`${tbl} ${r.status}`);e.status=r.status;e.body=await r.text().catch(()=>'');throw e;}
   const rows=await r.json(); return{rows,total:count?+((r.headers.get('content-range')||'').split('/')[1]):null};
 }
@@ -382,6 +401,8 @@ async function loadAll(){
   LOADING=true;ERR=null;render();
   const step=t=>{const e=$('#ldrMsg');if(e)e.textContent=t;};
   try{
+    const ok=await sb.rpc('can_view_cmd'); // only the approved viewer gets past here (the tables enforce it too)
+    if(ok.error||ok.data!==true)throw Object.assign(new Error('noaccess'),{status:'noaccess'});
     const meta=await rest('cmd_meta','select=*'); if(!meta.length)throw Object.assign(new Error('empty'),{status:'empty'});
     const R={meta:meta[0]}; let n=0; const tot=12;
     const job=(k,tbl,q)=>rest(tbl,q).then(rows=>{R[k]=rows;step(`Loading ${++n} of ${tot}…`);});
@@ -389,7 +410,7 @@ async function loadAll(){
       job('cm','cmd_cm','select=*'),job('month','cmd_month','select=*'),job('dim','cmd_dim_month','select=*'),job('week','cmd_week','select=*'),
       job('cust','cmd_cust','select=*'),job('sku','cmd_sku','select=*'),job('skumr','cmd_sku_month','select=*'),job('slip','cmd_slip','select=*'),
       job('retl','cmd_ret_line','select=*'),job('budget','cmd_budget','select=*'),job('mtd','cmd_mtd','select=*'),
-      rest('so_ordered_items',`select=${OPEN_COLS}&order_type=eq.SO&open_qty=gt.0&order_status=in.(${OPEN_ST.map(encodeURIComponent).join(',')})&order=order_nbr.asc,line_nbr.asc`).then(rows=>{R.open=rows;step(`Loading ${++n} of ${tot}…`);})
+      rest('rpc/cmd_open_orders',`select=${OPEN_COLS}&order_type=eq.SO&open_qty=gt.0&order_status=in.(${OPEN_ST.map(encodeURIComponent).join(',')})&order=order_nbr.asc,line_nbr.asc`).then(rows=>{R.open=rows;step(`Loading ${++n} of ${tot}…`);})
     ]);
     R.keyc=await rest('customers','select=customer_id,segment&segment=in.(Key,Chain)');
     // budget-pace caches already used by the old dashboard; optional, the page still works without them
@@ -1036,7 +1057,8 @@ function render(){
   if(UI.focus){const e=document.getElementById(UI.focus);if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length);}catch(x){}}UI.focus=null;}
 }
 function errHtml(){
-  const e=ERR||{};const missing=e.status===404||e.status==='empty'||/PGRST20[0-9]|does not exist|schema cache/i.test(e.body||'');
+  const e=ERR||{};
+  if(e.status==='noaccess')return`<div class="card" style="max-width:720px;margin:30px auto"><h2>This dashboard is not open to your account yet</h2><p class="lead">It is limited to one person while it is being checked. It will be opened to the category managers once it has been tested.</p></div>`;const missing=e.status===404||e.status==='empty'||/PGRST20[0-9]|does not exist|schema cache/i.test(e.body||'');
   return`<div class="card" style="max-width:720px;margin:30px auto"><h2>${missing?'The category caches are not set up yet':'Could not load the data'}</h2>
   <p class="lead">${missing?'This dashboard reads the cmd_* cache tables. They are created by the category_manager_dashboard migration and filled by <code>select cmd_refresh();</code>.':`The data service answered with an error (${esc(e.status||e.message||'unknown')}). This is usually temporary.`}</p>
   <p><button type="button" class="btn pri" data-reload="1">Try again</button></p></div>`;
@@ -1082,9 +1104,12 @@ function csvOut(w){
   else if(w==='slip'){const ls=D.slip.filter(r=>cs.has(r.c)&&daysBetween(String(r.dt).slice(0,10),D.max)<UI.slip.days);dlCsv('slipped-through.csv',[['Date','Invoice','Customer','Rep','Area','Category','SKU','Product','Qty','Price','Cost','Sales','GP']].concat(ls.map(r=>[String(r.dt).slice(0,10),r.ref,r.cn,r.rep,r.area,r.c,r.sku,r.d,r.qty,r.price,r.cost,r.rev,r.gp])));}
   else if(w==='slow'){const X=computeExc();dlCsv('slow-movers.csv',[['SKU','Product','Category','Status','On hand','Stock value','Last sold','Sales LY','Sales YTD']].concat(X.slow.map(x=>[x.s.sku,x.s.d,x.s.c,x.s.status,x.s.oh,Math.round(x.i.val),x.s.last_sale||'',Math.round(N(x.s.ly_rev)),Math.round(N(x.s.ytd_rev))])));}
 }
-(function boot(){const h=(location.hash||'').slice(1).split('/');if(h[0]==='today'||SEGS[h[0]]){S.tab=h[0];if(h[1]&&SEGS[h[0]]&&SEGS[h[0]].some(x=>x[0]===h[1]))S.seg[h[0]]=h[1];}loadAll();setInterval(()=>{if(D&&!LOADING)refreshOpen();},300000);})();
+(function boot(){const h=(location.hash||'').slice(1).split('/');if(h[0]==='today'||SEGS[h[0]]){S.tab=h[0];if(h[1]&&SEGS[h[0]]&&SEGS[h[0]].some(x=>x[0]===h[1]))S.seg[h[0]]=h[1];}const go=()=>{loadAll();setInterval(()=>{if(D&&!LOADING)refreshOpen();},300000);};
+  /* the portal guard fires dfl-auth-ready once the person is signed in and allowed on this page */
+  if(window.DFL_PROFILE)go();else document.addEventListener('dfl-auth-ready',go,{once:true});
+  if(window.self!==window.top)sb.auth.getSession().then(()=>{if(!window.DFL_PROFILE)go();}); /* framed: the guard stands down */})();
 async function refreshOpen(){ // keep open orders current without reloading the history
-  try{const rows=await rest('so_ordered_items',`select=${OPEN_COLS}&order_type=eq.SO&open_qty=gt.0&order_status=in.(${OPEN_ST.map(encodeURIComponent).join(',')})&order=order_nbr.asc,line_nbr.asc`);D.open=rows;
+  try{const rows=await rest('rpc/cmd_open_orders',`select=${OPEN_COLS}&order_type=eq.SO&open_qty=gt.0&order_status=in.(${OPEN_ST.map(encodeURIComponent).join(',')})&order=order_nbr.asc,line_nbr.asc`);D.open=rows;
     D.lines=rows.map(r=>{const c=foldC(r.item_class),p=N(r.unit_price),uc=N(r.unit_cost),q=N(r.open_qty);return{ord:r.order_nbr,st:r.order_status,cid:r.customer_id,cn:r.customer_name,sku:r.inventory_id,d:r.line_description,c,q,p,uc,oh:N(r.qty_on_hand),rep:normRep(r.salesperson),area:r.sales_area||'–',dt:r.order_date,val:q*p,gp:q*(p-uc),gpp:p>0?(p-uc)/p:null,zero:p<=0,nocost:uc<=0,seg:D.keySeg.get(r.customer_id)||''};}).filter(l=>D.catSet.has(l.c));render();}catch(e){}
 }
 

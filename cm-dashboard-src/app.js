@@ -38,7 +38,8 @@ function render(){
   if(UI.focus){const e=document.getElementById(UI.focus);if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length);}catch(x){}}UI.focus=null;}
 }
 function errHtml(){
-  const e=ERR||{};const missing=e.status===404||e.status==='empty'||/PGRST20[0-9]|does not exist|schema cache/i.test(e.body||'');
+  const e=ERR||{};
+  if(e.status==='noaccess')return`<div class="card" style="max-width:720px;margin:30px auto"><h2>This dashboard is not open to your account yet</h2><p class="lead">It is limited to one person while it is being checked. It will be opened to the category managers once it has been tested.</p></div>`;const missing=e.status===404||e.status==='empty'||/PGRST20[0-9]|does not exist|schema cache/i.test(e.body||'');
   return`<div class="card" style="max-width:720px;margin:30px auto"><h2>${missing?'The category caches are not set up yet':'Could not load the data'}</h2>
   <p class="lead">${missing?'This dashboard reads the cmd_* cache tables. They are created by the category_manager_dashboard migration and filled by <code>select cmd_refresh();</code>.':`The data service answered with an error (${esc(e.status||e.message||'unknown')}). This is usually temporary.`}</p>
   <p><button type="button" class="btn pri" data-reload="1">Try again</button></p></div>`;
@@ -84,9 +85,12 @@ function csvOut(w){
   else if(w==='slip'){const ls=D.slip.filter(r=>cs.has(r.c)&&daysBetween(String(r.dt).slice(0,10),D.max)<UI.slip.days);dlCsv('slipped-through.csv',[['Date','Invoice','Customer','Rep','Area','Category','SKU','Product','Qty','Price','Cost','Sales','GP']].concat(ls.map(r=>[String(r.dt).slice(0,10),r.ref,r.cn,r.rep,r.area,r.c,r.sku,r.d,r.qty,r.price,r.cost,r.rev,r.gp])));}
   else if(w==='slow'){const X=computeExc();dlCsv('slow-movers.csv',[['SKU','Product','Category','Status','On hand','Stock value','Last sold','Sales LY','Sales YTD']].concat(X.slow.map(x=>[x.s.sku,x.s.d,x.s.c,x.s.status,x.s.oh,Math.round(x.i.val),x.s.last_sale||'',Math.round(N(x.s.ly_rev)),Math.round(N(x.s.ytd_rev))])));}
 }
-(function boot(){const h=(location.hash||'').slice(1).split('/');if(h[0]==='today'||SEGS[h[0]]){S.tab=h[0];if(h[1]&&SEGS[h[0]]&&SEGS[h[0]].some(x=>x[0]===h[1]))S.seg[h[0]]=h[1];}loadAll();setInterval(()=>{if(D&&!LOADING)refreshOpen();},300000);})();
+(function boot(){const h=(location.hash||'').slice(1).split('/');if(h[0]==='today'||SEGS[h[0]]){S.tab=h[0];if(h[1]&&SEGS[h[0]]&&SEGS[h[0]].some(x=>x[0]===h[1]))S.seg[h[0]]=h[1];}const go=()=>{loadAll();setInterval(()=>{if(D&&!LOADING)refreshOpen();},300000);};
+  /* the portal guard fires dfl-auth-ready once the person is signed in and allowed on this page */
+  if(window.DFL_PROFILE)go();else document.addEventListener('dfl-auth-ready',go,{once:true});
+  if(window.self!==window.top)sb.auth.getSession().then(()=>{if(!window.DFL_PROFILE)go();}); /* framed: the guard stands down */})();
 async function refreshOpen(){ // keep open orders current without reloading the history
-  try{const rows=await rest('so_ordered_items',`select=${OPEN_COLS}&order_type=eq.SO&open_qty=gt.0&order_status=in.(${OPEN_ST.map(encodeURIComponent).join(',')})&order=order_nbr.asc,line_nbr.asc`);D.open=rows;
+  try{const rows=await rest('rpc/cmd_open_orders',`select=${OPEN_COLS}&order_type=eq.SO&open_qty=gt.0&order_status=in.(${OPEN_ST.map(encodeURIComponent).join(',')})&order=order_nbr.asc,line_nbr.asc`);D.open=rows;
     D.lines=rows.map(r=>{const c=foldC(r.item_class),p=N(r.unit_price),uc=N(r.unit_cost),q=N(r.open_qty);return{ord:r.order_nbr,st:r.order_status,cid:r.customer_id,cn:r.customer_name,sku:r.inventory_id,d:r.line_description,c,q,p,uc,oh:N(r.qty_on_hand),rep:normRep(r.salesperson),area:r.sales_area||'–',dt:r.order_date,val:q*p,gp:q*(p-uc),gpp:p>0?(p-uc)/p:null,zero:p<=0,nocost:uc<=0,seg:D.keySeg.get(r.customer_id)||''};}).filter(l=>D.catSet.has(l.c));render();}catch(e){}
 }
 

@@ -1,7 +1,13 @@
 'use strict';
 /* ===== config ===== */
-const SB='https://hzagwndglwhcepsirafi.supabase.co', KEY='__ANON_KEY__';
-const HDR={apikey:KEY,Authorization:'Bearer '+KEY};
+/* Runs inside the DFL portal: /shared/supabase-client.js gives `sb` and SUPABASE_URL, and /shared/auth-guard.js signs the person in.
+   Every request carries the signed-in user's token (never the anon key); the database only answers for the approved viewer. */
+const SB=SUPABASE_URL;
+async function authHdr(){
+  const r=await sb.auth.getSession(),s=r&&r.data&&r.data.session;
+  if(!s)throw Object.assign(new Error('not signed in'),{status:401});
+  return{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+s.access_token};
+}
 const OPEN_ST=['Open','Back Order','Shipping','On Hold','Credit Hold'];
 const NONPROD=new Set(['0','Z-NONSTOCK','SALES']);
 const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -45,7 +51,8 @@ let D=null, LOADING=true, ERR=null;
 
 /* ===== data loading ===== */
 async function restPage(tbl,q,off,limit,count){
-  const r=await fetch(`${SB}/rest/v1/${tbl}?${q}${q?'&':''}limit=${limit}&offset=${off}`,{headers:count?{...HDR,Prefer:'count=exact'}:HDR});
+  const H=await authHdr();
+  const r=await fetch(`${SB}/rest/v1/${tbl}?${q}${q?'&':''}limit=${limit}&offset=${off}`,{headers:count?{...H,Prefer:'count=exact'}:H});
   if(!r.ok){const e=new Error(`${tbl} ${r.status}`);e.status=r.status;e.body=await r.text().catch(()=>'');throw e;}
   const rows=await r.json(); return{rows,total:count?+((r.headers.get('content-range')||'').split('/')[1]):null};
 }
@@ -61,6 +68,8 @@ async function loadAll(){
   LOADING=true;ERR=null;render();
   const step=t=>{const e=$('#ldrMsg');if(e)e.textContent=t;};
   try{
+    const ok=await sb.rpc('can_view_cmd'); // only the approved viewer gets past here (the tables enforce it too)
+    if(ok.error||ok.data!==true)throw Object.assign(new Error('noaccess'),{status:'noaccess'});
     const meta=await rest('cmd_meta','select=*'); if(!meta.length)throw Object.assign(new Error('empty'),{status:'empty'});
     const R={meta:meta[0]}; let n=0; const tot=12;
     const job=(k,tbl,q)=>rest(tbl,q).then(rows=>{R[k]=rows;step(`Loading ${++n} of ${tot}…`);});
@@ -68,7 +77,7 @@ async function loadAll(){
       job('cm','cmd_cm','select=*'),job('month','cmd_month','select=*'),job('dim','cmd_dim_month','select=*'),job('week','cmd_week','select=*'),
       job('cust','cmd_cust','select=*'),job('sku','cmd_sku','select=*'),job('skumr','cmd_sku_month','select=*'),job('slip','cmd_slip','select=*'),
       job('retl','cmd_ret_line','select=*'),job('budget','cmd_budget','select=*'),job('mtd','cmd_mtd','select=*'),
-      rest('so_ordered_items',`select=${OPEN_COLS}&order_type=eq.SO&open_qty=gt.0&order_status=in.(${OPEN_ST.map(encodeURIComponent).join(',')})&order=order_nbr.asc,line_nbr.asc`).then(rows=>{R.open=rows;step(`Loading ${++n} of ${tot}…`);})
+      rest('rpc/cmd_open_orders',`select=${OPEN_COLS}&order_type=eq.SO&open_qty=gt.0&order_status=in.(${OPEN_ST.map(encodeURIComponent).join(',')})&order=order_nbr.asc,line_nbr.asc`).then(rows=>{R.open=rows;step(`Loading ${++n} of ${tot}…`);})
     ]);
     R.keyc=await rest('customers','select=customer_id,segment&segment=in.(Key,Chain)');
     // budget-pace caches already used by the old dashboard; optional, the page still works without them
