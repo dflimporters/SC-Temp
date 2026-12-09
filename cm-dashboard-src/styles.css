@@ -756,3 +756,7 @@ table.calm tr:not(.subr):hover td{background:#F7FAFE}
 .xr2s{grid-template-columns:minmax(210px,1.6fr) 130px 120px 100px 100px 90px 120px;min-width:900px}
 .xr2s .ar{font-size:12.5px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .xr.h .xth{padding:0}
+
+.xr2s{grid-template-columns:minmax(230px,1.7fr) 140px 130px 130px 140px 110px 120px;min-width:1040px}
+.xr2s .n,.xr2s.h .n{text-align:center}
+.xr2s .ar{padding-right:8px}
