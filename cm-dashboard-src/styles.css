@@ -743,3 +743,7 @@ table.calm tr:not(.subr):hover td{background:#F7FAFE}
 @media (max-width:900px){.xov-h,.xov-r{grid-template-columns:72px minmax(0,1fr) 112px;gap:10px}.xov-h span:last-child,.xov .st{padding-left:8px}}
 
 .xr.h .n,.xr.h .ctr{font-size:10.5px}
+
+.xtiles>div{box-shadow:none}
+.xmore{white-space:nowrap;cursor:help;border-bottom:1px dotted var(--ink3);font-weight:700}.xmore:hover,.xmore:focus{color:var(--ink);outline:0}
+.xtipb{position:fixed;z-index:99999;max-width:320px;background:#0D1B3E;color:#fff;border-radius:10px;padding:9px 12px;font-size:12px;line-height:1.5;white-space:pre-line;box-shadow:0 8px 24px rgba(13,27,62,.3);pointer-events:none}

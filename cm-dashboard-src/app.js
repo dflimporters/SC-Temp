@@ -133,3 +133,13 @@ document.addEventListener('dragend',()=>document.querySelectorAll('.drag,.over')
 document.addEventListener('dragover',e=>{const col=e.target.closest&&e.target.closest('[data-col]');if(col){e.preventDefault();col.classList.add('over');}});
 document.addEventListener('dragleave',e=>{const col=e.target.closest&&e.target.closest('[data-col]');if(col&&!col.contains(e.relatedTarget))col.classList.remove('over');});
 document.addEventListener('drop',e=>{const col=e.target.closest&&e.target.closest('[data-col]');if(!col)return;e.preventDefault();const id=e.dataTransfer.getData('text/plain');if(id){setStat(id,col.dataset.col);render();}});
+
+/* hover / focus / tap tooltip for [data-tip] */
+(function(){let tb=null;const hide=()=>{if(tb){tb.remove();tb=null;}};
+const show=el=>{hide();const t=el.getAttribute('data-tip');if(!t)return;tb=document.createElement('div');tb.className='xtipb';tb.textContent=t;document.body.appendChild(tb);const r=el.getBoundingClientRect(),w=tb.offsetWidth,h=tb.offsetHeight;let x=Math.max(8,Math.min(r.left+r.width/2-w/2,innerWidth-w-8)),y=r.top-h-8;if(y<8)y=r.bottom+8;tb.style.left=x+'px';tb.style.top=y+'px';};
+document.addEventListener('mouseover',e=>{const el=e.target.closest&&e.target.closest('[data-tip]');if(el)show(el);});
+document.addEventListener('mouseout',e=>{if(e.target.closest&&e.target.closest('[data-tip]'))hide();});
+document.addEventListener('focusin',e=>{const el=e.target.closest&&e.target.closest('[data-tip]');if(el)show(el);});
+document.addEventListener('focusout',hide);
+document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('[data-tip]');if(el)show(el);else hide();},true);
+})();
