@@ -46,8 +46,9 @@ const saveS=()=>{try{localStorage.setItem('cmd.v2',JSON.stringify({t:S.t,mgr:S.m
 const UI={todoF:'all',info:{},sort:{},all:{},ord:{q:'',st:'all',view:'ord'},slip:{q:'',days:30,below:false,view:'lines'},
   decl:{open:{},sub:'map',dim:'area',per:'ytd',show:'down',seg:'kc',area:'All',rep:'All',bucket:'ytd',q:'',group:'cc',status:'all'},
   stock:{q:'',view:'out'},slow:{q:'',view:'stock'},prod:{q:'',st:'all',mode:'mom'},
-  bo:{q:'',view:'sku',st:'Back Order'},ret:{q:'',days:120,view:'lines'},proj:{method:'pace'},reps:{exp:{},q:'',show:'all',area:'All'},areas:{q:''},sper:'m',mtab:'ov',msort:{},mpf:'all',sto:{q:'',st:'all',per:'m',seg:'all',area:'All',rep:'All'},pen:{q:'',area:'All',exp:{},under:false},gp:{view:'month',a:null,b:null,preset:'prior'}};
+  bo:{q:'',view:'sku',st:'Back Order'},ret:{q:'',days:120,view:'lines'},proj:{method:'pace'},reps:{exp:{},q:'',show:'all',area:'All'},areas:{q:''},sper:'m',mtab:'ov',msort:{},mpf:'all',pn:{q:'',st:'all',area:'All',seg:'all',cat:'All'},pnt:'stop',sto:{q:'',st:'all',per:'m',seg:'all',area:'All',rep:'All'},pen:{q:'',area:'All',exp:{},under:false},gp:{view:'month',a:null,b:null,preset:'prior'}};
 let D=null, LOADING=true, ERR=null;
+const PEN={state:'idle',rows:[]}; // penetration roll-up, read the first time the tab opens
 const STC={}; // one store's product and month detail, read when its pop-up opens
 
 /* ===== data loading ===== */
@@ -68,7 +69,7 @@ async function rest(tbl,q='',pageSize=1000){
    PostgREST rejects a sort or filter on a column that is not in the select list of a function call (HTTP 400). */
 const OPEN_COLS='order_nbr,order_status,order_date,customer_id,customer_name,inventory_id,line_description,item_class,open_qty,unit_price,unit_cost,qty_on_hand,salesperson,sales_area,latency_days';
 async function loadAll(){
-  LOADING=true;ERR=null;for(const k in STC)delete STC[k];render();
+  LOADING=true;ERR=null;for(const k in STC)delete STC[k];PEN.state='idle';PEN.rows=[];render();
   const step=t=>{const e=$('#ldrMsg');if(e)e.textContent=t;};
   try{
     const ok=await sb.rpc('can_view_cmd'); // only the approved viewer gets past here (the tables enforce it too)

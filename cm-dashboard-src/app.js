@@ -1,9 +1,9 @@
 /* ===== shell ===== */
 const NAV=[['today','Today'],['orders','Orders'],['sales','Sales'],['stock','Stock'],['margin','Margin & returns']];
-const SEGS={orders:[['open','Open orders']],sales:[['reps','Reps'],['down','Areas'],['stores','Stores'],['prod','Products'],['pen','Not yet bought']],
+const SEGS={orders:[['open','Open orders']],sales:[['reps','Reps'],['stores','Stores'],['prod','Products'],['pnt','Penetration']],
   stock:[['low','Low & out of stock'],['slow','Slow movers']],margin:[['gp','GP tracker'],['ret','Returns'],['slip','Slipped through']]};
-const VIEWS={today:vToday,'orders.open':vOrders,'margin.slip':vSlip,'sales.down':vMap,'sales.stores':vStores,'sales.prod':vProd,'sales.pen':vPen,'sales.reps':vReps,'stock.low':vStock,'stock.slow':vSlow,'margin.gp':vGp,'margin.ret':vRet};
-const INPUTS={ord_q:['ord','q'],slip_q:['slip','q'],decl_q:['decl','q'],stock_q:['stock','q'],slow_q:['slow','q'],prod_q:['prod','q'],bo_q:['bo','q'],ret_q:['ret','q'],reps_q:['reps','q'],areas_q:['areas','q'],sto_q:['sto','q'],pen_q:['pen','q']};
+const VIEWS={today:vToday,'orders.open':vOrders,'margin.slip':vSlip,'sales.pnt':vPenet,'sales.stores':vStores,'sales.prod':vProd,'sales.reps':vReps,'stock.low':vStock,'stock.slow':vSlow,'margin.gp':vGp,'margin.ret':vRet};
+const INPUTS={ord_q:['ord','q'],slip_q:['slip','q'],decl_q:['decl','q'],stock_q:['stock','q'],slow_q:['slow','q'],prod_q:['prod','q'],bo_q:['bo','q'],ret_q:['ret','q'],reps_q:['reps','q'],areas_q:['areas','q'],sto_q:['sto','q'],pen_q:['pen','q'],pn_q:['pn','q']};
 const curSeg=t=>S.seg[t]||(SEGS[t]||[[]])[0][0];
 const viewKey=()=>S.tab==='today'?'today':S.tab+'.'+curSeg(S.tab);
 function setPath(path,val){const ROOT={ui:UI,s:S},p=path.split('.');let o=ROOT[p[0]];for(let i=1;i<p.length-1;i++)o=o[p[i]];o[p[p.length-1]]=val;if(p[0]==='s')saveS();}
@@ -67,6 +67,8 @@ document.addEventListener('click',e=>{
   if(d.info){UI.info[d.info]=!UI.info[d.info];render();return;}
   if(d.dexp){const k=d.dexp;if(k.startsWith('pen:')){const p=k.slice(4);UI.pen.exp[p]=!UI.pen.exp[p];}else if(k.startsWith('rep:')){const p=k.slice(4);UI.reps.exp[p]=!UI.reps.exp[p];}else{const o=UI.decl.open||(UI.decl.open={});o[k]=!o[k];}render();return;}
   if(d.reppng){repPng(d.reppng).catch(()=>toast('Could not make the picture. Use Copy as text instead.'));return;}
+  if(d.copypn){copyText(penText(d.copypn),'Copied. Paste it into WhatsApp.');return;}
+  if(d.sendpn){penPng(d.sendpn).catch(()=>toast('Could not make the picture. Use Copy as text instead.'));return;}
   if(d.copystore){const[i,...c]=d.copystore.split('|');copyText(stText(i,c.join('|')),'Copied. Paste it into WhatsApp.');return;}
   if(d.sendstore){const[i,...c]=d.sendstore.split('|');stPng(i,c.join('|')).catch(()=>toast('Could not make the picture. Use Copy as text instead.'));return;}
   if(d.copyrep){copyText(repText(d.copyrep),'Copied. Paste it into WhatsApp.');return;}
