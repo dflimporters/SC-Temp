@@ -48,6 +48,7 @@ const UI={todoF:'all',info:{},sort:{},all:{},ord:{q:'',st:'all',view:'ord'},slip
   stock:{q:'',view:'out'},slow:{q:'',view:'stock'},prod:{q:'',st:'all',mode:'mom'},
   bo:{q:'',view:'sku',st:'Back Order'},ret:{q:'',days:120,view:'lines'},proj:{method:'pace'},reps:{exp:{},q:'',show:'all',area:'All'},areas:{q:''},sper:'m',mtab:'ov',msort:{},mpf:'all',sto:{q:'',st:'all',per:'y',seg:'all',area:'All',rep:'All'},pen:{q:'',area:'All',exp:{},under:false},gp:{view:'month',a:null,b:null,preset:'prior'}};
 let D=null, LOADING=true, ERR=null;
+const STC={}; // one store's product and month detail, read when its pop-up opens
 
 /* ===== data loading ===== */
 async function restPage(tbl,q,off,limit,count){
@@ -67,7 +68,7 @@ async function rest(tbl,q='',pageSize=1000){
    PostgREST rejects a sort or filter on a column that is not in the select list of a function call (HTTP 400). */
 const OPEN_COLS='order_nbr,order_status,order_date,customer_id,customer_name,inventory_id,line_description,item_class,open_qty,unit_price,unit_cost,qty_on_hand,salesperson,sales_area,latency_days';
 async function loadAll(){
-  LOADING=true;ERR=null;render();
+  LOADING=true;ERR=null;for(const k in STC)delete STC[k];render();
   const step=t=>{const e=$('#ldrMsg');if(e)e.textContent=t;};
   try{
     const ok=await sb.rpc('can_view_cmd'); // only the approved viewer gets past here (the tables enforce it too)
