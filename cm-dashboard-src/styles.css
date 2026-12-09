@@ -712,4 +712,34 @@ table.calm tr:not(.subr):hover td{background:#F7FAFE}
 .xtier{font-style:normal;font-size:11px;font-weight:700;background:#EEF3FB;color:#51648C;border-radius:999px;padding:2px 9px;white-space:nowrap}
 .mrank.up b{color:#14733C}
 .xnote{font-size:11.5px;color:var(--ink3);margin:10px 0 0;line-height:1.5}
-@media (max-width:900px){.xg2{grid-template-columns:1fr}.xtiles{grid-template-columns:repeat(2,1fr)}.xvh{flex-wrap:wrap}.xr2{margin-left:0;width:100%}.xcat{grid-template-columns:minmax(90px,1fr) 90px 60px 70px}.xcat span:nth-child(5){display:none}.xcu{grid-template-columns:minmax(120px,1fr) 60px 70px 76px}.xcu span:nth-child(4),.xcu span:nth-child(6){display:none}.xcu.nbr{grid-template-columns:minmax(120px,1fr) 70px 80px}.xcu.nbr span:nth-child(4){display:block}.xbox{margin:0 14px 16px}.xg2,.xpage .xbar{padding-left:14px;padding-right:14px}}
+@media (max-width:900px){.xg2{grid-template-columns:1fr}.xtiles{grid-template-columns:repeat(2,1fr)}.xvh{flex-wrap:wrap}.xr2{margin-left:0;width:100%}.xbox{margin:0 14px 16px}.xg2,.xpage .xbar{padding-left:14px;padding-right:14px}}
+
+/* round 5: coloured cards, headed overview tables, wide single-column tabs, sortable headers */
+.xtiles>div{background:linear-gradient(135deg,var(--tc),color-mix(in srgb,var(--tc) 66%,#0D1B3E));color:#fff;box-shadow:0 4px 14px color-mix(in srgb,var(--tc) 30%,transparent)}
+.xtiles small{color:rgba(255,255,255,.86);font-weight:600}.xtiles b{color:#fff;font-size:20px}.xtiles em{color:rgba(255,255,255,.84)}
+.xov{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.xov-h,.xov-r{display:grid;grid-template-columns:92px minmax(0,1fr) 150px;gap:18px;padding:10px 16px;align-items:center}
+.xov-h{background:#F6F8FC;font-size:10.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--ink3);font-family:var(--head);padding-top:8px;padding-bottom:8px}
+.xov-r{border-top:1px solid var(--line);font-size:13px;line-height:1.45}
+.xov .il{font-size:11px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.4px}
+.xov-h span:last-child,.xov .st{padding-left:26px}
+.xov .pill{white-space:nowrap;font-size:11px}
+.mbd.one{grid-template-columns:1fr}
+.xboxi{overflow-x:auto}
+.xth{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font:inherit;text-transform:inherit;letter-spacing:inherit;color:inherit;white-space:nowrap}
+.xth i{font-style:normal;font-size:9px;opacity:.4}.xth.on{color:#3B63D4}.xth.on i{opacity:1}.xth:hover{color:#3B63D4}.xth:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:4px}
+.xcat{grid-template-columns:minmax(150px,1.3fr) minmax(170px,1.5fr) 90px 90px 96px 70px;min-width:720px}
+.xcu{grid-template-columns:minmax(200px,2.2fr) 70px 92px 92px 92px 76px 112px;gap:12px;min-width:820px}
+.xcu.nbr{grid-template-columns:minmax(190px,1.7fr) 64px 92px 100px minmax(170px,1.7fr) 112px}
+.xpr{display:grid;grid-template-columns:minmax(210px,2.1fr) 104px 86px 100px 86px 80px 66px 66px;gap:12px;align-items:center;padding:9px 12px;border-top:1px solid var(--line);font-size:12.5px;min-width:900px}
+.xpr.h{border-top:0;background:#F6F8FC;font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--ink3);font-family:var(--head);padding:7px 12px}
+.xpr .nm b{display:block;font-family:var(--head);font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xpr .nm small{font-size:11px;color:var(--ink3)}
+.xpr .c{text-align:center}.xpr .up{color:#14733C}.xpr .dn{color:#C23030}.xpr .blue{color:#2F5BC4}.xpr b{font-family:var(--head);font-weight:800}
+.xcat .n,.xcu .n,.xpr .n{text-align:center;font-variant-numeric:tabular-nums}
+.xcat.h .n,.xcu.h .n,.xpr.h .n{text-align:center}
+.xcu .usu{font-size:12px;color:var(--ink2);line-height:1.35}.xcu .usu em{font-style:normal;color:var(--ink3)}
+.xr .ctr,.xr.h .ctr{text-align:center}
+.xpage .xr .xpill{min-width:0}
+@media (max-width:900px){.xov-h,.xov-r{grid-template-columns:72px minmax(0,1fr) 112px;gap:10px}.xov-h span:last-child,.xov .st{padding-left:8px}}
+
+.xr.h .n,.xr.h .ctr{font-size:10.5px}
