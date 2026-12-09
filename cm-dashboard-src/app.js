@@ -51,7 +51,7 @@ let inT=null;
 document.addEventListener('click',e=>{
   if(UI.dd&&!e.target.closest('.dd')){UI.dd=null;render();return;}
   const pr=e.target.closest('[data-prod]');if(pr){UI.ord.q=pr.dataset.prod;UI.ord.view='ord';UI.ord.st='all';render();return;}
-  const oc=e.target.closest('[data-open]');if(oc&&!e.target.closest('button')){UI.modal=oc.dataset.open;UI.mtab='ov';UI.msort={};UI.mpf='all';render();return;}
+  const oc=e.target.closest('[data-open]');if(oc&&!e.target.closest('button')){UI.modal=oc.dataset.open;UI.mtab='ov';{const keep=UI.msort&&UI.msort.sto;UI.msort=keep?{sto:keep}:{};}UI.mpf='all';render();return;}
   const b=e.target.closest('button,[data-tab]');if(!b)return;const d=b.dataset;
   if(d.mclose){UI.modal=null;render();return;}
   if(d.msort){const[t,k]=d.msort.split('|'),o=UI.msort[t];UI.msort[t]={k,d:o&&o.k===k?-o.d:(d.num?-1:1)};render();return;}
