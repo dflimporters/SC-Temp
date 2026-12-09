@@ -794,3 +794,9 @@ table.calm tr:not(.subr):hover td{background:#F7FAFE}
 
 .mbd.st .todo{background:#F6F8FC;border:1px solid #E1E7F2;border-left:4px solid #0D1B3E;border-radius:10px;color:var(--ink)}
 .modal .xrep{line-height:1.4}
+
+/* stores page: actual, target, gap */
+.xr2s{grid-template-columns:minmax(220px,1.6fr) 120px 120px 120px 120px 130px 100px 100px;min-width:1130px}
+.xr2s .n small{display:block;font-size:11px;color:var(--ink3);font-weight:600;margin-top:1px}
+.xbtns{display:flex;gap:10px;margin-top:12px}
+.xbtns .lnk.big{margin-top:0;flex:1}

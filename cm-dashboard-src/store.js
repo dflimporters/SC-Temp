@@ -18,11 +18,11 @@ const STR={l:0,d:1,s:2,g:3,n:4};
 function stCalc(cid,cat){
   const cats=new Set(cat?[cat]:scopeCats()),rows=D.cust.filter(r=>r.cid===cid&&cats.has(r.c));
   if(!rows.length)return null;
-  const f={cid,cat:cat||'',n:tc(rows[0].cn),rep:rows[0].rep||'',area:rows[0].area||'',seg:rows[0].seg||'',ytd:0,lytd:0,gp:0,gpl:0,mtd:0,lmtd:0,gpm:0,gplm:0,last:null};
-  rows.forEach(r=>{f.ytd+=N(r.ytd);f.lytd+=N(r.lytd);f.gp+=N(r.gp_ytd);f.gpl+=N(r.gp_lytd);f.mtd+=N(r.mtd);f.lmtd+=N(r.ly_mtd);f.gpm+=N(r.gp_mtd);f.gplm+=N(r.gp_ly_mtd);if(r.last_sale&&(!f.last||r.last_sale>f.last))f.last=r.last_sale;});
+  const f={cid,cat:cat||'',n:tc(rows[0].cn),rep:rows[0].rep||'',area:rows[0].area||'',seg:rows[0].seg||'',ytd:0,lytd:0,gp:0,gpl:0,mtd:0,lmtd:0,gpm:0,gplm:0,tm:0,ty:0,htm:0,hty:0,last:null};
+  rows.forEach(r=>{f.ytd+=N(r.ytd);f.lytd+=N(r.lytd);f.gp+=N(r.gp_ytd);f.gpl+=N(r.gp_lytd);f.mtd+=N(r.mtd);f.lmtd+=N(r.ly_mtd);f.gpm+=N(r.gp_mtd);f.gplm+=N(r.gp_ly_mtd);if(r.tgt_mtd!=null){f.tm+=N(r.tgt_mtd);f.htm=1;}if(r.tgt_ytd!=null){f.ty+=N(r.tgt_ytd);f.hty=1;}if(r.last_sale&&(!f.last||r.last_sale>f.last))f.last=r.last_sale;});
   const X=stLoad(cid),ok=X.state==='ok',dom=+D.max.slice(8,10);
   const sk=ok?X.sku.filter(r=>cats.has(r.c)):[],mo=ok?X.mo.filter(r=>cats.has(r.c)):[];
-  const ma=f.mtd,mb=f.lmtd,mgap=ma-mb,mpc=mb>0?ma/mb-1:null;
+  const ma=f.mtd,mb=f.lmtd,mgap=ma-mb,mpc=mb>0?ma/mb-1:null,hasT=!!(f.htm&&f.tm>0),tgap=hasT?ma-f.tm:null,tpc=hasT?ma/f.tm:null,hasTY=!!(f.hty&&f.ty>0),typc=hasTY?f.ytd/f.ty:null;
   const yp=f.lytd>0?f.ytd/f.lytd-1:null,mp=mb>0&&dom>=8?mpc:null,gap=f.ytd-f.lytd;
   /* the alert: is this store getting worse, steady or better? The month only counts once there are a few days of it. */
   let tone,head,msg;
@@ -62,17 +62,18 @@ function stCalc(cid,cat){
   else if(tone==='green')todo=`Find out what is working here and see whether ${first} can add more products.`;
   else if(tone==='blue')todo=`A new store. Ask ${first} to make sure they come back for a second order.`;
   else todo=`Nothing urgent. Ask ${first} what else this store could be buying.`;
-  return{f,cats,ok,state:X.state,tone,head,msg,yp,mp,mpc,gap,ma,mb,mgap,dom,prods,cnt,T,L,tag,fell,todo,top,m0,Y,scope:cat?cat:scopeName()};
+  return{f,cats,ok,state:X.state,tone,head,msg,yp,mp,mpc,gap,ma,mb,mgap,hasT,tgap,tpc,hasTY,typc,dom,prods,cnt,T,L,tag,fell,todo,top,m0,Y,scope:cat?cat:scopeName()};
 }
 const stText=(cid,cat)=>{const c=stCalc(cid,cat);if(!c)return'';const f=c.f,L=[];
   L.push(`*${f.n}* (${[f.seg,f.area].filter(Boolean).join(', ')}): ${c.head}`);
-  L.push(`This month: ${J(f.mtd)} against ${J(f.lmtd)} in the same days last year${c.mpc==null?'':` (${SP(c.mpc)})`}.`);
+  if(c.hasT)L.push(`This month: ${J(f.mtd)} against a target of ${J(f.tm)} so far, ${c.tgap<0?'behind by':'ahead by'} ${J(Math.abs(c.tgap))} (${Math.round(c.tpc*100)}% of target).`);
+  L.push(`${c.hasT?'Same days last year':'This month'}: ${c.hasT?J(f.lmtd)+(c.mpc==null?'':` (${SP(c.mpc)} on last year)`):`${J(f.mtd)} against ${J(f.lmtd)} in the same days last year${c.mpc==null?'':` (${SP(c.mpc)})`}`}.`);
   L.push(`This year: ${J(f.ytd)} against ${J(f.lytd)} last year${c.yp==null?'':` (${SP(c.yp)})`}.`);
   const bad=c.prods.filter(x=>x.d<0).sort((a,b)=>a.d-b.d).slice(0,4);
   if(bad.length)L.push('Biggest drops: '+bad.map(x=>`${x.n} (${SJ(x.d)}${x.sk==='l'?', stopped':''})`).join('; ')+'.');
   if(f.last)L.push(`Last order ${dAgoL(f.last)}.`);
   L.push(c.todo);return L.join('\n');};
-const stBar=(l,sub,a,b,pc,tone)=>{const mx=Math.max(a,b,1);return`<div class="r"><div class="l">${l}<small>${sub}</small></div><div class="bb"><div><i style="width:${Math.max(1.5,a/mx*100)*.62}%;background:${tone}"></i><span>${J(a)}</span> this year</div><div><i style="width:${Math.max(1.5,b/mx*100)*.62}%;background:#C9D2E6"></i><span>${J(b)}</span> last year</div></div><div class="pc">${b>0?`<span class="pill ${pc<=-.05?'red':pc>=.05?'green':'grey'}">${SP(pc)}</span>`:'<span class="pill blue">New</span>'}</div></div>`;};
+const stBar=(l,sub,a,b,pc,tone,ta='this year')=>{const mx=Math.max(a,b,1);return`<div class="r"><div class="l">${l}<small>${sub}</small></div><div class="bb"><div><i style="width:${Math.max(1.5,a/mx*100)*.62}%;background:${tone}"></i><span>${J(a)}</span> ${ta}</div><div><i style="width:${Math.max(1.5,b/mx*100)*.62}%;background:#C9D2E6"></i><span>${J(b)}</span> last year</div></div><div class="pc">${b>0?`<span class="pill ${pc<=-.05?'red':pc>=.05?'green':'grey'}">${SP(pc)}</span>`:'<span class="pill blue">New</span>'}</div></div>`;};
 function stBars(c,x0,y0,W,H,txt){ // the month-by-month bars, as SVG shapes (used by the page and by the picture)
   const gw=W/12,bw=Math.min(17,gw*.36),mx=Math.max(1,...c.T.map(x=>x||0),...c.L.map(x=>x||0));let g='';
   for(let i=0;i<12;i++){
@@ -89,9 +90,10 @@ function stChart(c){
 function stModal(cid,cat){
   const c=stCalc(cid,cat||'');if(!c)return'';
   const f=c.f,col=stTone[c.tone],gpm=div(f.gpm,f.mtd),gplm=div(f.gplm,f.lmtd),down=c.mgap<0,tn=hcol(f.n);
-  const amt=SJ(c.mgap),lab=`${down?'Down':'Up'} on last year this month`;
-  const tiles=[['This month',J(f.mtd),`vs ${J(f.lmtd)} last year`,'#3B63D4'],['Change',amt,c.mpc==null?'vs last year':`${c.mpc<0?'down':'up'} ${pcs(c.mpc)} vs last year`,down?'#D63B3B':'#1A8F4C'],['Margin',gpm==null?'–':P(gpm),gplm==null?'this month':`vs ${P(gplm)} last year`,'#7A4BC4'],['Last order',dAgoL(f.last),f.last?fmtD(String(f.last).slice(0,10)):'','#C47A1A']];
-  const pace=`<div class="xpace">${stBar('This year','against last year',f.ytd,f.lytd,c.yp==null?0:c.yp,col)}</div>`;
+  const amt=c.hasT?SJ(c.tgap):SJ(c.mgap),lab=c.hasT?`${c.tgap<0?'Behind':'Ahead of'} target this month`:`${down?'Down':'Up'} on last year this month`,hd=c.hasT?c.tgap<0:down;
+  const tdn=c.hasT&&c.tgap<0,t1=c.hasT?['This month',J(f.mtd),`target ${J(f.tm)} so far`,'#3B63D4']:['This month',J(f.mtd),`vs ${J(f.lmtd)} last year`,'#3B63D4'],t2=c.hasT?['Gap to target',SJ(c.tgap),`${Math.round(c.tpc*100)}% of target so far`,tdn?'#D63B3B':'#1A8F4C']:['Change',amt,c.mpc==null?'vs last year':`${c.mpc<0?'down':'up'} ${pcs(c.mpc)} vs last year`,down?'#D63B3B':'#1A8F4C'];
+  const tiles=[t1,t2,['Margin',gpm==null?'–':P(gpm),gplm==null?'this month':`vs ${P(gplm)} last year`,'#7A4BC4'],['Last order',dAgoL(f.last),f.last?fmtD(String(f.last).slice(0,10)):'','#C47A1A']];
+  const pace=`<div class="xpace">${stBar('This month','same days last year',f.mtd,f.lmtd,c.mpc==null?0:c.mpc,stTone[down?'red':'green'],'this month')}${stBar('This year','against last year',f.ytd,f.lytd,c.yp==null?0:c.yp,col)}</div>${c.hasTY?`<p class="xnote">Year to date target: ${J(f.ty)}. So far ${J(f.ytd)}, which is ${Math.round(c.typc*100)}% of it.</p>`:''}`;
   /* products */
   const DEF={k:'d',d:1},f2=UI.mpf||'all',list=c.prods.filter(x=>f2==='all'||x.sk===f2);
   const sorted=sortRows(list,'stp',DEF,(x,k)=>({n:lc(x.n),k:STR[x.sk],a:x.a,b:x.b,d:x.d})[k]),key='stp',vis=UI.all[key]?sorted:sorted.slice(0,8);
@@ -101,43 +103,44 @@ function stModal(cid,cat){
   const chartBody=c.state==='loading'?'<p class="mtxt">Loading the monthly history…</p>':c.state==='err'?'<p class="mtxt">Could not load the monthly history.</p>':
    `<div class="xchart"><div class="xleg"><span><i style="background:#C9D2E6"></i>Last year</span><span><i style="background:#3B63D4"></i>This year</span><span><i style="background:#D63B3B"></i>30% or more below last year</span><span><i style="background:#1A8F4C"></i>15% or more above</span></div>${stChart(c)}</div><p class="xnote">${MONTHS[c.m0-1]} is the month so far, against the same days last year.</p>`;
   const id='st|'+cid+(cat?'|'+cat:''),note=NOTES()[id]||'',ref=esc(cid+(cat?'|'+cat:''));
-  return`<div class="mback"><div class="modal wide" role="dialog" aria-modal="true" aria-label="${esc(f.n)}" style="--ftc:${col}"><div class="mhd"><span class="ti xti" style="background:${tn}">${esc(ini(f.n))}</span><div class="mht"><div class="mtags"><span class="ty">Store</span></div><h3>${esc(f.n)}</h3><div class="xrep">Rep: ${esc(f.rep||'–')} · ${esc(c.scope)} · ${esc([f.seg,f.area].filter(Boolean).join(' · '))}</div></div><div class="mam"><small>${lab}</small><b class="${down?'dn':'up'}">${amt}</b></div><button type="button" class="mx" data-mclose="1" aria-label="Close">✕</button></div>
+  return`<div class="mback"><div class="modal wide" role="dialog" aria-modal="true" aria-label="${esc(f.n)}" style="--ftc:${col}"><div class="mhd"><span class="ti xti" style="background:${tn}">${esc(ini(f.n))}</span><div class="mht"><div class="mtags"><span class="ty">Store</span></div><h3>${esc(f.n)}</h3><div class="xrep">Rep: ${esc(f.rep||'–')} · ${esc(c.scope)} · ${esc([f.seg,f.area].filter(Boolean).join(' · '))}</div></div><div class="mam"><small>${lab}</small><b class="${hd?'dn':'up'}">${amt}</b></div><button type="button" class="mx" data-mclose="1" aria-label="Close">✕</button></div>
    <div class="mbd st"><div class="mcol"><div class="xalert ${c.tone}"><i aria-hidden="true">${c.tone==='green'||c.tone==='blue'?'↑':'!'}</i><div><b>${esc(c.head)}.</b> ${esc(c.msg)}</div></div>
     <div class="xtiles">${tiles.map(([l,v,s,cc])=>`<div style="--tc:${cc}"><small>${l}</small><b>${v}</b><em>${s||'&nbsp;'}</em></div>`).join('')}</div>
-    <h5>Year to date</h5>${pace}
+    <h5>Against last year</h5>${pace}
     <h5>What changed</h5>${prodBody}
     <h5>Month by month</h5>${chartBody}</div>
     <div class="mcol side"><h5>What to do</h5><p class="mtxt todo">${esc(c.todo)}</p><h5>Your notes</h5><textarea class="mnote" data-note="${esc(id)}" placeholder="Add a note, for example who you spoke to and what was agreed">${esc(note)}</textarea>
-     <button type="button" class="lnk big" data-sendstore="${ref}">Send to rep as a picture</button><button type="button" class="lnk big ghostl" data-copystore="${ref}">Copy as text</button><small class="mhint">The picture opens your share menu on a phone, or saves to your computer. Attach it in WhatsApp for ${esc((f.rep||'the rep').split(' ')[0])}.</small></div></div></div></div>`;
+     <div class="xbtns"><button type="button" class="lnk big" data-sendstore="${ref}">Send to rep</button><button type="button" class="lnk big ghostl" data-copystore="${ref}">Copy as text</button></div><small class="mhint">The picture opens your share menu on a phone, or saves to your computer. Attach it in WhatsApp for ${esc((f.rep||'the rep').split(' ')[0])}.</small></div></div></div></div>`;
 }
 /* ---------- the picture card for the rep ---------- */
 const wrapT=(s,n)=>{const w=String(s).split(/\s+/),L=[];let l='';w.forEach(x=>{if((l+' '+x).trim().length>n){L.push(l);l=x;}else l=(l+' '+x).trim();});if(l)L.push(l);return L;};
 function stSvg(cid,cat){
   const c=stCalc(cid,cat||'');if(!c)return null;
-  const f=c.f,W=640,FONT="'Helvetica Neue',Helvetica,Arial,sans-serif",col=stTone[c.tone],dark=mixHex(col,'#0D1B3E',.38),down=c.mgap<0,gpm=div(f.gpm,f.mtd),gplm=div(f.gplm,f.lmtd);
+  const f=c.f,W=640,FONT="'Helvetica Neue',Helvetica,Arial,sans-serif",col=stTone[c.tone],dark=mixHex(col,'#0D1B3E',.38),down=c.mgap<0,gpm=div(f.gpm,f.mtd),gplm=div(f.gplm,f.lmtd),hdn=c.hasT?c.tgap<0:down;
   const AL={red:['#FDECEC','#8E2424'],amber:['#FCF1DF','#7C4B0A'],green:['#E6F5EC','#14602F'],blue:['#E5EEFD','#23499E'],grey:['#EEF0F4','#44506B']}[c.tone];
   const T=(x,yy,txt,sz,fill,wt,anchor,op)=>`<text x="${x}" y="${yy}" font-size="${sz}" fill="${fill}" font-weight="${wt||400}" text-anchor="${anchor||'start'}" ${op?`fill-opacity="${op}"`:''} font-family="${FONT}">${esc(txt)}</text>`;
   let out=`<defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${col}"/><stop offset="1" stop-color="${dark}"/></linearGradient></defs>`;
   out+=`<rect width="${W}" height="140" fill="url(#hg)"/><circle cx="62" cy="58" r="27" fill="#fff" fill-opacity=".22"/>`+T(62,64,ini(f.n),17,'#fff',800,'middle')
    +T(104,54,cap(f.n,32),f.n.length>22?20:25,'#fff',800)+T(104,76,`STORE BRIEF · ${fmtD(D.max).toUpperCase()}`,11,'#fff',700,'start',.85)+T(104,96,cap(`Rep: ${f.rep||'–'} · ${[f.seg,f.area].filter(Boolean).join(' · ')}`,52),12,'#fff',500,'start',.85)+T(104,114,cap(c.scope,52),12,'#fff',500,'start',.85);
   const hw=Math.max(80,c.head.length*8+26);out+=`<rect x="${W-32-hw}" y="28" width="${hw}" height="26" rx="13" fill="#fff"/>`+T(W-32-hw/2,45,c.head.toUpperCase(),11,col,800,'middle');
-  out+=T(W-32,96,J(Math.abs(c.mgap)),30,'#fff',800,'end')+T(W-32,116,`${down?'down':'up'} on last year this month`,12,'#fff',600,'end',.88);
+  out+=T(W-32,96,J(Math.abs(c.hasT?c.tgap:c.mgap)),30,'#fff',800,'end')+T(W-32,116,c.hasT?`${hdn?'behind':'ahead of'} target this month`:`${down?'down':'up'} on last year this month`,12,'#fff',600,'end',.88);
   let y=158;const lines=wrapT(`${c.head}. ${c.msg}`,78);
   out+=`<rect x="32" y="${y}" width="${W-64}" height="${16+lines.length*18}" rx="12" fill="${AL[0]}"/>`+lines.map((t,i)=>T(46,y+24+i*18,t,12.5,AL[1],i?500:700)).join('');y+=16+lines.length*18+12;
-  const tiles=[['THIS MONTH',J(f.mtd),`vs ${J(f.lmtd)} last year`,'#3B63D4'],['CHANGE',SJ(c.mgap),c.mpc==null?'':`${c.mpc<0?'down':'up'} ${pcs(c.mpc)}`,down?'#D63B3B':'#1A8F4C'],['MARGIN',gpm==null?'–':P(gpm),gplm==null?'':`vs ${P(gplm)} last year`,'#7A4BC4'],['LAST ORDER',dAgoL(f.last),f.last?fmtD(String(f.last).slice(0,10)):'','#C47A1A']];
+  const tiles=[c.hasT?['THIS MONTH',J(f.mtd),`target ${J(f.tm)} so far`,'#3B63D4']:['THIS MONTH',J(f.mtd),`vs ${J(f.lmtd)} last year`,'#3B63D4'],c.hasT?['GAP TO TARGET',SJ(c.tgap),`${Math.round(c.tpc*100)}% of target so far`,hdn?'#D63B3B':'#1A8F4C']:['CHANGE',SJ(c.mgap),c.mpc==null?'':`${c.mpc<0?'down':'up'} ${pcs(c.mpc)}`,down?'#D63B3B':'#1A8F4C'],['MARGIN',gpm==null?'–':P(gpm),gplm==null?'':`vs ${P(gplm)} last year`,'#7A4BC4'],['LAST ORDER',dAgoL(f.last),f.last?fmtD(String(f.last).slice(0,10)):'','#C47A1A']];
   const tw=(W-64-36)/4;
   tiles.forEach(([l,v,sb,cc],i)=>{const x=32+i*(tw+12);out+=`<rect x="${x}" y="${y}" width="${tw}" height="84" rx="14" fill="${cc}"/>`+T(x+12,y+24,l,10,'#fff',700,'start',.88)+T(x+12,y+54,v,v.length>8?17:21,'#fff',800)+T(x+12,y+72,sb,10.5,'#fff',500,'start',.88);});
   y+=84+10;
   const sec=(title,color)=>{y+=14;const s=`<rect x="32" y="${y}" width="4" height="14" rx="2" fill="${color}"/>`+T(44,y+11,title,11,'#6B7894',800)+`<rect x="32" y="${y+22}" width="${W-64}" height="1" fill="#E3E9F4"/>`;y+=28;return s;};
   const row=(t,sub,v,vc)=>{let s=T(32,y+20,cap(t,40),14.5,'#1A2340',700)+T(W-32,y+20,v,14.5,vc,800,'end');if(sub)s+=T(32,y+37,cap(sub,64),11,'#6B7894',500);y+=sub?46:34;return s;};
-  out+=sec('YEAR TO DATE',col);
-  out+=row(`${J(f.ytd)} against ${J(f.lytd)} last year`,'',c.yp==null?'':SP(c.yp),c.yp!=null&&c.yp<0?'#D63B3B':'#1A8F4C');
+  out+=sec('AGAINST LAST YEAR',col);
+  out+=row('This month',`${J(f.mtd)} against ${J(f.lmtd)} in the same days last year`,c.mpc==null?'':SP(c.mpc),c.mpc!=null&&c.mpc<0?'#D63B3B':'#1A8F4C');
+  out+=row('This year',`${J(f.ytd)} against ${J(f.lytd)} last year${c.hasTY?` · target ${J(f.ty)}`:''}`,c.yp==null?'':SP(c.yp),c.yp!=null&&c.yp<0?'#D63B3B':'#1A8F4C');
   const drops=c.prods.filter(x=>x.d<0).sort((a,b)=>a.d-b.d).slice(0,4),gain=c.prods.filter(x=>x.d>0).sort((a,b)=>b.d-a.d).slice(0,1);
   if(drops.length||gain.length){out+=sec('WHAT CHANGED',col);drops.forEach(p=>{out+=row(p.n,`${p.st}${p.last?' · last bought '+dAgoL(p.last):''}`,SJ(p.d),'#D63B3B');});gain.forEach(p=>{out+=row(p.n,`${p.st}${p.last?' · last bought '+dAgoL(p.last):''}`,SJ(p.d),'#1A8F4C');});}
   if(c.ok){out+=sec('MONTH BY MONTH','#3B63D4');out+=stBars(c,32,y+6,W-64,70,(x,yy,t,cur)=>T(x,yy,t,10,cur?'#0D1B3E':'#6B7894',cur?800:500,'middle')).replace(/<title>.*?<\/title>/g,'');
     if(c.fell>0)out+=T(32+c.fell*((W-64)/12),y+2,`Fell off in ${MONTHS[c.fell]}`,11,'#C23030',700);y+=70+30;}
   out+=sec('WHAT TO DO','#0D1B3E');const tl=wrapT(c.todo,80);out+=`<rect x="32" y="${y-4}" width="${W-64}" height="${16+tl.length*18}" rx="12" fill="#F4F7FC"/>`+tl.map((t,i)=>T(46,y+18+i*18,t,13,'#1A2340',500)).join('');y+=16+tl.length*18+8;
-  y+=14;out+=`<rect y="${y}" width="${W}" height="46" fill="#F4F7FC"/>`+T(32,y+28,`Month to date against the same days last year · ${cap(c.scope,34)}`,11,'#6B7894',500)+T(W-32,y+28,'DFL IMPORTERS',11,'#0D1B3E',800,'end');y+=46;
+  y+=14;out+=`<rect y="${y}" width="${W}" height="46" fill="#F4F7FC"/>`+T(32,y+28,`${c.hasT?'Month to date against target':'Month to date against the same days last year'} · ${cap(c.scope,34)}`,11,'#6B7894',500)+T(W-32,y+28,'DFL IMPORTERS',11,'#0D1B3E',800,'end');y+=46;
   return{svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${y}" width="${W}" height="${y}"><rect width="${W}" height="${y}" fill="#FFFFFF"/>${out}</svg>`,w:W,h:y};
 }
 async function stPng(cid,cat){
