@@ -800,3 +800,8 @@ table.calm tr:not(.subr):hover td{background:#F7FAFE}
 .xr2s .n small{display:block;font-size:11px;color:var(--ink3);font-weight:600;margin-top:1px}
 .xbtns{display:flex;gap:10px;margin-top:12px}
 .xbtns .lnk.big{margin-top:0;flex:1}
+
+/* stores banner: headings left, brighter figures on the dark blue */
+.xr2.xl{text-align:left}.xr2.xl span{align-items:flex-start}
+.xr2.xl b.up{color:#6EF0A2}.xr2.xl b.dn{color:#FF9B9B}
+.xr2.xl b em{font-style:normal;font-size:12px;font-weight:600;opacity:.8}
