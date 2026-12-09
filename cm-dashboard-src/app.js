@@ -68,7 +68,7 @@ document.addEventListener('click',e=>{
   if(d.dexp){const k=d.dexp;if(k.startsWith('pen:')){const p=k.slice(4);UI.pen.exp[p]=!UI.pen.exp[p];}else if(k.startsWith('rep:')){const p=k.slice(4);UI.reps.exp[p]=!UI.reps.exp[p];}else{const o=UI.decl.open||(UI.decl.open={});o[k]=!o[k];}render();return;}
   if(d.reppng){repPng(d.reppng).catch(()=>toast('Could not make the picture. Use Copy as text instead.'));return;}
   if(d.copystore){const[i,...c]=d.copystore.split('|');copyText(stText(i,c.join('|')),'Copied. Paste it into WhatsApp.');return;}
-  if(d.sendstore){const[i,...c]=d.sendstore.split('|'),t=stText(i,c.join('|'));if(navigator.share)navigator.share({text:t}).catch(()=>{});else copyText(t,'Copied. Paste it into WhatsApp.');return;}
+  if(d.sendstore){const[i,...c]=d.sendstore.split('|');stPng(i,c.join('|')).catch(()=>toast('Could not make the picture. Use Copy as text instead.'));return;}
   if(d.copyrep){copyText(repText(d.copyrep),'Copied. Paste it into WhatsApp.');return;}
   if(d.allcats){S.cat='All';S.mgr='All';saveS();render();window.scrollTo(0,0);return;}
   if(d.allrev){UI.allRev=!UI.allRev;render();return;}

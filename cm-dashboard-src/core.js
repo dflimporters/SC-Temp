@@ -46,7 +46,7 @@ const saveS=()=>{try{localStorage.setItem('cmd.v2',JSON.stringify({t:S.t,mgr:S.m
 const UI={todoF:'all',info:{},sort:{},all:{},ord:{q:'',st:'all',view:'ord'},slip:{q:'',days:30,below:false,view:'lines'},
   decl:{open:{},sub:'map',dim:'area',per:'ytd',show:'down',seg:'kc',area:'All',rep:'All',bucket:'ytd',q:'',group:'cc',status:'all'},
   stock:{q:'',view:'out'},slow:{q:'',view:'stock'},prod:{q:'',st:'all',mode:'mom'},
-  bo:{q:'',view:'sku',st:'Back Order'},ret:{q:'',days:120,view:'lines'},proj:{method:'pace'},reps:{exp:{},q:'',show:'all',area:'All'},areas:{q:''},sper:'m',mtab:'ov',msort:{},mpf:'all',sto:{q:'',st:'all',per:'y',seg:'all',area:'All',rep:'All'},pen:{q:'',area:'All',exp:{},under:false},gp:{view:'month',a:null,b:null,preset:'prior'}};
+  bo:{q:'',view:'sku',st:'Back Order'},ret:{q:'',days:120,view:'lines'},proj:{method:'pace'},reps:{exp:{},q:'',show:'all',area:'All'},areas:{q:''},sper:'m',mtab:'ov',msort:{},mpf:'all',sto:{q:'',st:'all',per:'m',seg:'all',area:'All',rep:'All'},pen:{q:'',area:'All',exp:{},under:false},gp:{view:'month',a:null,b:null,preset:'prior'}};
 let D=null, LOADING=true, ERR=null;
 const STC={}; // one store's product and month detail, read when its pop-up opens
 

@@ -171,18 +171,19 @@ function vMap(){
    ${all.length?`<div class="xg2">${all.map(card).join('')}</div>`:`<div class="empty" style="margin:6px 22px 0">No areas match.</div>`}</div>${extraModal()}`;
 }
 /* ---------- STORES: a banner per area, a line per store ---------- */
-const STP={y:['ytd','lytd','this year'],q:['d90','ly90','the last 90 days'],m:['d30','ly30','the last 30 days']};
-function storeStatus(a,b){if(b<=0)return a>0?['n','New']:['l','No sales'];if(a<=0)return['l','Lost'];const p=a/b-1;return p>=.05?['g','Growing']:p<=-.05?['d','Declining']:['s','Steady'];}
+const STP={y:['ytd','lytd','this year','gp_ytd','ytd'],q:['d90','ly90','the last quarter','gp_d90','d90'],m:['mtd','ly_mtd','this month','gp_mtd','mtd']};
+const STN={m:'This month so far, against the same days last year.',q:'The last quarter (the last 90 days), against the same 90 days last year.',y:'This year so far, against the same period last year.'};
+function storeStatus(a,b,per){if(b<=0)return a>0?['n','New']:['l','No sales'];if(a<=0)return['l',per==='m'?'No orders yet':'Lost'];const p=a/b-1;return p>=.05?['g','Growing']:p<=-.05?['d','Declining']:['s','Steady'];}
 function vStores(){
-  const u=UI.sto,cats=scopeCats(),cs=new Set(cats),f=STP[u.per]||STP.y,floor={y:250000,q:100000,m:50000}[u.per]||250000;
+  const u=UI.sto,cats=scopeCats(),cs=new Set(cats),f=STP[u.per]||STP.y,floor={y:250000,q:100000,m:25000}[u.per]||25000;
   const m=new Map();
   D.cust.filter(r=>cs.has(r.c)).forEach(r=>{const x=m.get(r.cid)||m.set(r.cid,{cid:r.cid,n:tc(r.cn),rep:r.rep,area:r.area||'Unassigned',seg:r.seg,a:0,b:0,gp:0,rev:0,last:null,tc:r.c,tcv:-1}).get(r.cid),a=N(r[f[0]]),b=N(r[f[1]]);
-    x.a+=a;x.b+=b;x.gp+=N(r.gp_ytd);x.rev+=N(r.ytd);if(r.last_sale&&(!x.last||r.last_sale>x.last))x.last=r.last_sale;if(a+b>x.tcv){x.tcv=a+b;x.tc=r.c;}});
+    x.a+=a;x.b+=b;x.gp+=N(r[f[3]]);x.rev+=N(r[f[4]]);if(r.last_sale&&(!x.last||r.last_sale>x.last))x.last=r.last_sale;if(a+b>x.tcv){x.tcv=a+b;x.tc=r.c;}});
   let rows=[...m.values()].filter(r=>Math.max(r.a,r.b)>=floor);
   if(u.seg==='kc')rows=rows.filter(r=>r.seg==='Key'||r.seg==='Chain');else if(u.seg!=='all')rows=rows.filter(r=>r.seg===u.seg);
   const areas=['All',...new Set(rows.map(r=>r.area))].sort(),reps=['All',...new Set(rows.map(r=>r.rep).filter(Boolean))].sort();
   if(u.area!=='All')rows=rows.filter(r=>r.area===u.area);if(u.rep!=='All')rows=rows.filter(r=>r.rep===u.rep);
-  rows=rows.filter(r=>qmatch(u.q,r.n,r.cid,r.rep,r.area)).map(r=>{const[k,t]=storeStatus(r.a,r.b);return{...r,sk:k,st:t,d:r.a-r.b,pc:r.b>0?r.a/r.b-1:null,gpp:div(r.gp,r.rev)};});
+  rows=rows.filter(r=>qmatch(u.q,r.n,r.cid,r.rep,r.area)).map(r=>{const[k,t]=storeStatus(r.a,r.b,u.per);return{...r,sk:k,st:t,d:r.a-r.b,pc:r.b>0?r.a/r.b-1:null,gpp:div(r.gp,r.rev)};});
   const cnt={a:rows.length,n:rows.filter(r=>r.sk==='n').length,g:rows.filter(r=>r.sk==='g').length,d:rows.filter(r=>r.sk==='d').length,l:rows.filter(r=>r.sk==='l').length};
   const shown=rows.filter(r=>u.st==='all'||r.sk===u.st);
   const DEFS={k:'d',d:u.st==='g'||u.st==='n'?-1:1},RK={l:0,d:1,s:2,g:3,n:4};
@@ -193,9 +194,9 @@ function vStores(){
   const row=r=>`<div class="xr xr2s" role="button" tabindex="0" data-open="sc|${esc(r.cid)}"><span class="nm"><b>${esc(r.n)}</b><small>${esc(r.rep||'')}${r.seg==='Key'||r.seg==='Chain'?' · '+r.seg:''}</small></span><span class="ar">${esc(tc(r.area))}</span><span class="c">${xpill(r.sk,r.st)}</span><span class="n"><b>${r.a?J(r.a):'–'}</b></span><span class="n"><b class="${r.sk==='n'?'blue':cl(r.d)}">${r.sk==='n'?'New':r.sk==='l'?'No sales':SP(r.pc)}</b></span><span class="n">${xgp(r.gpp)}</span><span class="n">${dAgo(r.last)}</span></div>`;
   const sub=[u.area==='All'?'All areas':tc(u.area),u.rep==='All'?'All reps':u.rep].join(' · ');
   const body=`<div class="xbox"><div class="xvh" style="--cc:#3B4FB0"><span class="vi">ST</span><div><h3>All stores</h3><p>${esc(sub)}</p></div><div class="xr2"><span><small>Sales</small><b>${J(tot)}</b></span><span><small>Stores</small><b>${shown.length}</b></span><span><small>Declining or lost</small><b>${bad}</b></span></div></div><div class="xscroll">${hdr}${vis.map(row).join('')}</div>${sorted.length>25?`<div class="xftr"><button type="button" class="xlink" data-all="${key}">${UI.all[key]?'Show fewer':`Show all ${sorted.length} stores`}</button></div>`:''}</div>`;
-  return`<div class="hcard sal xpage" style="--acc:${COL.purple}"><header><div class="ht">${hic(COL.purple,'users')}<div><h2>Stores</h2><p>Every store, compared with last year for ${esc(scopeName())}. Tap a store for possible reasons.</p></div></div></header>
-   ${xbar(search('sto_q',u.q,'Search store'),xseg('ui.sto.st',[['all','All',cnt.a],['n','New',cnt.n],['g','Growing',cnt.g],['d','Declining',cnt.d],['l','Lost',cnt.l]],u.st))}
-   <div class="xbar two">${ddS('sarea','Area','ui.sto.area',areas.map(a=>[a,a==='All'?'All areas':a]),u.area)}${ddS('srep','Rep','ui.sto.rep',reps.map(a=>[a,a==='All'?'All reps':a]),u.rep)}${ddS('sper','Period','ui.sto.per',[['y','Year to date'],['q','Last 90 days'],['m','Last 30 days']],u.per)}${ddS('sseg','Who','ui.sto.seg',[['all','All customers'],['kc','Key + Chain'],['Key','Key only'],['Chain','Chain only']],u.seg)}</div>
+  return`<div class="hcard sal xpage" style="--acc:${COL.purple}"><header><div class="ht">${hic(COL.purple,'users')}<div><h2>Stores</h2><p>Every store for ${esc(scopeName())}. ${STN[u.per]||''} Tap a store for the full picture.</p></div></div></header>
+   ${xbar(search('sto_q',u.q,'Search store'),xseg('ui.sto.st',[['all','All',cnt.a],['n','New',cnt.n],['g','Growing',cnt.g],['d','Declining',cnt.d],['l',u.per==='m'?'No orders yet':'Lost',cnt.l]],u.st))}
+   <div class="xbar two">${ddS('sarea','Area','ui.sto.area',areas.map(a=>[a,a==='All'?'All areas':a]),u.area)}${ddS('srep','Rep','ui.sto.rep',reps.map(a=>[a,a==='All'?'All reps':a]),u.rep)}${ddS('sper','Period','ui.sto.per',[['m','Month to date'],['q','Last quarter'],['y','Year to date']],u.per)}${ddS('sseg','Who','ui.sto.seg',[['all','All customers'],['kc','Key + Chain'],['Key','Key only'],['Chain','Chain only']],u.seg)}</div>
    ${shown.length?body:`<div class="empty" style="margin:6px 22px 0">No stores match.</div>`}</div>${extraModal()}`;
 }
 /* ---------- PRODUCTS: a banner per category, a line per product ---------- */

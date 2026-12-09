@@ -79,11 +79,11 @@ function repText(rep){
   if(f.ordN)L.push('',`*Orders to check:* ${f.ordN} open order${f.ordN===1?'':'s'} flagged${f.below?`, ${f.below} line${f.below===1?'':'s'} below cost (${J(f.loss)})`:''}`);
   return L.join('\n');
 }
-async function repPng(rep){
-  const{svg,w,h}=briefSvg(rep);
+async function svgPng(svg,w,h,fn,title){
   const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});
   const cv=document.createElement('canvas'),k=2;cv.width=w*k;cv.height=h*k;const x=cv.getContext('2d');x.scale(k,k);x.drawImage(img,0,0,w,h);
-  const blob=await new Promise(r=>cv.toBlob(r,'image/png')),fn=`${rep.replace(/\s+/g,'-')}-brief-${D.max}.png`;
-  try{const f=new File([blob],fn,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:`${rep} brief`});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+  try{const f=new File([blob],fn,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title});return;}}catch(e){if(e&&e.name==='AbortError')return;}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast&&toast('Picture saved. Attach it in WhatsApp.');
 }
+async function repPng(rep){const{svg,w,h}=briefSvg(rep);await svgPng(svg,w,h,`${rep.replace(/\s+/g,'-')}-brief-${D.max}.png`,`${rep} brief`);}

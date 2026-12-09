@@ -791,3 +791,6 @@ table.calm tr:not(.subr):hover td{background:#F7FAFE}
 
 .modal.wide{width:min(1060px,100%)}
 .xsp{grid-template-columns:minmax(150px,1.7fr) 100px 84px 84px 92px;min-width:0}
+
+.mbd.st .todo{background:#F6F8FC;border:1px solid #E1E7F2;border-left:4px solid #0D1B3E;border-radius:10px;color:var(--ink)}
+.modal .xrep{line-height:1.4}
