@@ -45,8 +45,8 @@ S.t=Object.assign({},DEF.t,S.t||{});S.seg=S.seg||{};
 const saveS=()=>{try{localStorage.setItem('cmd.v2',JSON.stringify({t:S.t,mgr:S.mgr,cat:S.cat,tab:S.tab,seg:S.seg}));}catch(e){}};
 const UI={todoF:'all',info:{},sort:{},all:{},ord:{q:'',st:'all',view:'ord'},slip:{q:'',days:30,below:false,view:'lines'},
   decl:{open:{},sub:'map',dim:'area',per:'ytd',show:'down',seg:'kc',area:'All',rep:'All',bucket:'ytd',q:'',group:'cc',status:'all'},
-  stock:{q:'',view:'out'},slow:{q:'',view:'stock'},prod:{q:'',show:'down',mode:'ytd'},
-  bo:{q:'',view:'sku',st:'Back Order'},ret:{q:'',days:120,view:'lines'},proj:{method:'pace'},reps:{exp:{},q:'',show:'behind'},pen:{q:'',area:'All',exp:{},under:false},gp:{view:'month',a:null,b:null,preset:'prior'}};
+  stock:{q:'',view:'out'},slow:{q:'',view:'stock'},prod:{q:'',st:'all',mode:'mom'},
+  bo:{q:'',view:'sku',st:'Back Order'},ret:{q:'',days:120,view:'lines'},proj:{method:'pace'},reps:{exp:{},q:'',show:'all',area:'All'},areas:{q:''},sper:'m',mtab:'ov',sto:{q:'',st:'all',per:'y',seg:'kc',area:'All',rep:'All'},pen:{q:'',area:'All',exp:{},under:false},gp:{view:'month',a:null,b:null,preset:'prior'}};
 let D=null, LOADING=true, ERR=null;
 
 /* ===== data loading ===== */
@@ -73,12 +73,12 @@ async function loadAll(){
     const ok=await sb.rpc('can_view_cmd'); // only the approved viewer gets past here (the tables enforce it too)
     if(ok.error||ok.data!==true)throw Object.assign(new Error('noaccess'),{status:'noaccess'});
     const meta=await rest('cmd_meta','select=*'); if(!meta.length)throw Object.assign(new Error('empty'),{status:'empty'});
-    const R={meta:meta[0]}; let n=0; const tot=12;
+    const R={meta:meta[0]}; let n=0; const tot=13;
     const job=(k,tbl,q)=>rest(tbl,q).then(rows=>{R[k]=rows;step(`Loading ${++n} of ${tot}…`);});
     await Promise.all([
       job('cm','cmd_cm','select=*'),job('month','cmd_month','select=*'),job('dim','cmd_dim_month','select=*'),job('week','cmd_week','select=*'),
       job('cust','cmd_cust','select=*'),job('sku','cmd_sku','select=*'),job('skumr','cmd_sku_month','select=*'),job('slip','cmd_slip','select=*'),
-      job('retl','cmd_ret_line','select=*'),job('budget','cmd_budget','select=*'),job('mtd','cmd_mtd','select=*'),
+      job('retl','cmd_ret_line','select=*'),rest('cmd_rep_sku','select=*').then(rows=>{R.rs=rows;step(`Loading ${++n} of ${tot}…`);}).catch(()=>{R.rs=[];step(`Loading ${++n} of ${tot}…`);}),job('budget','cmd_budget','select=*'),job('mtd','cmd_mtd','select=*'),
       rest('rpc/cmd_open_orders',`select=${OPEN_COLS}`).then(rows=>{R.open=rows;step(`Loading ${++n} of ${tot}…`);})
     ]);
     R.keyc=await rest('customers','select=customer_id,segment&segment=in.(Key,Chain)');
@@ -104,7 +104,7 @@ function prep(R){
   d.mtdBy=new Map(R.mtd.map(r=>[r.c,r]));
   d.bud=new Map(); R.budget.forEach(r=>{(d.bud.get(r.c)||d.bud.set(r.c,{}).get(r.c))[r.month_number]=N(r.budget);});
   d.cmOf=new Map(); R.cm.forEach(r=>d.cmOf.set(r.cls,r.manager)); d.cmSort=new Map(R.cm.map(r=>[r.manager,r.sort]));
-  d.skuBy=new Map(R.sku.map(s=>[s.sku,s]));
+  d.skuBy=new Map(R.sku.map(s=>[s.sku,s]));d.rs=R.rs||[];
   d.skum=new Map(); R.skumr.forEach(r=>{(d.skum.get(r.sku)||d.skum.set(r.sku,{}).get(r.sku))[r.ym]=r;});
   d.keySeg=new Map(R.keyc.map(r=>[r.customer_id,r.segment]));
   // category order: by this year's sales

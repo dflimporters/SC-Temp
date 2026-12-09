@@ -18,75 +18,6 @@ const salPage=(col,ic,title,lead,act,bar,summary,body)=>`<div class="hcard sal" 
 const pctPill=pc=>pc==null?{pill:'New',pc:'pos2'}:{pill:SP(pc),pc:pc<0?'neg2':'pos2'};
 const moreBtn=(key,n,max)=>n>max?`<div class="smore"><button type="button" class="btn" data-all="${key}">${UI.all[key]?'Show fewer':`Show all ${n}`}</button></div>`:'';
 
-/* ---------- AREAS & REPS ---------- */
-function dimRows(dim,per,cats){
-  const keys=new Set();D.dim.forEach(r=>{if(r.dim===dim&&cats.includes(r.c))keys.add(r.k);});
-  const reach=new Map();
-  if(D.hasCat)D.cr.filter(r=>cats.includes(r.c)).forEach(r=>{const k=String(dim==='rep'?r.rep:r.area||'').toLowerCase();if(!k)return;const x=reach.get(k)||reach.set(k,{a:0,b:0}).get(k);x.b+=N(r.budgeted_custs);x.a+=N(r.active_custs);});
-  return[...keys].map(k=>{const cs=cats.map(c=>{const a=dimSum(dim,c,k,per.cur),b=dimSum(dim,c,k,per.prev);return{c,a:a.rev,b:b.rev,d:a.rev-b.rev};}),a=cs.reduce((x,y)=>x+y.a,0),b=cs.reduce((x,y)=>x+y.b,0);
-    const rc=reach.get(String(k).toLowerCase())||reach.get(String(normRep(k)).toLowerCase())||null;
-    return{k,cs,a,b,d:a-b,pc:b>=50000?a/b-1:null,reach:rc&&rc.b>0?rc:null};}).filter(r=>r.a||r.b);
-}
-function areaItem(dim,k){
-  const u=UI.decl,per=periodYms(u.per),r=dimRows(dim==='rep'?'rep':'area',per,scopeCats()).find(x=>x.k===k);if(!r)return null;
-  const cats=r.cs.filter(c=>c.a||c.b).sort((a,b)=>a.d-b.d),worst=cats.find(c=>c.d<0);
-  return{type:'area',mcol:hcol(k),id:'ar|'+dim+'|'+k,noStat:1,cat:null,t:esc(tc(k)),amt:SJ(r.d),
-    facts:[[dim==='rep'?'Rep':'Area',tc(k)],['Change',r.pc==null?SJ(r.d):`${SJ(r.d)} (${SP(r.pc)})`],['This year',J(r.a)],['Last year',J(r.b)],D.hasCat&&r.reach?['Customers bought this month',`${r.reach.a} of ${r.reach.b}`]:['Compared',per.label.split(' vs ')[0]]],
-    lines:{title:'By category',cls:'wide',head:['Category','This year','Last year','Change','%'],rows:cats.map(c=>[esc(c.c),J(c.a),J(c.b),`<b class="${cl(c.d)}">${SJ(c.d)}</b>`,c.b>=50000?`<span class="${cl(c.d)}">${SP(c.a/c.b-1)}</span>`:'–'])},
-    todo:worst?`${esc(worst.c)} has fallen furthest (${SJ(worst.d)}). ${dim==='rep'?'Talk to the rep about it, and use the rep brief to choose who to call.':'Ask the reps covering this area what changed in '+esc(worst.c)+'.'}`:'Nothing is down here. Find out what is working.',
-    att:dim==='rep'?goA('sales','reps','ui.reps.q',k):'',noAct:dim!=='rep',btn:'Rep briefs'};
-}
-function vMap(){
-  const u=UI.decl,per=periodYms(u.per),cats=scopeCats(),dim=u.dim==='rep'?'rep':'area',noun=dim==='rep'?'rep':'area',up=u.show==='up';
-  const rows=dimRows(dim,per,cats),list=rows.filter(r=>u.show==='both'?r.d!==0:up?r.d>0:r.d<0).sort((a,b)=>up?b.d-a.d:a.d-b.d),tot=list.reduce((a,r)=>a+r.d,0),max=UI.all.areas?9999:9;
-  const cards=list.slice(0,max).map(r=>{const bc=r.cs.filter(c=>up?c.d>0:c.d<0).sort((a,b)=>up?b.d-a.d:a.d-b.d)[0],rc=r.reach,rp=rc?rc.a/rc.b:null,pp=pctPill(r.pc);
-    return scard({col:hcol(r.k),name:tc(r.k),sub:dim==='rep'?'Rep':'Area',pill:pp.pill,pc:pp.pc,d:r.d,vs:vsBars(r.a,r.b,hcol(r.k)),attr:`data-open="ar|${dim}|${esc(r.k)}"`,
-     foot:`${bc?`<span class="chp ${cl(bc.d)}"><em>${up?'Growing in':'Down in'}</em> ${esc(bc.c)} <b>${SJ(bc.d)}</b></span>`:'<span></span>'}${rc?`<span class="chp"><em>Bought</em> <b>${rc.a} of ${rc.b}</b> <i class="dot ${rp>=.7?'g':rp>=.5?'a':'r'}"></i></span>`:''}`});}).join('');
-  return`${info('decl',`Which ${noun}s are selling less than the same time last year. ${esc(scopeName())}.`,`Compared with the same finished months last year: <b>${esc(per.label)}</b>. "Bought" is the number of budgeted customers who have ordered this month.`)}
-  ${salPage(COL.blue,'sales','Areas & reps',`Where sales are up or down on last year. Tap a card for the category breakdown.`,segi('ui.decl.dim',[['area','By area'],['rep','By rep']],dim),
-   ddS('show','Show','ui.decl.show',[['down','Down on last year'],['up','Up on last year'],['both','Both']],u.show)+ddS('per','Compare','ui.decl.per',Object.entries(PERS),u.per),
-   list.length?`<b>${list.length}</b> of ${rows.length} ${noun}s ${up?'up':'down'}, <b class="${cl(tot)}">${SJ(tot)}</b> in total`:'',
-   list.length?`<div class="sgal">${cards}</div>${moreBtn('areas',list.length,9)}`:`<div class="empty" style="margin:6px 22px 0">Nothing to show for this view.</div>`)}${extraModal()}`;
-}
-
-/* ---------- KEY & CHAIN STORES ---------- */
-function vStores(){
-  const u=UI.decl,cats=scopeCats(),fields={ytd:['ytd','lytd'],d90:['d90','ly90'],d30:['d30','ly30']}[u.bucket]||['ytd','lytd'],up=u.show==='up';
-  let rows=D.cust.filter(r=>cats.includes(r.c)).map(r=>({...r,a:N(r[fields[0]]),b:N(r[fields[1]])}));
-  if(u.seg==='kc')rows=rows.filter(r=>r.seg==='Key'||r.seg==='Chain');else if(u.seg!=='all')rows=rows.filter(r=>r.seg===u.seg);
-  if(u.area!=='All')rows=rows.filter(r=>r.area===u.area);if(u.rep!=='All')rows=rows.filter(r=>r.rep===u.rep);
-  rows=rows.filter(r=>qmatch(u.q,r.cn,r.cid,r.c,r.rep,r.area)).map(r=>({...r,d:r.a-r.b,pc:r.b>0?r.a/r.b-1:null,stopped:r.a<=0&&r.b>0,days:r.last_sale?daysBetween(String(r.last_sale).slice(0,10),D.max):null}));
-  const stoppedN=rows.filter(r=>r.stopped).length,list=rows.filter(r=>u.status==='stopped'?r.stopped:up?r.d>0:r.d<0).sort((a,b)=>up?b.d-a.d:a.d-b.d),dsum=list.reduce((a,r)=>a+r.d,0),max=UI.all.stores?9999:12;
-  const areas=['All',...new Set(D.cust.map(r=>r.area).filter(Boolean))].sort(),reps=['All',...new Set(D.cust.map(r=>r.rep).filter(Boolean))].sort();
-  const win={ytd:'this year to date',d90:'the last 90 days',d30:'the last 30 days'}[u.bucket]||'this year to date';
-  const cards=list.slice(0,max).map(r=>{const pp=r.stopped?{pill:'Stopped',pc:'neg2'}:pctPill(r.pc);
-    return scard({col:catCol(r.c),name:tc(r.cn),sub:`${esc(r.rep||'')}${r.area?' · '+esc(r.area):''}`,pill:pp.pill,pc:pp.pc,d:r.d,vs:vsBars(r.a,r.b,catCol(r.c)),attr:`data-open="st|${esc(r.cid)}|${esc(r.c)}"`,
-     foot:`<span class="chp cat" style="--cc:${catCol(r.c)}">${esc(r.c)}</span>${r.seg==='Key'||r.seg==='Chain'?`<span class="chp"><b>${r.seg}</b></span>`:''}<span class="chp"><em>Last bought</em> <b>${r.days==null?'–':r.days+'d ago'}</b></span>`});}).join('');
-  return`${info('stores',`Key and Chain stores buying less than last year. ${esc(scopeName())}.`,`Each card is one store in one category, compared with the same period last year. Tap a card for possible reasons.`)}
-  ${salPage(COL.purple,'users','Key & Chain stores',`Stores buying ${up?'more':'less'} than last year, biggest first. Tap a card for possible reasons.`,segi('ui.decl.show',[['down','Down'],['up','Up']],u.show),
-   search('decl_q',u.q,'Search customer')+ddS('seg','Who','ui.decl.seg',[['kc','Key + Chain'],['Key','Key only'],['Chain','Chain only'],['all','All customers']],u.seg)+ddS('bucket','Period','ui.decl.bucket',[['ytd','Year to date'],['d90','Last 90 days'],['d30','Last 30 days']],u.bucket)+ddS('area','Area','ui.decl.area',areas.map(a=>[a,a==='All'?'All areas':a]),u.area)+ddS('rep','Rep','ui.decl.rep',reps.map(a=>[a,a==='All'?'All reps':a]),u.rep),
-   `<b>${list.length}</b> store lines ${up?'up':'down'} in ${win}, <b class="${cl(dsum)}">${SJ(dsum)}</b> in total. ${stoppedN?`<button type="button" class="chip" data-set="ui.decl.status" data-val="${u.status==='stopped'?'all':'stopped'}" aria-pressed="${u.status==='stopped'}">${stoppedN} stopped buying</button>`:''}`,
-   list.length?`<div class="sgal">${cards}</div>${moreBtn('stores',list.length,12)}`:`<div class="empty" style="margin:6px 22px 0">No stores match.</div>`)}${extraModal()}`;
-}
-
-/* ---------- PRODUCTS ---------- */
-function vProd(){
-  const u=UI.prod,cs=new Set(scopeCats()),lm=D.lastYm,up=u.show==='up',ytdM=u.mode==='ytd';
-  let rows=D.sku.filter(s=>cs.has(s.c)).map(s=>{const i=stockInfo(s),ly=N(s.ly_rev),ytd=N(s.ytd_rev),m1=skuMon(s,lm),m0=[1,2,3].map(k=>skuMon(s,ymAdd(lm,-k)));
-    const prior=m0.reduce((a,r)=>a+N(r&&r.rev),0)/3,last=N(m1&&m1.rev);
-    return{s,i,a:ytdM?ytd:last,b:ytdM?ly:prior,d:ytdM?ytd-ly:last-prior,pc:ytdM?(ly>0?ytd/ly-1:null):(prior>0?last/prior-1:null),ly,prior};});
-  rows=rows.filter(r=>qmatch(u.q,r.s.sku,r.s.d,r.s.c));
-  const list=(ytdM?rows.filter(r=>up?r.d>0&&r.ly>=S.t.declMin*.4:r.ly>=S.t.declMin&&r.d<0&&-r.d/r.ly>=S.t.decl):rows.filter(r=>r.prior>=S.t.declMin/12&&(up?r.d>0:r.d<0&&r.pc<=-S.t.decl))).sort((a,b)=>up?b.d-a.d:a.d-b.d);
-  const tot=list.reduce((a,r)=>a+r.d,0),max=UI.all.prods?9999:9;
-  const cards=list.slice(0,max).map(r=>{const pp=pctPill(r.pc),rs=up?[]:whyChips(r.s,r.i).filter(w=>!/^Biggest drop/.test(w[1])).slice(0,2);
-    return scard({col:catCol(r.s.c),name:shortName(r.s.d),sub:`${esc(r.s.sku)} · ${esc(r.s.c)}`,pill:pp.pill,pc:pp.pc,d:r.d,vs:vsBars(r.a,r.b,catCol(r.s.c)),attr:`data-open="pd|${esc(r.s.sku)}"`,
-     foot:rs.map(([c,t])=>`<span class="pill ${c}">${esc(t)}</span>`).join('')});}).join('');
-  return`${info('prd',`Products selling much less than before, and the likeliest reasons. ${esc(scopeName())}.`,`Compares each product's sales with last year (to today) or the last finished month with the 3 months before it. The reasons read the data for the likeliest causes: stock-outs, fewer buyers, lower volume, price and returns.`)}
-  ${salPage(COL.teal,'stock','Products',`Products ${up?'selling more':'selling less'} than before. Tap a card for the full picture.`,segi('ui.prod.show',[['down','Down'],['up','Up']],u.show),
-   search('prod_q',u.q,'Search product or code')+ddS('mode','Compare','ui.prod.mode',[['ytd','This year vs last year'],['mom','Last month vs prior 3 months']],u.mode),
-   `<b>${list.length}</b> product${list.length===1?'':'s'} ${up?'up':'down'}, <b class="${cl(tot)}">${SJ(tot)}</b> in total ${ytdM?'on last year to date':'against the prior 3 months'}. <details class="fold inl"><summary>Thresholds</summary><div class="ctl" style="margin:6px 0 0">${sel('s.t.decl',[[.05,'5%'],[.10,'10%'],[.20,'20%'],[.30,'30%']],S.t.decl,'Down at least',true)}${sel('s.t.declMin',[[250000,'J$250K'],[500000,'J$500K'],[1000000,'J$1M'],[2500000,'J$2.5M']],S.t.declMin,'On products selling',true)}</div></details>`,
-   list.length?`<div class="sgal">${cards}</div>${moreBtn('prods',list.length,9)}`:`<div class="empty" style="margin:6px 22px 0">No products meet the test for this scope. Lower the thresholds to see more.</div>`)}${extraModal()}`;
-}
 
 /* ---------- NOT YET BOUGHT ---------- */
 function vPen(){
@@ -152,21 +83,4 @@ async function repPng(rep){
   const blob=await new Promise(r=>cv.toBlob(r,'image/png')),fn=`${rep.replace(/\s+/g,'-')}-brief-${D.max}.png`;
   try{const f=new File([blob],fn,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:`${rep} brief`});return;}}catch(e){if(e&&e.name==='AbortError')return;}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast&&toast('Picture saved. Attach it in WhatsApp.');
-}
-function repModal(rep){
-  const o=repAgg().find(x=>x.rep===rep);if(!o)return'';
-  return`<div class="mback"><div class="modal rmod" role="dialog" aria-modal="true" aria-label="${esc(rep)} brief" style="--ftc:${COL.blue}"><div class="mhd"><span class="ti">${ico('users')}</span><div class="mht"><div class="mtags"><span class="ty">Rep brief</span></div><h3>${esc(rep)}</h3></div><button type="button" class="mx" data-mclose="1" aria-label="Close">✕</button></div>
-   <div class="mbd rb"><div class="rsvg">${briefSvg(o).svg}</div><div class="mcol side"><h5>Send it</h5><p class="mtxt todo">Send the card as a picture on WhatsApp, or copy it as text.</p><button type="button" class="lnk big" data-reppng="${esc(rep)}">Send as picture</button><button type="button" class="lnk big ghostl" data-copyrep="${esc(rep)}">Copy as text</button><small class="mhint">The picture opens your share menu on a phone, or saves to your computer.</small></div></div></div></div>`;
-}
-function vReps(){
-  if(!D.hasCat)return`<div class="hcard sal" style="--acc:${COL.blue}"><header><div class="ht"><div><h2>Rep briefs</h2></div></div></header><div class="empty" style="margin:6px 22px">The budget-pace caches could not be read right now, so rep briefs are not available. Try Refresh.</div></div>`;
-  const u=UI.reps,all=repAgg().filter(o=>qmatch(u.q,o.rep,o.areaT)).sort((a,b)=>a.gap-b.gap),behind=all.filter(o=>o.pct!=null&&o.pct<MTDBEHIND),list=u.show==='behind'?behind:all;
-  const el=N(D.meta.wd_total)?N(D.meta.wd_elapsed)/N(D.meta.wd_total):0,early=el<.3,max=UI.all.reps?9999:12;
-  const cards=list.slice(0,max).map(o=>{const col=o.pct==null?COL.grey:o.pct>=.97?COL.green:o.pct>=MTDBEHIND?COL.amber:COL.red,k=hcol(o.rep);
-    return`<div class="scard rp" role="button" tabindex="0" style="--cc:${k}" data-open="rp|${esc(o.rep)}"><span class="cch"><span class="av2">${esc(ini(o.rep))}</span><span class="nm"><b>${esc(o.rep)}</b><small>${esc(o.areaT||'–')}</small></span><span class="rv ${o.gap<0?'neg2':'pos2'}">${SJ(o.gap)}</span></span>
-     <span class="ccb">${ring(o.pct==null?null:Math.min(1,o.pct),el,col,96)}<span class="ccs"><span><small>Month to date</small><b>${J(o.act)}</b></span><span><small>Budget so far</small><b class="tg">${J(o.bm)}</b></span><span><small>Customers bought</small><b>${o.bc?`${o.ac} of ${o.bc}`:'–'}</b></span></span></span>
-     <span class="scf"><span class="chp"><em>GP</em> <b>${P(o.gpp)}</b></span><span class="chp">${[...o.cats.keys()].slice(0,3).map(esc).join(', ')}</span></span></div>`;}).join('');
-  return`${salPage(COL.blue,'users','Rep briefs',`One card per rep for ${esc(scopeName())}. Open a rep to see their brief, then send it as a picture on WhatsApp.`,'<div class="chips">'+chip('ui.reps.show','behind','Behind pace',behind.length,u.show)+chip('ui.reps.show','all','All reps',all.length,u.show)+'</div>',search('reps_q',u.q,'Search rep or area'),
-   early?`<b>Early in the month.</b> Budget so far is a small number, so one order moves a rep a long way either way.`:'',
-   list.length?`<div class="sgal">${cards}</div>${moreBtn('reps',list.length,12)}`:`<div class="empty" style="margin:6px 22px 0">${u.show==='behind'?'No rep is behind pace right now.':'No reps match.'}</div>`)}${extraModal()}`;
 }

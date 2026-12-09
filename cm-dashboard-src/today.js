@@ -163,7 +163,7 @@ function prodItem(sku){const s=D.skuBy.get(sku);if(!s)return null;const i=stockI
   if(drop<0){b.t=`${esc(shortName(s.d))} is up ${P(-drop/(ly||1),0)} on last year`;b.amt='+'+J(-drop);b.why=null;b.todo='Find out what is working and whether stock and pricing can keep it going.';}
   return{type:'decl',cat:s.c,id:'pd|'+sku,noStat:1,noAct:1,...b};}
 function extraModal(){const k=String(UI.modal||'').split('|');let a=null;
-  if(k[0]==='ord')a=ordItem(k[1]);else if(k[0]==='st')a=storeItem(k[1],k.slice(2).join('|'));else if(k[0]==='pd')a=prodItem(k[1]);else if(k[0]==='ar')a=areaItem(k[1],k.slice(2).join('|'));else if(k[0]==='rp')return repModal(k.slice(1).join('|'));
+  if(k[0]==='ord')a=ordItem(k[1]);else if(k[0]==='st')a=storeItem(k[1],k.slice(2).join('|'));else if(k[0]==='pd')a=prodItem(k[1]);else if(k[0]==='ar')return entModal(k[1],k.slice(2).join('|'));else if(k[0]==='rp')return entModal('rep',k.slice(1).join('|'));
   return a?modalHtml(a,TICKS(),BSTAT()):'';}
 function catGlance(items,tk){
   const mn=MONTHS[D.curM-1],cs=D.cats.filter(inScope),bs=BSTAT();

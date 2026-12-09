@@ -1,9 +1,9 @@
 /* ===== shell ===== */
 const NAV=[['today','Today'],['orders','Orders'],['sales','Sales'],['stock','Stock'],['margin','Margin & returns']];
-const SEGS={orders:[['open','Open orders']],sales:[['down','Areas & reps'],['stores','Key & Chain stores'],['prod','Products'],['pen','Not yet bought'],['reps','Rep briefs']],
+const SEGS={orders:[['open','Open orders']],sales:[['reps','Reps'],['down','Areas'],['stores','Stores'],['prod','Products'],['pen','Not yet bought']],
   stock:[['low','Low & out of stock'],['slow','Slow movers']],margin:[['gp','GP tracker'],['ret','Returns'],['slip','Slipped through']]};
 const VIEWS={today:vToday,'orders.open':vOrders,'margin.slip':vSlip,'sales.down':vMap,'sales.stores':vStores,'sales.prod':vProd,'sales.pen':vPen,'sales.reps':vReps,'stock.low':vStock,'stock.slow':vSlow,'margin.gp':vGp,'margin.ret':vRet};
-const INPUTS={ord_q:['ord','q'],slip_q:['slip','q'],decl_q:['decl','q'],stock_q:['stock','q'],slow_q:['slow','q'],prod_q:['prod','q'],bo_q:['bo','q'],ret_q:['ret','q'],reps_q:['reps','q'],pen_q:['pen','q']};
+const INPUTS={ord_q:['ord','q'],slip_q:['slip','q'],decl_q:['decl','q'],stock_q:['stock','q'],slow_q:['slow','q'],prod_q:['prod','q'],bo_q:['bo','q'],ret_q:['ret','q'],reps_q:['reps','q'],areas_q:['areas','q'],sto_q:['sto','q'],pen_q:['pen','q']};
 const curSeg=t=>S.seg[t]||(SEGS[t]||[[]])[0][0];
 const viewKey=()=>S.tab==='today'?'today':S.tab+'.'+curSeg(S.tab);
 function setPath(path,val){const ROOT={ui:UI,s:S},p=path.split('.');let o=ROOT[p[0]];for(let i=1;i<p.length-1;i++)o=o[p[i]];o[p[p.length-1]]=val;if(p[0]==='s')saveS();}
@@ -51,7 +51,7 @@ let inT=null;
 document.addEventListener('click',e=>{
   if(UI.dd&&!e.target.closest('.dd')){UI.dd=null;render();return;}
   const pr=e.target.closest('[data-prod]');if(pr){UI.ord.q=pr.dataset.prod;UI.ord.view='ord';UI.ord.st='all';render();return;}
-  const oc=e.target.closest('[data-open]');if(oc&&!e.target.closest('button')){UI.modal=oc.dataset.open;render();return;}
+  const oc=e.target.closest('[data-open]');if(oc&&!e.target.closest('button')){UI.modal=oc.dataset.open;UI.mtab='ov';render();return;}
   const b=e.target.closest('button,[data-tab]');if(!b)return;const d=b.dataset;
   if(d.mclose){UI.modal=null;render();return;}
   if(d.mstat){setStat(UI.modal,d.mstat);render();return;}
@@ -104,9 +104,9 @@ let QI=null,QR=[];
 function qIndex(){
   if(QI)return QI;const o=[],so=new Set(),sc=new Set(),sp=new Set(),sr=new Set();
   D.lines.forEach(l=>{if(!so.has(l.ord)){so.add(l.ord);o.push({t:'Order',l:l.ord,s:`${tc(l.cn)} · ${l.st} · ${l.rep}`,k:`${l.ord} ${l.cn} ${l.rep}`.toLowerCase(),go(){UI.ord.q=l.ord;UI.ord.st='all';UI.ord.view='ord';jump('orders','open');UI.modal='ord|'+l.ord;render();}});}});
-  D.cust.forEach(r=>{if(!sc.has(r.cid)){sc.add(r.cid);o.push({t:'Customer',l:tc(r.cn),s:`${r.cid} · ${r.area||''}${r.seg==='Key'||r.seg==='Chain'?' · '+r.seg:''}`,k:`${r.cn} ${r.cid}`.toLowerCase(),go(){UI.decl.seg='all';UI.decl.area='All';UI.decl.rep='All';UI.decl.status='all';UI.decl.show='both';UI.decl.q=tc(r.cn);jump('sales','stores');}});}});
-  D.sku.forEach(s=>{if(!sp.has(s.sku)){sp.add(s.sku);o.push({t:'Product',l:s.d,s:`${s.sku} · ${s.c}`,k:`${s.d} ${s.sku}`.toLowerCase(),go(){UI.prod.q=s.sku;UI.prod.show='both';jump('sales','prod');}});}});
-  [...D.cr.map(r=>r.rep),...D.cust.map(r=>r.rep),...D.lines.map(l=>l.rep)].forEach(r=>{if(r&&r!=='Unassigned'&&!sr.has(r)){sr.add(r);o.push({t:'Rep',l:r,s:'Rep brief',k:r.toLowerCase(),go(){UI.reps.q=r;UI.reps.show='all';UI.reps.exp[r]=true;jump('sales','reps');}});}});
+  D.cust.forEach(r=>{if(!sc.has(r.cid)){sc.add(r.cid);o.push({t:'Customer',l:tc(r.cn),s:`${r.cid} · ${r.area||''}${r.seg==='Key'||r.seg==='Chain'?' · '+r.seg:''}`,k:`${r.cn} ${r.cid}`.toLowerCase(),go(){UI.sto.seg='all';UI.sto.area='All';UI.sto.rep='All';UI.sto.st='all';UI.sto.q=tc(r.cn);jump('sales','stores');}});}});
+  D.sku.forEach(s=>{if(!sp.has(s.sku)){sp.add(s.sku);o.push({t:'Product',l:s.d,s:`${s.sku} · ${s.c}`,k:`${s.d} ${s.sku}`.toLowerCase(),go(){UI.prod.q=s.sku;UI.prod.st='all';jump('sales','prod');}});}});
+  [...D.cr.map(r=>r.rep),...D.cust.map(r=>r.rep),...D.lines.map(l=>l.rep)].forEach(r=>{if(r&&r!=='Unassigned'&&!sr.has(r)){sr.add(r);o.push({t:'Rep',l:r,s:'Rep',k:r.toLowerCase(),go(){UI.reps.q='';UI.reps.show='all';UI.reps.area='All';jump('sales','reps');UI.modal='rp|'+r;UI.mtab='ov';render();}});}});
   return QI=o;
 }
 function showQ(v){

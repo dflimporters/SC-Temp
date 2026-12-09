@@ -19,7 +19,7 @@ def read(name):
 
 
 css = read('styles.css')
-js = ''.join(read(f) + '\n' for f in ['core.js', 'ui.js', 'tabs2.js', 'today.js', 'sales.js', 'app.js'])
+js = ''.join(read(f) + '\n' for f in ['core.js', 'ui.js', 'tabs2.js', 'today.js', 'sales.js', 'views.js', 'app.js'])
 
 html = f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
