@@ -119,9 +119,11 @@ function qIndex(){
   return QI=o;
 }
 function showQ(v){
-  const box=$('#qres'),q=v.trim().toLowerCase();if(!q||!D){box.hidden=true;return;}
-  const w=q.split(/\s+/),per={},out=[];
-  for(const x of qIndex()){if(w.every(t=>x.k.includes(t))){per[x.t]=(per[x.t]||0)+1;if(per[x.t]<=3)out.push(x);if(out.length>=10)break;}}
+  const box=$('#qres'),q=v.trim();if(!q||!D){box.hidden=true;return;}
+  const per={},out=[],hits=[];
+  for(const x of qIndex()){const sc=fzScore(q,x.l,x.k);if(sc>0)hits.push([sc,x]);}
+  hits.sort((a,b)=>b[0]-a[0]);
+  for(const[,x]of hits){per[x.t]=(per[x.t]||0)+1;if(per[x.t]<=4)out.push(x);if(out.length>=12)break;}
   QR=out;box.hidden=false;
   box.innerHTML=out.length?out.map((x,i)=>`<button type="button" class="qrow ${i===0?'on':''}" data-qi="${i}"><span class="qtag">${x.t}</span><span><b>${esc(x.l)}</b><small>${esc(x.s)}</small></span></button>`).join(''):`<div class="qnone">Nothing found for "${esc(v)}".</div>`;
 }
