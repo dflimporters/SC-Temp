@@ -905,3 +905,10 @@ table.calm tr:not(.subr):hover td{background:#F7FAFE}
 .xr2q{grid-template-columns:minmax(260px,2fr) 130px 150px 110px 90px 90px 120px;min-width:1000px}
 .xr2q .n,.xr2q.h .n{text-align:center}.xr2q .n small{display:block;font-size:11px;color:var(--ink3);font-weight:600;margin-top:1px}.xr2q .n small.up{color:#1A8F4C}.xr2q .n small.dn{color:#D63B3B}.xr2q .n b.dn{color:#D63B3B}
 .xr2q .nm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xr2q .nm small{display:block;font-size:11px;color:var(--ink3);font-weight:600;margin-top:1px}.xr2q .ar{font-size:12.5px;color:var(--ink2)}
+/* v75b: calmer margin chip and tooltips */
+.dchip{background:rgba(0,0,0,.2);padding:1px 8px;border-radius:999px;font-weight:700}
+.xtipb{border:1px solid #E3E8F3;border-left:1px solid #E3E8F3;border-radius:14px;padding:11px 15px;box-shadow:0 8px 24px rgba(13,27,62,.08);font-size:12.5px;color:var(--ink2,#3D4B6B)}
+.xtipb .th{font-weight:600;font-size:10.5px;letter-spacing:.5px;color:var(--ink3);margin:0 0 6px}
+.xtipb .tl{gap:5px}.xtipb .tr b{font-family:inherit;font-weight:600;color:var(--ink2,#3D4B6B)}
+.xtipb .tr>span:first-child{color:var(--ink)}
+.xtipb li::marker{color:#9AA7C7}
