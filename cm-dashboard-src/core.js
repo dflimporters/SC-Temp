@@ -110,7 +110,7 @@ function prep(R){
   d.skuBy=new Map(R.sku.map(s=>[s.sku,s]));d.rs=R.rs||[];
   /* Only active customers and active products are listed anywhere on the dashboard. Money totals (cmd_month, cmd_sku_month) still
      include everything that was sold, so they match Acumatica. skuAll keeps every product for the GP bridge, which adds up to those totals. */
-  d.skuAll=R.sku;d.inactC=new Set((R.inact||[]).map(r=>r.cid));
+  d.skuAll=R.sku;d.custAll=R.cust;d.inactC=new Set((R.inact||[]).map(r=>r.cid));
   const skOk=sku=>{const s=d.skuBy.get(sku);return !s||!s.status||s.status==='Active';};
   d.sku=R.sku.filter(s=>!s.status||s.status==='Active');d.cust=R.cust.filter(r=>!d.inactC.has(r.cid));
   d.slip=R.slip.filter(r=>!d.inactC.has(r.cid)&&skOk(r.sku));d.retl=R.retl.filter(r=>!d.inactC.has(r.cid)&&skOk(r.sku));

@@ -16,7 +16,7 @@ const pcs=p=>Math.abs(Math.round(p*100))+'%';
 const dAgoL=d=>{if(!d)return'–';const n=daysBetween(String(d).slice(0,10),D.max);return n<=0?'today':n+'d ago';};
 const STR={l:0,d:1,s:2,g:3,n:4};
 function stCalc(cid,cat){
-  const cats=new Set(cat?[cat]:scopeCats()),rows=D.cust.filter(r=>r.cid===cid&&cats.has(r.c));
+  const cats=new Set(cat?[cat]:scopeCats()),rows=D.custAll.filter(r=>r.cid===cid&&cats.has(r.c));
   if(!rows.length)return null;
   const f={cid,cat:cat||'',n:tc(rows[0].cn),rep:rows[0].rep||'',area:rows[0].area||'',seg:rows[0].seg||'',ytd:0,lytd:0,gp:0,gpl:0,mtd:0,lmtd:0,gpm:0,gplm:0,tm:0,ty:0,htm:0,hty:0,last:null};
   rows.forEach(r=>{f.ytd+=N(r.ytd);f.lytd+=N(r.lytd);f.gp+=N(r.gp_ytd);f.gpl+=N(r.gp_lytd);f.mtd+=N(r.mtd);f.lmtd+=N(r.ly_mtd);f.gpm+=N(r.gp_mtd);f.gplm+=N(r.gp_ly_mtd);if(r.tgt_mtd!=null){f.tm+=N(r.tgt_mtd);f.htm=1;}if(r.tgt_ytd!=null){f.ty+=N(r.tgt_ytd);f.hty=1;}if(r.last_sale&&(!f.last||r.last_sale>f.last))f.last=r.last_sale;});
