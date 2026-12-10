@@ -1,16 +1,16 @@
 /* ===== shell ===== */
 const NAV=[['today','Today'],['orders','Orders'],['sales','Sales'],['stock','Stock'],['margin','Margin & returns']];
 const SEGS={orders:[['open','Open orders']],sales:[['reps','Reps'],['stores','Stores'],['prod','Products'],['pnt','Penetration']],
-  stock:[['low','Reorder'],['slow','Excess stock'],['all','All products']],margin:[['gp','GP tracker'],['ret','Returns'],['slip','Slipped through']]};
-const VIEWS={today:vToday,'orders.open':vOrders,'margin.slip':vSlip,'sales.pnt':vPenet,'sales.stores':vStores,'sales.prod':vProd,'sales.reps':vReps,'stock.low':vReorder,'stock.slow':vExcess,'stock.all':vAllProd,'margin.gp':vGp,'margin.ret':vRet};
-const INPUTS={ord_q:['ord','q'],slip_q:['slip','q'],decl_q:['decl','q'],stock_q:['stock','q'],slow_q:['slow','q'],prod_q:['prod','q'],bo_q:['bo','q'],ret_q:['ret','q'],reps_q:['reps','q'],areas_q:['areas','q'],sto_q:['sto','q'],pen_q:['pen','q'],pn_q:['pn','q'],stk_q:['stk','q'],exs_q:['exs','q'],alp_q:['alp','q']};
+  stock:[['low','Reorder'],['slow','Excess stock'],['all','All products']],margin:[['gp','Margin'],['ret','Returns']]};
+const VIEWS={today:vToday,'orders.open':vOrders,'sales.pnt':vPenet,'sales.stores':vStores,'sales.prod':vProd,'sales.reps':vReps,'stock.low':vReorder,'stock.slow':vExcess,'stock.all':vAllProd,'margin.gp':vMargin,'margin.ret':vReturns};
+const INPUTS={ord_q:['ord','q'],slip_q:['slip','q'],decl_q:['decl','q'],stock_q:['stock','q'],slow_q:['slow','q'],prod_q:['prod','q'],bo_q:['bo','q'],ret_q:['ret','q'],mg_q:['mg','q'],reps_q:['reps','q'],areas_q:['areas','q'],sto_q:['sto','q'],pen_q:['pen','q'],pn_q:['pn','q'],stk_q:['stk','q'],exs_q:['exs','q'],alp_q:['alp','q']};
 const curSeg=t=>S.seg[t]||(SEGS[t]||[[]])[0][0];
 const viewKey=()=>S.tab==='today'?'today':S.tab+'.'+curSeg(S.tab);
 function setPath(path,val){const ROOT={ui:UI,s:S},p=path.split('.');let o=ROOT[p[0]];for(let i=1;i<p.length-1;i++)o=o[p[i]];o[p[p.length-1]]=val;if(p[0]==='s')saveS();}
 function parseVal(v,num){if(v==='true')return true;if(v==='false')return false;return num?Number(v):v;}
 function segCounts(X){
   const ordN=new Set([...X.below,...X.low].map(l=>l.ord)).size,cs=new Set(scopeCats()),sl=X.slipNeg.length;
-  return{fix:ordN,slip:sl,bo:X.bo.length,low:X.out.length+X.lowStock.length,slow:X.slow.length,ret:X.retBig.length,prod:X.decl.length,stores:keyDown(new Set(scopeCats())).length};
+  return{fix:ordN,slip:sl,gp:sl,bo:X.bo.length,low:X.out.length+X.lowStock.length,slow:X.slow.length,ret:X.retBig.length,prod:X.decl.length,stores:keyDown(new Set(scopeCats())).length};
 }
 const TITLES={today:'Today',orders:'Orders',sales:'Sales',stock:'Stock',margin:'Margin & returns'};
 const SUBS={today:'The most urgent things for your categories, and where to start',orders:'What is on hold, shipping or waiting on stock, and which orders need moving',sales:'Who is down, which products, who has not bought, and a brief for each rep',stock:'What is running out and what is not moving',margin:'Why margin moves, and what is coming back'};
@@ -67,6 +67,8 @@ document.addEventListener('click',e=>{
   if(d.info){UI.info[d.info]=!UI.info[d.info];render();return;}
   if(d.dexp){const k=d.dexp;if(k.startsWith('pen:')){const p=k.slice(4);UI.pen.exp[p]=!UI.pen.exp[p];}else if(k.startsWith('rep:')){const p=k.slice(4);UI.reps.exp[p]=!UI.reps.exp[p];}else{const o=UI.decl.open||(UI.decl.open={});o[k]=!o[k];}render();return;}
   if(d.reppng){repPng(d.reppng).catch(()=>toast('Could not make the picture. Use Copy as text instead.'));return;}
+  if(d.copyord){copyText(omText(d.copyord),'Copied. Paste it into WhatsApp.');return;}
+  if(d.sendord){omPng(d.sendord).catch(()=>toast('Could not make the picture. Use Copy as text instead.'));return;}
   if(d.copysk){copyText(skText(d.copysk),'Copied. Paste it into WhatsApp.');return;}
   if(d.sendsk){skPng(d.sendsk).catch(()=>toast('Could not make the picture. Use Copy as text instead.'));return;}
   if(d.copypn){copyText(penText(d.copypn),'Copied. Paste it into WhatsApp.');return;}

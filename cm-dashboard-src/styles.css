@@ -846,3 +846,31 @@ table.calm tr:not(.subr):hover td{background:#F7FAFE}
 .xcalc .gpbar{height:10px;border-radius:6px;background:#E6EBF5;overflow:hidden;margin-top:12px}.xcalc .gpbar i{display:block;height:100%;background:#1A8F4C;border-radius:6px}
 .xcalc .gpl{display:flex;justify-content:space-between;font-size:10.5px;color:var(--ink3);margin-top:4px}
 .xcalc .lnk.big{margin-top:14px;width:100%;box-sizing:border-box}
+
+/* ---------- Orders, Margin and Returns pages ---------- */
+.xr2o{grid-template-columns:minmax(110px,.7fr) 130px minmax(220px,1.5fr) minmax(220px,1.5fr) 110px 90px 150px;min-width:1130px}
+.xr2o .n,.xr2o.h .n,.xr2o .c,.xr2s .n,.xr2s.h .n,.xr2s .c{text-align:center}
+.xr2o .n small,.xr2o .nm small,.xr2s .nm small{display:block;font-size:11px;color:var(--ink3);font-weight:600;margin-top:1px}
+.xr2o .nm b,.xr2g .nm b,.xr2c .nm b,.xr2s .nm b,.xr2r .nm b,.xr2rc .nm b,.xr2gc .nm b,.xr2gp .nm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xr2s{grid-template-columns:minmax(240px,1.8fr) 140px 120px 120px 110px 130px 100px;min-width:1000px}
+.xr2g{grid-template-columns:minmax(120px,.8fr) minmax(190px,1.3fr) minmax(190px,1.4fr) 120px 90px 110px minmax(170px,1.2fr);min-width:1100px}
+.xr2g .n,.xr2g.h .n,.xr2gc .n,.xr2gc.h .n,.xr2gp .n,.xr2gp.h .n,.xr2c .n,.xr2c.h .n,.xr2r .n,.xr2r.h .n,.xr2rc .n,.xr2rc.h .n{text-align:center}
+.xr2g small,.xr2c small,.xr2gc small,.xr2gp small,.xr2r small,.xr2rc small{display:block;font-size:11px;color:var(--ink3);font-weight:600;margin-top:1px}
+.xr2gc{grid-template-columns:minmax(240px,1.6fr) 130px 120px 120px 140px;min-width:800px}
+.xr2gp{grid-template-columns:minmax(240px,1.6fr) 120px 110px 110px 130px minmax(160px,1fr);min-width:960px}
+.xr2c{grid-template-columns:minmax(130px,.8fr) minmax(200px,1.4fr) minmax(200px,1.5fr) 120px 140px 140px;min-width:1000px}
+.xr2r{grid-template-columns:minmax(240px,1.8fr) 140px 120px 100px 120px 130px;min-width:960px}
+.xr2rc{grid-template-columns:minmax(240px,1.8fr) 150px 160px 140px;min-width:700px}
+.xr .mut{color:var(--ink3);font-size:12.5px}
+.cards2{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;margin:0 22px 16px}
+.cbox{border:1px solid var(--line);border-radius:14px;background:#fff;padding:14px 16px;min-width:0}
+.cbox h4{margin:0 0 2px;font:800 14px var(--head)}.cbox p.s{margin:0 0 8px;font-size:12px;color:var(--ink3)}
+.cbx{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 6px}
+.mini3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.mini3>div{border-radius:12px;padding:9px 12px;color:#fff}.mini3 small{display:block;font:700 10px var(--head);letter-spacing:.4px;text-transform:uppercase;opacity:.9}.mini3 b{display:block;font:800 18px var(--head);margin-top:2px}.mini3 em{display:block;font-style:normal;font-size:11px;opacity:.9}
+.mrow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:12.5px}.mrow[data-open]{cursor:pointer}.mrow[data-open]:hover{background:#F6F8FD}
+.mrow b{font-family:var(--head);font-weight:800}.mrow small{display:block;color:var(--ink3);font-weight:600;font-size:11px}
+.xsp.xol{grid-template-columns:minmax(200px,1.7fr) 80px 90px 110px 80px 110px;min-width:0}
+.xsp.xol .n,.xsp.xol.h .n,.xsp.xol .c{text-align:center}.xsp.xol .n small{display:block;font-size:10.5px;color:var(--ink3);font-weight:600}
+.xsp.xol[data-open]{cursor:pointer}
+@media (max-width:900px){.cards2{grid-template-columns:1fr;margin:0 14px 16px}}

@@ -43,10 +43,10 @@ const DEF={t:{gp:.15,cover:3,slow:180,decl:.10,declMin:500000,retMin:100000,gpFl
 const S=Object.assign(JSON.parse(JSON.stringify(DEF)),(()=>{try{return JSON.parse(localStorage.getItem('cmd.v2')||'{}');}catch(e){return{};}})());
 S.t=Object.assign({},DEF.t,S.t||{});S.seg=S.seg||{};
 const saveS=()=>{try{localStorage.setItem('cmd.v2',JSON.stringify({t:S.t,mgr:S.mgr,cat:S.cat,tab:S.tab,seg:S.seg}));}catch(e){}};
-const UI={todoF:'all',info:{},sort:{},all:{},ord:{q:'',st:'all',view:'ord'},slip:{q:'',days:30,below:false,view:'lines'},
+const UI={todoF:'all',info:{},sort:{},all:{},ord:{q:'',st:'all',view:'ord',rep:'All',area:'All'},mg:{q:'',days:30,view:'b'},slip:{q:'',days:30,below:false,view:'lines'},
   decl:{open:{},sub:'map',dim:'area',per:'ytd',show:'down',seg:'kc',area:'All',rep:'All',bucket:'ytd',q:'',group:'cc',status:'all'},
   stock:{q:'',view:'out'},slow:{q:'',view:'stock'},prod:{q:'',st:'all',mode:'mom'},
-  bo:{q:'',view:'sku',st:'Back Order'},ret:{q:'',days:120,view:'lines'},proj:{method:'pace'},reps:{exp:{},q:'',show:'all',area:'All'},areas:{q:''},sper:'m',mtab:'ov',msort:{},mpf:'all',pn:{q:'',st:'all',area:'All',seg:'all',cat:'All'},stk:{q:'',st:'all',cat:'All',weeks:8},exs:{q:'',st:'all',cat:'All'},alp:{q:'',st:'all',cat:'All'},pnt:'stop',sto:{q:'',st:'all',per:'m',seg:'all',area:'All',rep:'All'},pen:{q:'',area:'All',exp:{},under:false},gp:{view:'month',a:null,b:null,preset:'prior'}};
+  bo:{q:'',view:'sku',st:'Back Order'},ret:{q:'',days:120,view:'l'},proj:{method:'pace'},reps:{exp:{},q:'',show:'all',area:'All'},areas:{q:''},sper:'m',mtab:'ov',msort:{},mpf:'all',pn:{q:'',st:'all',area:'All',seg:'all',cat:'All'},stk:{q:'',st:'all',cat:'All',weeks:8},exs:{q:'',st:'all',cat:'All'},alp:{q:'',st:'all',cat:'All'},pnt:'stop',sto:{q:'',st:'all',per:'m',seg:'all',area:'All',rep:'All'},pen:{q:'',area:'All',exp:{},under:false},gp:{view:'month',a:null,b:null,preset:'prior'}};
 let D=null, LOADING=true, ERR=null;
 const PEN={state:'idle',rows:[]}; // penetration roll-up, read the first time the tab opens
 const STC={}; // one store's product and month detail, read when its pop-up opens
