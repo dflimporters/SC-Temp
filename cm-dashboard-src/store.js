@@ -54,7 +54,7 @@ function stCalc(cid,cat){
   let fell=-1; // the first month of a run of weak months that is still going on
   if(ok){const end=(dom>=8?m0:m0-1)-1;let i=end;while(i>=0&&tag(i)==='r')i--;if(end-(i+1)>=1)fell=i+1;}
   /* what to do (plain text: the page escapes it, the picture draws it as is) */
-  const first=(f.rep||'The rep').split(' ')[0],names=top.map(x=>x.n).join(' and ');
+  const first=(f.rep&&f.rep!=='Unassigned'?f.rep:'The rep').split(' ')[0],names=top.map(x=>x.n).join(' and ');
   let todo;
   if(tone==='red'&&f.ytd<=0)todo=`${first} should call or visit this week. This store has stopped buying. Find out whether they moved to another supplier or closed.`;
   else if(tone==='red')todo=`Ask ${first} to visit this week.${names?` The biggest drops are ${names}.`:''} Find out whether they moved to another supplier, or stopped selling these.`;

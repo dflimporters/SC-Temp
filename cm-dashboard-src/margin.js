@@ -40,6 +40,7 @@ function vMargin(){
   const hurt=br.sk.map(x=>({...x,imp:x.pp+x.cc})).filter(x=>x.imp<0).sort((x,y)=>x.imp-y.imp).slice(0,3);
   const opts=D.skuMonthsList.slice().reverse().map(y=>[y,ymLabL(y)+(y===D.curYm?' (month so far)':'')]);
   const why=br.B.gp&&dP!=null?`<div class="mini3"><div style="background:${tcol(pP)}"><small>Selling price</small><b>${mgPts(pP)}</b><em>${pP<-.0005?'prices fell':pP>.0005?'prices rose':'no real change'}</em></div><div style="background:${tcol(pC)}"><small>Product cost</small><b>${mgPts(pC)}</b><em>${pC<-.0005?'costs rose':pC>.0005?'costs fell':'no real change'}</em></div><div style="background:${tcol(pM)}"><small>Mix</small><b>${mgPts(pM)}</b><em>what we sold</em></div></div>
+    <p class="xnote" style="margin:8px 0 0"><b>Mix</b> is the effect of <i>what</i> we sold. When more of the sales are in higher-margin products, GP % rises even if no price or cost changed, and the other way round.</p>
     ${hurt.length?`<p class="xnote" style="margin:6px 0 0">Products that cost the most GP</p>${hurt.map(x=>`<div class="mrow" role="button" tabindex="0" data-open="sk|${esc(x.s.sku)}"><span><b>${esc(shortName(x.s.d))}</b><small>${x.cc<=x.pp&&x.cc<0?`Cost up ${P(x.ca/x.cb-1,0)}`:`Price down ${P(1-x.pa/x.pb,0)}`}</small></span><b style="color:#C23030">${J(x.imp)} GP</b></div>`).join('')}`:'<p class="xnote">No product lost meaningful GP.</p>'}`:'<p class="xnote">No sales to compare in those months.</p>';
 
   /* the table under the pills */
@@ -74,7 +75,7 @@ function vMargin(){
   const ctl=isLines?ddS('mgper','Period','ui.mg.days',[[7,'Last 7 days'],[14,'Last 14 days'],[30,'Last 30 days'],[60,'Last 60 days']],days):'';
   const lossTxt=belowL.length?` · ${J(-belowL.reduce((t,r)=>t+r.gpj,0))} lost`:'';
   return`<div class="hcard sal xpage" style="--acc:${MG_COL}">${omHead(MG_COL,'margin','Margin',`Gross profit this year against last year, where it moved, and the lines that slipped through below the floor. ${esc(scopeName())}.`)}
-   <div class="xbox" style="margin-bottom:0">${omBanner(MG_COL,'GP','Gross profit',esc(scopeName()),[['GP % this year',P(yy.gpp),yy.lgpp==null?'':`${mgPts(yy.gpp-yy.lgpp)} on last year`,yy.gpp>=yy.lgpp?'up':'dn'],['GP this year',J(yy.gp)],[`${MONTHS[D.curM-1]} so far`,P(gpm(D.curYm)),`${MONTHS[(prevYm%100)-1]} ${P(gpm(prevYm))}`],[`Sold below cost`,J(-negG),`${J(negN)} of sales`,negG<0?'dn':'']])}</div>
+   <div class="xbox" style="margin-bottom:0">${omBanner(MG_COL,'GP','Gross profit',esc(scopeName()),[['GP % this year',P(yy.gpp),yy.lgpp==null?'':`${mgPts(yy.gpp-yy.lgpp)} on last year`,yy.gpp>=yy.lgpp?'up':'dn'],['GP this year',J(yy.gp)],[`${MONTHS[D.curM-1]} so far`,P(gpm(D.curYm)),`${MONTHS[(prevYm%100)-1]} ${P(gpm(prevYm))}`],['Lost on below-cost sales',J(-negG),`on ${J(negN)} of sales`,negG<0?'dn':'']])}</div>
    <div class="cards2" style="margin-top:16px"><div class="cbox"><h4>GP % by month</h4><p class="s">This year against last year. Red means a month below last year.</p>${mgLegend('Last year',['#3B63D4','This year'])}${mgChart(mon.ty,mon.ly,{col:'#3B63D4',lo,hi,fmt:v=>v.toFixed(1)+'%',lab:v=>v.toFixed(0),bad:i=>mon.ty[i]!=null&&mon.ly[i]!=null&&mon.ty[i]<mon.ly[i],aria:'GP % by month, this year against last year'})}</div>
    <div class="cbox"><h4>Why did GP move?</h4><p class="s">${esc(ymLabL(a))} against ${esc(ymLabL(b))}${dP==null?'':` · GP % moved ${mgPts(dP)}`}</p><div class="cbx">${ddS('mgm','Month','ui.gp.a',opts,a)}${ddS('mgc2','Compare','ui.gp.preset',[['prior','vs the month before'],['ly','vs the same month last year']],g.preset)}</div>${why}</div></div>
    ${xbar(search('mg_q',u.q,'Search invoice, customer, product or rep'),xseg('ui.mg.view',[['b','Below cost',belowL.length],['l',`Under ${fl}% GP`,lowL.length],['c','Customers falling',custF.length],['p','Products falling',prodF.length]],view),`<div style="margin-left:auto">${ctl}</div>`)}
@@ -84,27 +85,36 @@ function vMargin(){
 /* ===== RETURNS ===== */
 function vReturns(){
   const u=UI.ret,cats=scopeCats(),cs=new Set(cats),ytd=ytdYms(D.curY,D.curM),lytd=ytdYms(D.curY-1,D.curM-1);
-  const ret=-sumMon(cats,ytd,'ret_rev'),gross=sumMon(cats,ytd,'rev')+ret,lret=-sumMon(cats,lytd,'ret_rev'),lgross=sumMon(cats,lytd,'rev')+lret,rate=div(ret,gross);
+  const mtd=u.per==='m',ym=D.curYm,pYm=ymAdd(ym,-1),when=mtd?'this month':'this year',cmpL=mtd?'Last month':'Last year';
+  const mY=r=>Number(String(r.dt).slice(0,4))*100+Number(String(r.dt).slice(5,7)),mLines=D.retl.filter(r=>cs.has(r.c)&&mY(r)===ym);
+  const rA=mtd?[ym]:ytd,rB=mtd?[pYm]:lytd;
+  const ret=-sumMon(cats,rA,'ret_rev'),gross=sumMon(cats,rA,'rev')+ret,lret=-sumMon(cats,rB,'ret_rev'),lgross=sumMon(cats,rB,'rev')+lret,rate=div(ret,gross);
   const days=Number(u.days)||120,min=Number(S.t.retMin)||100000;
   const mon=mgMonths(y=>-sumMon(cats,[y],'ret_rev'));
   /* who sells how much, and returns how much, this year */
-  const cm=new Map();D.cust.filter(r=>cs.has(r.c)).forEach(r=>{const o=cm.get(r.cid)||cm.set(r.cid,{cid:r.cid,cn:r.cn,seg:r.seg,rep:r.rep,v:0,sales:0}).get(r.cid);o.v+=-N(r.ret_ytd);o.sales+=N(r.ytd);});
-  const custs=[...cm.values()].filter(o=>o.v>0).map(o=>({...o,rate:div(o.v,o.sales+o.v)}));
-  const skus=D.sku.filter(s=>cs.has(s.c)&&N(s.ret_ytd)<0).map(s=>({s,v:-N(s.ret_ytd),rate:div(-N(s.ret_ytd),N(s.ytd_rev)-N(s.ret_ytd)),q:Math.abs(N(s.ret_ytd_qty)),lv:-N(s.ret_ly),sales:N(s.ytd_rev)}));
-  const lines=D.retl.filter(r=>cs.has(r.c)&&daysBetween(String(r.dt).slice(0,10),D.max)<days&&Math.abs(N(r.amt))>=min&&qmatch(u.q,r.ref,r.cn,r.sku,r.d,r.rep)).map(r=>{const c=cm.get(r.cid),amt=Math.abs(N(r.amt)),sh=c?div(amt,c.sales+c.v):null,cr=c?c.v/Math.max(1,c.sales+c.v):0;return{...r,amt,sh,above:c&&rate!=null&&cr>rate*2&&c.v>=min};});
+  const cmY=new Map();D.cust.filter(r=>cs.has(r.c)).forEach(r=>{const o=cmY.get(r.cid)||cmY.set(r.cid,{v:0,sales:0}).get(r.cid);o.v+=-N(r.ret_ytd);o.sales+=N(r.ytd);}); // year to date, for the share-of-sales column on the large credits
+  const cm=new Map();
+  if(mtd)mLines.forEach(r=>{const o=cm.get(r.cid)||cm.set(r.cid,{cid:r.cid,cn:r.cn,seg:r.seg,rep:r.rep,v:0,sales:null}).get(r.cid);o.v+=Math.abs(N(r.amt));});
+  else D.cust.filter(r=>cs.has(r.c)).forEach(r=>{const o=cm.get(r.cid)||cm.set(r.cid,{cid:r.cid,cn:r.cn,seg:r.seg,rep:r.rep,v:0,sales:0}).get(r.cid);o.v+=-N(r.ret_ytd);o.sales+=N(r.ytd);});
+  const custs=[...cm.values()].filter(o=>o.v>0).map(o=>({...o,rate:o.sales==null?null:div(o.v,o.sales+o.v)}));
+  let skus;
+  if(mtd){const sm=new Map();mLines.forEach(r=>{const s=D.skuBy.get(r.sku);if(!s)return;const o=sm.get(r.sku)||sm.set(r.sku,{s,v:0,q:0,lv:null}).get(r.sku);o.v+=Math.abs(N(r.amt));o.q+=Math.abs(N(r.qty));});
+    skus=[...sm.values()].map(o=>{const mr=(D.skum.get(o.s.sku)||{})[ym],sales=mr?N(mr.rev):0;return{...o,sales,rate:div(o.v,sales+o.v)};});}
+  else skus=D.sku.filter(s=>cs.has(s.c)&&N(s.ret_ytd)<0).map(s=>({s,v:-N(s.ret_ytd),rate:div(-N(s.ret_ytd),N(s.ytd_rev)-N(s.ret_ytd)),q:Math.abs(N(s.ret_ytd_qty)),lv:-N(s.ret_ly),sales:N(s.ytd_rev)}));
+  const lines=D.retl.filter(r=>cs.has(r.c)&&daysBetween(String(r.dt).slice(0,10),D.max)<days&&Math.abs(N(r.amt))>=min&&qmatch(u.q,r.ref,r.cn,r.sku,r.d,r.rep)).map(r=>{const c=cmY.get(r.cid),amt=Math.abs(N(r.amt)),sh=c?div(amt,c.sales+c.v):null,cr=c?c.v/Math.max(1,c.sales+c.v):0;return{...r,amt,sh,above:c&&rate!=null&&cr>rate*2&&c.v>=min};});
   const q=(a)=>a.filter(x=>qmatch(u.q,...(x.cn!=null?[x.cn,x.rep]:[x.s.d,x.s.sku])));
   const topC=custs.slice().sort((a,b)=>b.v-a.v).slice(0,3),topP=skus.slice().sort((a,b)=>b.v-a.v).slice(0,3);
   const view=u.view,key='rt'+view,limit=25;let list,hdr,row,empty,noun,foot;
   if(view==='p'){
-    const D2={k:'v',d:-1},t=omTh('rtp',D2);list=sortRows(q(skus),'rtp',D2,(x,k)=>({n:lc(shortName(x.s.d)),v:x.v,rate:x.rate==null?-1:x.rate,q:x.q,lv:x.lv,sales:x.sales})[k]);noun='products';empty='No products have credits this year.';
-    hdr=`<div class="xr xr2r h">${t('n','Product')}${t('v','Returned this year','n',1)}${t('rate','Share of sales','n',1)}${t('q','Cases','n',1)}${t('lv','Last year','n',1)}${t('sales','Sales this year','n',1)}</div>`;
-    row=x=>`<div class="xr xr2r" role="button" tabindex="0" data-open="sk|${esc(x.s.sku)}"><span class="nm"><b>${esc(shortName(x.s.d))}</b><small>${esc(x.s.sku)} · ${esc(x.s.c)}</small></span><span class="n"><b class="dn">${J(x.v)}</b></span><span class="n"><span class="${x.rate>.05?'dn':''}">${P(x.rate)}</span></span><span class="n">${NF(x.q)}</span><span class="n">${J(x.lv)}</span><span class="n">${J(x.sales)}</span></div>`;
-    foot='Credits on product lines this year, and what share of that product\'s sales they were. Red means over 5%.';
+    const D2={k:'v',d:-1},t=omTh('rtp',D2);list=sortRows(q(skus),'rtp',D2,(x,k)=>({n:lc(shortName(x.s.d)),v:x.v,rate:x.rate==null?-1:x.rate,q:x.q,lv:x.lv,sales:x.sales})[k]);noun='products';empty=`No products have credits ${when}.`;
+    hdr=`<div class="xr xr2r h">${t('n','Product')}${t('v','Returned '+when,'n',1)}${t('rate','Share of sales','n',1)}${t('q','Cases','n',1)}${t('lv',mtd?'Last month':'Last year','n',1)}${t('sales','Sales '+when,'n',1)}</div>`;
+    row=x=>`<div class="xr xr2r" role="button" tabindex="0" data-open="sk|${esc(x.s.sku)}"><span class="nm"><b>${esc(shortName(x.s.d))}</b><small>${esc(x.s.sku)} · ${esc(x.s.c)}</small></span><span class="n"><b class="dn">${J(x.v)}</b></span><span class="n"><span class="${x.rate>.05?'dn':''}">${P(x.rate)}</span></span><span class="n">${NF(x.q)}</span><span class="n">${x.lv==null?'–':J(x.lv)}</span><span class="n">${J(x.sales)}</span></div>`;
+    foot='Credits on product lines '+when+', and what share of that product\'s sales they were. Red means over 5%.';
   }else if(view==='c'){
-    const D2={k:'v',d:-1},t=omTh('rtc',D2);list=sortRows(q(custs),'rtc',D2,(x,k)=>({n:lc(x.cn),v:x.v,rate:x.rate==null?-1:x.rate,sales:x.sales})[k]);noun='customers';empty='No customers have credits this year.';
-    hdr=`<div class="xr xr2rc h">${t('n','Customer')}${t('v','Returned this year','n',1)}${t('rate','Share of their sales','n',1)}${t('sales','Sales this year','n',1)}</div>`;
-    row=x=>`<div class="xr xr2rc" role="button" tabindex="0" data-open="sc|${esc(x.cid)}"><span class="nm"><b>${esc(tc(x.cn))}</b><small>${esc(x.rep||'No rep')}</small></span><span class="n"><b class="dn">${J(x.v)}</b></span><span class="n"><span class="${x.rate>.05?'dn':''}">${P(x.rate)}</span></span><span class="n">${J(x.sales)}</span></div>`;
-    foot='Credits this year against what the customer bought. Red means over 5% of their sales. Tap one to see the store.';
+    const D2={k:'v',d:-1},t=omTh('rtc',D2);list=sortRows(q(custs),'rtc',D2,(x,k)=>({n:lc(x.cn),v:x.v,rate:x.rate==null?-1:x.rate,sales:x.sales})[k]);noun='customers';empty=`No customers have credits ${when}.`;
+    hdr=`<div class="xr xr2rc h">${t('n','Customer')}${t('v','Returned '+when,'n',1)}${t('rate','Share of their sales','n',1)}${t('sales','Sales '+when,'n',1)}</div>`;
+    row=x=>`<div class="xr xr2rc" role="button" tabindex="0" data-open="sc|${esc(x.cid)}"><span class="nm"><b>${esc(tc(x.cn))}</b><small>${esc(x.rep||'No rep')}</small></span><span class="n"><b class="dn">${J(x.v)}</b></span><span class="n"><span class="${x.rate>.05?'dn':''}">${P(x.rate)}</span></span><span class="n">${x.sales==null?'–':J(x.sales)}</span></div>`;
+    foot='Credits '+when+' against what the customer bought. Red means over 5% of their sales. Tap one to see the store.';
   }else{
     const D2={k:'dt',d:-1},t=omTh('rtl',D2);list=sortRows(lines,'rtl',D2,(x,k)=>({dt:x.dt,n:lc(x.cn),p:lc(x.d),amt:x.amt,sh:x.sh==null?-1:x.sh,note:x.above?1:0})[k]);noun='credits';empty=`No credit of ${J(min)} or more in the last ${days} days.`;
     hdr=`<div class="xr xr2c h">${t('dt','Credit memo')}${t('n','Customer')}${t('p','Product')}${t('amt','Amount','n',1)}${t('sh','Share of their sales','n',1)}${t('note','Note')}</div>`;
@@ -115,10 +125,10 @@ function vReturns(){
   const ctl=isL?`${ddS('rtin','Large credits in','ui.ret.days',[[30,'Last 30 days'],[60,'Last 60 days'],[120,'Last 120 days']],days)}${ddS('rtmin','Large means','s.t.retMin',[[20000,'J$20K'],[50000,'J$50K'],[100000,'J$100K'],[250000,'J$250K']],min)}`:'';
   const nLarge=D.retl.filter(r=>cs.has(r.c)&&daysBetween(String(r.dt).slice(0,10),D.max)<days&&Math.abs(N(r.amt))>=min).length,sumLarge=lines.reduce((t,r)=>t+r.amt,0);
   const chg=ret-lret;
-  return`<div class="hcard sal xpage" style="--acc:${RT_COL}">${omHead(RT_COL,'undo','Returns','What has been credited back to customers this year, and the large credits worth a conversation. '+esc(scopeName())+'.')}
-   <div class="xbox" style="margin-bottom:0">${omBanner(RT_COL,'RT','Returns',esc(scopeName()),[['Returned this year',J(ret),rate==null?'':`${P(rate)} of sales`],['Last year',J(lret),'same period'],['Change',SJ(chg),'',chg>0?'dn':chg<0?'up':''],['Large credits',String(nLarge),`${J(min)} or more, last ${days} days`]])}</div>
+  return`<div class="hcard sal xpage" style="--acc:${RT_COL}">${omHead(RT_COL,'undo','Returns','What has been credited back to customers '+(mtd?'this month':'this year')+', and the large credits worth a conversation. '+esc(scopeName())+'.')}
+   <div class="xbox" style="margin-bottom:0">${omBanner(RT_COL,'RT','Returns',esc(scopeName()),[['Returned '+when,J(ret),rate==null?'':`${P(rate)} of sales`],[cmpL,J(lret),mtd?'whole month':'same period'],['Change',SJ(chg),'',chg>0?'dn':chg<0?'up':''],['Large credits',String(nLarge),`${J(min)} or more, last ${days} days`]])}</div>
    <div class="cards2" style="margin-top:16px;grid-template-columns:1.4fr 1fr"><div class="cbox"><h4>Returned by month</h4><p class="s">J$ credited back, this year against last year. Red means 15% or more above last year.</p>${mgLegend('Last year',[RT_COL,'This year'],'15%+ above last year')}${mgChart(mon.ty,mon.ly,{col:RT_COL,lo:0,fmt:v=>J(v),bad:i=>mon.ty[i]!=null&&mon.ly[i]>0&&mon.ty[i]>mon.ly[i]*1.15,aria:'Returns by month, this year against last year'})}</div>
-   <div class="cbox"><h4>Returning the most</h4><p class="s">This year so far</p>${topC.concat([]).map(x=>`<div class="mrow" role="button" tabindex="0" data-open="sc|${esc(x.cid)}"><span><b>${esc(tc(x.cn))}</b><small>Customer · ${esc(x.rep||'No rep')}</small></span><b>${J(x.v)}</b></div>`).join('')}${topP.map(x=>`<div class="mrow" role="button" tabindex="0" data-open="sk|${esc(x.s.sku)}"><span><b>${esc(shortName(x.s.d))}</b><small>Product · ${esc(x.s.c)}</small></span><b>${J(x.v)}</b></div>`).join('')}${topC.length||topP.length?'':'<p class="xnote">No credits this year.</p>'}</div></div>
-   ${xbar(search('ret_q',u.q,'Search credit, customer or product'),xseg('ui.ret.view',[['l','Large credits',nLarge],['p','By product',skus.length],['c','By customer',custs.length]],view),`<div style="margin-left:auto;display:flex;gap:10px;flex-wrap:wrap">${ctl}</div>`)}
+   <div class="cbox"><h4>Returning the most</h4><p class="s">${mtd?'This month so far':'This year so far'}</p>${topC.concat([]).map(x=>`<div class="mrow" role="button" tabindex="0" data-open="sc|${esc(x.cid)}"><span><b>${esc(tc(x.cn))}</b><small>Customer · ${esc(x.rep||'No rep')}</small></span><b>${J(x.v)}</b></div>`).join('')}${topP.map(x=>`<div class="mrow" role="button" tabindex="0" data-open="sk|${esc(x.s.sku)}"><span><b>${esc(shortName(x.s.d))}</b><small>Product · ${esc(x.s.c)}</small></span><b>${J(x.v)}</b></div>`).join('')}${topC.length||topP.length?'':'<p class="xnote">No credits this year.</p>'}</div></div>
+   ${xbar(xseg('ui.ret.per',[['y','Year to date'],['m','Month to date']],u.per||'y'),search('ret_q',u.q,'Search credit, customer or product'),xseg('ui.ret.view',[['l','Large credits',nLarge],['p','By product',skus.length],['c','By customer',custs.length]],view),`<div style="margin-left:auto;display:flex;gap:10px;flex-wrap:wrap">${ctl}</div>`)}
    <div class="xbox"><div class="xscroll">${hdr}${vis.length?vis.map(row).join(''):`<div class="xr"><span>${empty}</span></div>`}</div>${skMore(key,list.length,noun)}<p class="xnote" style="padding:10px 20px">${foot}${isL&&lines.length?` <b>${lines.length} credit${lines.length===1?'':'s'}, ${J(sumLarge)}.</b>`:''}</p></div></div>${extraModal()}`;
 }

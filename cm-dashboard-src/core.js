@@ -35,7 +35,13 @@ const ymLabL=ym=>`${MONTHS[ym%100-1]} ${Math.floor(ym/100)}`;
 const foldC=c=>c&&String(c).startsWith('STAT')?'STAT':c;
 const key=(...a)=>a.join('\u0001');
 const REPMAP={'Kimberly Brown':'Oniel Carby','Shallet Marsh.':'Shallet Marsh','SHALLET ROUTE SALES':'Shallet Marsh','Tashelle Wilson':'Phobea Whorms','0':'Unassigned'};
-const normRep=r=>!r?'Unassigned':(REPMAP[r]||r);
+let DEPT=new Set(); // reps who have left the company (inactive in Acumatica): their stores show as Unassigned and they are not listed as reps
+const normRep=r=>{if(!r)return'Unassigned';const n=REPMAP[r]||r;return DEPT.has(n)?'Unassigned':n;};
+/* the one area each rep belongs to, as set by the sales manager; reps not listed keep the areas of the stores they sell to */
+const REPAREA={'Desrick Simpson':'South West','Damita Samuels-Foster':'South West','Eric Smith':'South West','Sheldon Brown':'South West',
+  'Yanique Desouza':'South Central','Clerett Holness':'South Central','Rejene Henry':'North West','Dionne Rerrie':'North West','Oniel Carby':'North West',
+  'Ruth Ann Lewis':'North East','Kimmone Campbell':'North East','Petronia Tinglin':'South East','Garreth Brown':'South East','Everton Green':'South East',
+  'Antonio Williams':'South East','Tudi-ann Lammie':'South East','Kawayne Evans':'South East','Stacy-Ann Bennett Edwards':'Hospitality','Phobea Whorms':'Hospitality'};
 function toast(m){const e=document.createElement('div');e.className='toast';e.textContent=m;document.body.appendChild(e);setTimeout(()=>e.remove(),2400);}
 
 /* ===== state ===== */
@@ -46,7 +52,7 @@ const saveS=()=>{try{localStorage.setItem('cmd.v2',JSON.stringify({t:S.t,mgr:S.m
 const UI={todoF:'all',info:{},sort:{},all:{},ord:{q:'',st:'all',view:'ord',rep:'All',area:'All'},mg:{q:'',days:30,view:'b'},slip:{q:'',days:30,below:false,view:'lines'},
   decl:{open:{},sub:'map',dim:'area',per:'ytd',show:'down',seg:'kc',area:'All',rep:'All',bucket:'ytd',q:'',group:'cc',status:'all'},
   stock:{q:'',view:'out'},slow:{q:'',view:'stock'},prod:{q:'',st:'all',mode:'mom'},
-  bo:{q:'',view:'sku',st:'Back Order'},ret:{q:'',days:120,view:'l'},proj:{method:'pace'},reps:{exp:{},q:'',show:'all',area:'All'},areas:{q:''},sper:'m',mtab:'ov',msort:{},mpf:'all',pn:{q:'',st:'all',area:'All',seg:'all',cat:'All'},stk:{q:'',st:'all',cat:'All',weeks:8},exs:{q:'',st:'all',cat:'All'},alp:{q:'',st:'all',cat:'All'},pnt:'stop',sto:{q:'',st:'all',per:'m',seg:'all',area:'All',rep:'All'},pen:{q:'',area:'All',exp:{},under:false},gp:{view:'month',a:null,b:null,preset:'prior'}};
+  bo:{q:'',view:'sku',st:'Back Order'},ret:{q:'',days:120,view:'l',per:'y'},proj:{method:'pace'},reps:{exp:{},q:'',show:'all',area:'All'},areas:{q:''},sper:'m',mtab:'ov',msort:{},mpf:'all',pn:{q:'',st:'all',area:'All',seg:'all',cat:'All'},stk:{q:'',st:'all',cat:'All',weeks:8},exs:{q:'',st:'all',cat:'All'},alp:{q:'',st:'all',cat:'All'},pnt:'stop',sto:{q:'',st:'all',per:'m',seg:'all',area:'All',rep:'All'},pen:{q:'',area:'All',exp:{},under:false},gp:{view:'month',a:null,b:null,preset:'prior'}};
 let D=null, LOADING=true, ERR=null;
 const PEN={state:'idle',rows:[]}; // penetration roll-up, read the first time the tab opens
 const STC={}; // one store's product and month detail, read when its pop-up opens
@@ -84,6 +90,7 @@ async function loadAll(){
       rest('rpc/cmd_open_orders',`select=${OPEN_COLS}`).then(rows=>{R.open=rows;step(`Loading ${++n} of ${tot}…`);})
     ]);
     R.keyc=await rest('customers','select=customer_id,segment&segment=in.(Key,Chain)');
+    R.dept=await rest('rpc/cmd_departed_reps','select=name').catch(()=>[]); // salespeople who have left
     R.inact=await rest('rpc/cmd_inactive_cust','select=cid').catch(()=>[]); // customers that are no longer active in Acumatica
     // budget-pace caches already used by the old dashboard; optional, the page still works without them
     const fp=String(Number(String(R.meta.maxdate).slice(0,4))*100+Number(String(R.meta.maxdate).slice(5,7)));R.fp=fp;
@@ -110,6 +117,9 @@ function prep(R){
   d.skuBy=new Map(R.sku.map(s=>[s.sku,s]));d.rs=R.rs||[];
   /* Only active customers and active products are listed anywhere on the dashboard. Money totals (cmd_month, cmd_sku_month) still
      include everything that was sold, so they match Acumatica. skuAll keeps every product for the GP bridge, which adds up to those totals. */
+  DEPT=new Set((R.dept||[]).map(r=>r.name));
+  const fxR=r=>DEPT.has(r.rep)?{...r,rep:'Unassigned'}:r;
+  R.cust=R.cust.map(fxR);R.slip=R.slip.map(fxR);R.retl=R.retl.map(fxR);R.rs=(R.rs||[]).map(r=>r.dim==='rep'&&DEPT.has(r.k)?{...r,k:'Unassigned'}:r);
   d.skuAll=R.sku;d.custAll=R.cust;d.inactC=new Set((R.inact||[]).map(r=>r.cid));
   const skOk=sku=>{const s=d.skuBy.get(sku);return !s||!s.status||s.status==='Active';};
   d.sku=R.sku.filter(s=>!s.status||s.status==='Active');d.cust=R.cust.filter(r=>!d.inactC.has(r.cid));

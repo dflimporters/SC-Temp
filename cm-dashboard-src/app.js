@@ -1,7 +1,7 @@
 /* ===== shell ===== */
-const NAV=[['today','Today'],['orders','Orders'],['sales','Sales'],['stock','Stock'],['margin','Margin & returns']];
+const NAV=[['today','Today'],['orders','Orders'],['sales','Sales'],['stock','Stock'],['margin','GP margin']];
 const SEGS={orders:[['open','Open orders']],sales:[['reps','Reps'],['stores','Stores'],['prod','Products'],['pnt','Penetration']],
-  stock:[['low','Reorder'],['slow','Excess stock'],['all','All products']],margin:[['gp','Margin'],['ret','Returns']]};
+  stock:[['all','All products'],['low','Reorder'],['slow','Excess stock']],margin:[['gp','Margin'],['ret','Returns']]};
 const VIEWS={today:vToday,'orders.open':vOrders,'sales.pnt':vPenet,'sales.stores':vStores,'sales.prod':vProd,'sales.reps':vReps,'stock.low':vReorder,'stock.slow':vExcess,'stock.all':vAllProd,'margin.gp':vMargin,'margin.ret':vReturns};
 const INPUTS={ord_q:['ord','q'],slip_q:['slip','q'],decl_q:['decl','q'],stock_q:['stock','q'],slow_q:['slow','q'],prod_q:['prod','q'],bo_q:['bo','q'],ret_q:['ret','q'],mg_q:['mg','q'],reps_q:['reps','q'],areas_q:['areas','q'],sto_q:['sto','q'],pen_q:['pen','q'],pn_q:['pn','q'],stk_q:['stk','q'],exs_q:['exs','q'],alp_q:['alp','q']};
 const curSeg=t=>S.seg[t]||(SEGS[t]||[[]])[0][0];
@@ -12,7 +12,7 @@ function segCounts(X){
   const ordN=new Set([...X.below,...X.low].map(l=>l.ord)).size,cs=new Set(scopeCats()),sl=X.slipNeg.length;
   return{fix:ordN,slip:sl,gp:sl,bo:X.bo.length,low:X.out.length+X.lowStock.length,slow:X.slow.length,ret:X.retBig.length,prod:X.decl.length,stores:keyDown(new Set(scopeCats())).length};
 }
-const TITLES={today:'Today',orders:'Orders',sales:'Sales',stock:'Stock',margin:'Margin & returns'};
+const TITLES={today:'Today',orders:'Orders',sales:'Sales',stock:'Stock',margin:'GP margin'};
 const SUBS={today:'The most urgent things for your categories, and where to start',orders:'What is on hold, shipping or waiting on stock, and which orders need moving',sales:'Who is down, which products, who has not bought, and a brief for each rep',stock:'What is running out and what is not moving',margin:'Why margin moves, and what is coming back'};
 function render(){
   const app=$('#app');
@@ -34,7 +34,13 @@ function render(){
   $('#scope').innerHTML=`<label>Category manager<select data-scope="mgr">${mgrs.map(m=>`<option value="${esc(m)}" ${m===S.mgr?'selected':''}>${m==='All'?'Everyone':esc(m)}</option>`).join('')}</select></label>
    <label>Category<select data-scope="cat"><option value="All">${S.mgr==='All'?'All categories':'All of '+esc(S.mgr)+"'s"}</option>${inMgr.map(c=>`<option ${c===S.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`;
   $('#segs').innerHTML=SEGS[S.tab]&&(SEGS[S.tab].length>1||CUR_INFO)?`<div class="segrow">${SEGS[S.tab].length>1?`<div class="seg" role="tablist">${SEGS[S.tab].map(([k,t])=>{const n=C[k];return`<button type="button" role="tab" data-seg="${S.tab}|${k}" aria-selected="${curSeg(S.tab)===k}">${t}${n?` <span>${n}</span>`:''}</button>`;}).join('')}</div>`:''}${CUR_INFO?`<button type="button" class="info" data-info="${CUR_INFO.id}" aria-expanded="${!!UI.info[CUR_INFO.id]}" aria-label="About this page" title="${esc(CUR_INFO.text)}">i</button>`:''}</div>`:'';
+  /* keep the page and the pop-up where they were when only a filter or tab inside the same view changed */
+  const vk=viewKey(),mk=String(UI.modal||'')+'|'+UI.mtab,SCS='.mback,.mback .modal,.mback .mbd,.mback .mcol';
+  const pre={y:window.scrollY,els:[...document.querySelectorAll(SCS)].map(e=>e.scrollTop),vk:window.__vk,mk:window.__mk};
   app.innerHTML=html;
+  if(pre.vk===vk&&pre.y)window.scrollTo(0,pre.y);
+  if(pre.mk===mk&&UI.modal){document.querySelectorAll(SCS).forEach((e,i)=>{if(pre.els[i])e.scrollTop=pre.els[i];});}
+  window.__vk=vk;window.__mk=mk;
   if(UI.focus){const e=document.getElementById(UI.focus);if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length);}catch(x){}}UI.focus=null;}
 }
 function errHtml(){
@@ -144,12 +150,21 @@ document.addEventListener('dragover',e=>{const col=e.target.closest&&e.target.cl
 document.addEventListener('dragleave',e=>{const col=e.target.closest&&e.target.closest('[data-col]');if(col&&!col.contains(e.relatedTarget))col.classList.remove('over');});
 document.addEventListener('drop',e=>{const col=e.target.closest&&e.target.closest('[data-col]');if(!col)return;e.preventDefault();const id=e.dataTransfer.getData('text/plain');if(id){setStat(id,col.dataset.col);render();}});
 
-/* hover / focus / tap tooltip for [data-tip] */
+/* hover / focus / tap tooltip. Every title="" and every chart <title> is turned into the same themed pop-over; lines that start with "- " become bullets. */
 (function(){let tb=null;const hide=()=>{if(tb){tb.remove();tb=null;}};
-const show=el=>{hide();const t=el.getAttribute('data-tip');if(!t)return;tb=document.createElement('div');tb.className='xtipb';tb.textContent=t;document.body.appendChild(tb);const r=el.getBoundingClientRect(),w=tb.offsetWidth,h=tb.offsetHeight;let x=Math.max(8,Math.min(r.left+r.width/2-w/2,innerWidth-w-8)),y=r.top-h-8;if(y<8)y=r.bottom+8;tb.style.left=x+'px';tb.style.top=y+'px';};
-document.addEventListener('mouseover',e=>{const el=e.target.closest&&e.target.closest('[data-tip]');if(el)show(el);});
-document.addEventListener('mouseout',e=>{if(e.target.closest&&e.target.closest('[data-tip]'))hide();});
-document.addEventListener('focusin',e=>{const el=e.target.closest&&e.target.closest('[data-tip]');if(el)show(el);});
+const tipOf=t=>{const L=String(t).split('\n').map(x=>x.trim()).filter(Boolean),ul=[];let h='';
+  L.forEach(x=>{if(/^[-•]\s/.test(x))ul.push(`<li>${esc(x.replace(/^[-•]\s+/,''))}</li>`);else{if(ul.length){h+=`<ul>${ul.splice(0).join('')}</ul>`;}h+=`<p>${esc(x)}</p>`;}});
+  if(ul.length)h+=`<ul>${ul.join('')}</ul>`;
+  if(!h.includes('<ul>')&&L.length>2){h=`<p>${esc(L[0])}</p><ul>${L.slice(1).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;}
+  return h;};
+const find=t=>{let el=t.closest&&t.closest('[title],[data-tip]');
+  if(el){if(el.hasAttribute('title')){const v=el.getAttribute('title');el.removeAttribute('title');if(v)el.setAttribute('data-tip',v);}return el.getAttribute('data-tip')?el:null;}
+  const sv=t.closest&&t.closest('svg *');if(sv){const ti=[...sv.children].find(c=>c.tagName&&c.tagName.toLowerCase()==='title');if(ti){sv.setAttribute('data-tip',ti.textContent);ti.remove();return sv;}}
+  return null;};
+const show=el=>{hide();const t=el.getAttribute('data-tip');if(!t)return;tb=document.createElement('div');tb.className='xtipb';tb.innerHTML=tipOf(t);document.body.appendChild(tb);const r=el.getBoundingClientRect(),w=tb.offsetWidth,h=tb.offsetHeight;let x=Math.max(8,Math.min(r.left+r.width/2-w/2,innerWidth-w-8)),y=r.top-h-8;if(y<8)y=r.bottom+8;tb.style.left=x+'px';tb.style.top=y+'px';};
+document.addEventListener('mouseover',e=>{const el=find(e.target);if(el)show(el);});
+document.addEventListener('mouseout',e=>{if(e.target.closest&&e.target.closest('[data-tip],svg *'))hide();});
+document.addEventListener('focusin',e=>{const el=find(e.target);if(el)show(el);});
 document.addEventListener('focusout',hide);
-document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('[data-tip]');if(el)show(el);else hide();},true);
+document.addEventListener('click',e=>{const el=find(e.target);if(el&&el.matches&&el.matches('.xmore'))show(el);else hide();},true);
 })();

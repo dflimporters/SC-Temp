@@ -163,8 +163,22 @@ function prodItem(sku){const s=D.skuBy.get(sku);if(!s)return null;const i=stockI
   if(drop<0){b.t=`${esc(shortName(s.d))} is up ${P(-drop/(ly||1),0)} on last year`;b.amt='+'+J(-drop);b.why=null;b.todo='Find out what is working and whether stock and pricing can keep it going.';}
   return{type:'decl',cat:s.c,id:'pd|'+sku,noStat:1,noAct:1,...b};}
 function extraModal(){const k=String(UI.modal||'').split('|');let a=null;
-  if(k[0]==='ord')return omModal(k[1]);else if(k[0]==='st')return stModal(k[1],k.slice(2).join('|'));else if(k[0]==='sc')return stModal(k[1],'');else if(k[0]==='pn')return penModal(k.slice(1).join('|'));else if(k[0]==='sk')return skModal(k.slice(1).join('|'));else if(k[0]==='pd')a=prodItem(k[1]);else if(k[0]==='ar')return entModal(k[1],k.slice(2).join('|'));else if(k[0]==='rp')return entModal('rep',k.slice(1).join('|'));
+  if(k[0]==='ord')return omModal(k[1]);else if(k[0]==='st')return stModal(k[1],k.slice(2).join('|'));else if(k[0]==='sc')return stModal(k[1],'');else if(k[0]==='pn')return penModal(k.slice(1).join('|'));else if(k[0]==='sk')return skModal(k.slice(1).join('|'));else if(k[0]==='pd')return pdModal(k[1]);else if(k[0]==='ar')return entModal(k[1],k.slice(2).join('|'));else if(k[0]==='rp')return entModal('rep',k.slice(1).join('|'));
   return a?modalHtml(a,TICKS(),BSTAT()):'';}
+/* Category card body, new layout (open the page with ?cards=2 to see it): a bar for the month so far with a "should be here" mark for the days gone,
+   a bar for where it is heading against the target, and the year in sales and cases. */
+const CARDS2=/[?&]cards=2/.test(location.search);
+function ccBody(c,k,col,mn){
+  const bud=k.p.bud,so=k.p.mtd,el=k.el,should=bud*el,done=bud?so/bud:null,ahead=so-should,aPct=bud?(so/bud-el):null;
+  const pv=k.pv,pr=bud&&pv!=null?pv/bud:null,AX=1.4;
+  const ac=done==null?COL.grey:aPct>=-.03?COL.green:aPct>=-.12?COL.amber:COL.red,pc=pr==null?COL.grey:pr>=.97?COL.green:pr>=.85?COL.amber:COL.red;
+  const w1=done==null?0:Math.min(100,done*100),w2=pr==null?0:Math.min(100,pr/AX*100);
+  const y=k.y,fin=ytdYms(D.curY,D.curM-1),lfin=ytdYms(D.curY-1,D.curM-1),q=sumMon([c],fin,'qty'),lq=sumMon([c],lfin,'qty'),qc=lq>0?q/lq-1:null;
+  return`<span class="ccb2"><span class="cr1"><small>${mn} target</small><b class="tg">${bud?J(bud):'–'}</b></span>
+   <span class="pbr"><span class="pl"><small>So far</small><b>${J(so)}</b><em>${done==null?'':Math.round(done*100)+'% of target'}</em></span><span class="pb2"><i style="width:${w1.toFixed(1)}%;background:${ac}"></i><u style="left:${(el*100).toFixed(1)}%" title="Should be here: ${J(should)} (${Math.round(el*100)}% of the month gone)"></u></span><span class="pn2" style="color:${ac}">${bud?(Math.abs(aPct)<.03?`About where it should be for day ${N(D.meta.wd_elapsed)} of ${N(D.meta.wd_total)}`:ahead>=0?`${J(ahead)} ahead of where it should be`:`${J(-ahead)} behind where it should be`):''}</span></span>
+   <span class="pbr"><span class="pl"><small>On pace for</small><b style="color:${pc}">${pv==null?'–':J(pv)}</b><em>${pr==null?'':Math.round(pr*100)+'% of target'}</em></span><span class="pb2"><i style="width:${w2.toFixed(1)}%;background:${pc}"></i><u style="left:${(100/AX).toFixed(1)}%" title="The target"></u></span><span class="pn2" style="color:${pc}">${pr==null?'':pr>=1?`${J(pv-bud)} over target`:`${J(bud-pv)} short of target`}</span></span></span>
+   <span class="ccf2"><span><small>Year to date</small><b>${J(y.rev)}</b> <em class="${cl(y.yoy)}">${y.yoy==null?'New':SP(y.yoy)}</em></span><span><small>Cases to ${MONTHS[D.curM-2<0?11:D.curM-2]}</small><b>${NF(q)}</b> <em class="${cl(qc)}">${qc==null?'New':SP(qc)}</em></span><span><small>GP</small><b>${P(y.gpp)}</b></span></span>`;
+}
 function catGlance(items,tk){
   const mn=MONTHS[D.curM-1],cs=D.cats.filter(inScope),bs=BSTAT();
   if(UI.bcat===undefined||(UI.bcat!=='All'&&!cs.includes(UI.bcat)))UI.bcat='All';if(UI.btype===undefined)UI.btype='all';
@@ -174,8 +188,8 @@ function catGlance(items,tk){
   const cards=cs.map(c=>{const k=catStats(c),mine=inView.filter(a=>a.cat===c),left=mine.filter(open).length,sel=UI.bcat===c,col=pcol(k.pc);
     return`<button type="button" class="ccard ${sel?'sel':''}" style="--cc:${catCol(c)}" data-bcat="${esc(c)}" aria-pressed="${sel}">
      <span class="cch"><span class="av2">${esc(c.slice(0,2))}</span><span class="nm"><b>${esc(c)}</b><small>${esc(cmOf(c))}</small></span><span class="rv ${left?'':'ok'}">${left?left+' to review':'All clear'}</span></span>
-     <span class="ccb">${ring(k.done,k.el,col,104)}<span class="ccs"><span><small>${mn} target</small><b class="tg">${k.p.bud?J(k.p.bud):'–'}</b></span><span><small>So far</small><b>${J(k.p.mtd)}</b></span><span><small>On pace for</small><b style="color:${col}">${k.pv==null?'–':J(k.pv)}</b></span></span></span>
-     <span class="ccf"><span>Year <b>${J(k.y.rev)}</b> <em class="${cl(k.y.yoy)}">${k.y.yoy==null?'New':SP(k.y.yoy)}</em></span><span>GP <b>${P(k.y.gpp)}</b></span></span></button>`;}).join('');
+     ${CARDS2?ccBody(c,k,col,mn):`<span class="ccb">${ring(k.done,k.el,col,104)}<span class="ccs"><span><small>${mn} target</small><b class="tg">${k.p.bud?J(k.p.bud):'–'}</b></span><span><small>So far</small><b>${J(k.p.mtd)}</b></span><span><small>On pace for</small><b style="color:${col}">${k.pv==null?'–':J(k.pv)}</b></span></span></span>
+     <span class="ccf"><span>Year <b>${J(k.y.rev)}</b> <em class="${cl(k.y.yoy)}">${k.y.yoy==null?'New':SP(k.y.yoy)}</em></span><span>GP <b>${P(k.y.gpp)}</b></span></span>`}</button>`;}).join('');
   const typesIn=Object.keys(TYPE_LAB).filter(t=>inView.some(a=>a.type===t));
   const base=inView.filter(a=>UI.bcat==='All'||a.cat===UI.bcat);
   const shown=base.filter(a=>UI.btype==='all'||a.type===UI.btype);

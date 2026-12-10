@@ -3,7 +3,7 @@
 const OR_COL='#2F6FB0';
 const omHead=(col,ic,title,sub)=>`<header><div class="ht">${hic(col,ic)}<div><h2>${title}</h2><p>${sub}</p></div></div></header>`;
 const omTh=(t,DEFS)=>(k,l,cls,num)=>`<span class="${cls||''}">${xth(t,k,l,DEFS,num)}</span>`;
-const omBanner=(col,vi,title,sub,stats)=>`<div class="xvh" style="--cc:${col}"><span class="vi">${esc(vi)}</span><div><h3>${title}</h3><p>${sub}</p></div><div class="xr2 xl">${stats.map(([l,v,s,c])=>`<span><small>${l}</small><b class="${c||''}">${v}${s?` <em>${s}</em>`:''}</b></span>`).join('')}</div></div>`;
+const omBanner=(col,vi,title,sub,stats)=>`<div class="xvh" style="--cc:${col}"><span class="vi">${esc(vi)}</span><div><h3>${title}</h3><p>${sub}</p></div><div class="xr2 xl">${stats.map(([l,v,s,c])=>`<span><small>${l}</small><b class="${c||''}">${v}</b>${s?`<em class="${c||''}">${s}</em>`:''}</span>`).join('')}</div></div>`;
 const omPill=(k,t)=>`<span class="pill ${k}">${esc(t)}</span>`;
 const omDays=(dt)=>dt?daysBetween(String(dt).slice(0,10),D.max):null;
 const omStRank={'Credit Hold':0,'Back Order':1,'Open':2,'On Hold':3,'Shipping':4};
