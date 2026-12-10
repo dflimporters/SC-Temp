@@ -40,6 +40,11 @@ function fzScore(q,...f){
   const nq=fzNorm(q);if(!nq.t)return 1;
   const F=f.map(fzNorm).filter(x=>x.c),all=nq.w,keep=all.filter(w=>!FZSTOP.has(w)),tok=keep.length?keep:all,qc=tok.join('');
   if(!F.length||!qc)return 0;
+  /* Just initials ("d y", "d&y"): they must be consecutive words, in order, so "D & Y Supermarket" and "Dairy Yard" match
+     but "Wellday" and "Domino ... Yellow" do not. */
+  if(tok.every(w=>w.length<3)){const ok=F.some(x=>{const ws=x.w.filter(w=>!FZSTOP.has(w));for(let i=0;i+tok.length<=ws.length;i++)if(tok.every((w,k)=>ws[i+k].startsWith(w)))return true;return false;}),
+      exact=F.some(x=>{const ws=x.w.filter(w=>!FZSTOP.has(w));for(let i=0;i+tok.length<=ws.length;i++)if(tok.every((w,k)=>ws[i+k]===w))return true;return false;});
+    return exact?110:ok?(F.some(x=>x.w[0]&&x.w[0].startsWith(tok[0]))?100:90):0;}
   /* One or two letters ("d", "y") only count as the START of a word, so "d y" finds "D & Y Supermarket" but not "Wellday".
      Longer words match anywhere inside a word. Short bits must all sit in the same field (name, rep, product...). */
   const hit=(w,x)=>w.length<3?x.w.some(y=>y.startsWith(w)):x.c.includes(w);
@@ -56,6 +61,7 @@ function fzScore(q,...f){
     for(const x of F)for(const s of x.starts){let i=s,ok=true;for(const ch of qc){const k=x.c.indexOf(ch,i);if(k<0){ok=false;break;}i=k+1;}if(ok&&i-s<=lim)return s===0?50:40;}}
   return 0;}
 const qmatch=(q,...f)=>fzScore(q,...f)>0;
+const fzInitials=q=>{const w=fzNorm(q).w.filter(x=>!FZSTOP.has(x));return w.length>0&&w.every(x=>x.length<3);};
 function lineChart(id,series,o={}){
   // series: [{name,color,dash,pts:[v|null],labels?}] same length; o.fmt, o.labels (x labels), o.h
   const W=720,H=o.h||230,L=46,R=14,T=12,B=26,n=series[0].pts.length;
