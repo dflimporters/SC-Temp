@@ -1,5 +1,5 @@
 /* ===== shell ===== */
-const NAV=[['today','Today'],['orders','Orders'],['sales','Sales'],['stock','Stock'],['margin','GP margin']];
+const NAV=[['today','Today'],['orders','Orders'],['sales','Sales'],['stock','Stock'],['margin','GP margin & returns']];
 const SEGS={orders:[['open','Open orders']],sales:[['reps','Reps'],['stores','Stores'],['prod','Products'],['pnt','Penetration']],
   stock:[['all','All products'],['low','Reorder'],['slow','Excess stock']],margin:[['gp','Margin'],['ret','Returns']]};
 const VIEWS={today:vToday,'orders.open':vOrders,'sales.pnt':vPenet,'sales.stores':vStores,'sales.prod':vProd,'sales.reps':vReps,'stock.low':vReorder,'stock.slow':vExcess,'stock.all':vAllProd,'margin.gp':vMargin,'margin.ret':vReturns};
@@ -12,7 +12,7 @@ function segCounts(X){
   const ordN=new Set([...X.below,...X.low].map(l=>l.ord)).size,cs=new Set(scopeCats()),sl=X.slipNeg.length;
   return{fix:ordN,slip:sl,gp:sl,bo:X.bo.length,low:X.out.length+X.lowStock.length,slow:X.slow.length,ret:X.retBig.length,prod:X.decl.length,stores:keyDown(new Set(scopeCats())).length};
 }
-const TITLES={today:'Today',orders:'Orders',sales:'Sales',stock:'Stock',margin:'GP margin'};
+const TITLES={today:'Today',orders:'Orders',sales:'Sales',stock:'Stock',margin:'GP margin & returns'};
 const SUBS={today:'The most urgent things for your categories, and where to start',orders:'What is on hold, shipping or waiting on stock, and which orders need moving',sales:'Who is down, which products, who has not bought, and a brief for each rep',stock:'What is running out and what is not moving',margin:'Why margin moves, and what is coming back'};
 function render(){
   const app=$('#app');
@@ -111,7 +111,7 @@ function csvOut(w){
   if(window.self!==window.top)sb.auth.getSession().then(()=>{if(!window.DFL_PROFILE)go();}); /* framed: the guard stands down */})();
 async function refreshOpen(){ // keep open orders current without reloading the history
   try{const rows=await rest('rpc/cmd_open_orders',`select=${OPEN_COLS}`);D.open=rows;
-    D.lines=rows.map(r=>{const c=foldC(r.item_class),p=N(r.unit_price),uc=N(r.unit_cost),q=N(r.open_qty);return{ord:r.order_nbr,st:r.order_status,cid:r.customer_id,cn:r.customer_name,sku:r.inventory_id,d:r.line_description,c,q,p,uc,oh:N(r.qty_on_hand),rep:normRep(r.salesperson),area:r.sales_area||'–',dt:r.order_date,val:q*p,gp:q*(p-uc),gpp:p>0?(p-uc)/p:null,zero:p<=0,nocost:uc<=0,seg:D.keySeg.get(r.customer_id)||''};}).filter(l=>D.catSet.has(l.c));render();}catch(e){}
+    D.lines=rows.map(r=>{const c=foldC(r.item_class),p=N(r.unit_price),uc=N(r.unit_cost),q=N(r.open_qty);return{ord:r.order_nbr,st:r.order_status,cid:r.customer_id,cn:r.customer_name,sku:r.inventory_id,d:r.line_description,c,q,p,uc,oh:N(r.qty_on_hand),rep:normRep(r.salesperson,r.customer_id),area:r.sales_area||'–',dt:r.order_date,val:q*p,gp:q*(p-uc),gpp:p>0?(p-uc)/p:null,zero:p<=0,nocost:uc<=0,seg:D.keySeg.get(r.customer_id)||''};}).filter(l=>D.catSet.has(l.c));render();}catch(e){}
 }
 
 /* ===== look-up box (order, customer, product, rep) ===== */
@@ -152,11 +152,13 @@ document.addEventListener('drop',e=>{const col=e.target.closest&&e.target.closes
 
 /* hover / focus / tap tooltip. Every title="" and every chart <title> is turned into the same themed pop-over; lines that start with "- " become bullets. */
 (function(){let tb=null;const hide=()=>{if(tb){tb.remove();tb=null;}};
-const tipOf=t=>{const L=String(t).split('\n').map(x=>x.trim()).filter(Boolean),ul=[];let h='';
-  L.forEach(x=>{if(/^[-•]\s/.test(x))ul.push(`<li>${esc(x.replace(/^[-•]\s+/,''))}</li>`);else{if(ul.length){h+=`<ul>${ul.splice(0).join('')}</ul>`;}h+=`<p>${esc(x)}</p>`;}});
-  if(ul.length)h+=`<ul>${ul.join('')}</ul>`;
-  if(!h.includes('<ul>')&&L.length>2){h=`<p>${esc(L[0])}</p><ul>${L.slice(1).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;}
-  return h;};
+const tipOf=t=>{const L=String(t).split('\n').map(x=>x.trim()).filter(Boolean);let h='',rows=[];
+  const flush=()=>{if(rows.length){h+=`<div class="tl">${rows.join('')}</div>`;rows=[];}};
+  L.forEach((x,i)=>{
+    if(x.includes(' | ')){const[n,v]=x.split(' | ');rows.push(`<span class="tr"><span>${esc(n)}</span><b>${esc(v)}</b></span>`);}
+    else if(/^[-•]\s/.test(x)){rows.push(`<span class="tr"><span>${esc(x.replace(/^[-•]\s+/,''))}</span></span>`);}
+    else{flush();h+=i===0&&L.length>1?`<p class="th">${esc(x)}</p>`:`<p>${esc(x)}</p>`;}});
+  flush();return h;};
 const find=t=>{let el=t.closest&&t.closest('[title],[data-tip]');
   if(el){if(el.hasAttribute('title')){const v=el.getAttribute('title');el.removeAttribute('title');if(v)el.setAttribute('data-tip',v);}return el.getAttribute('data-tip')?el:null;}
   const sv=t.closest&&t.closest('svg *');if(sv){const ti=[...sv.children].find(c=>c.tagName&&c.tagName.toLowerCase()==='title');if(ti){sv.setAttribute('data-tip',ti.textContent);ti.remove();return sv;}}

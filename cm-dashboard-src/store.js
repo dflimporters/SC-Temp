@@ -39,10 +39,18 @@ function stCalc(cid,cat){
   if(f.last)msg+=` Last order was ${dAgoL(f.last)}.`;
   /* products, year to date */
   const pm=new Map();
-  sk.forEach(r=>{const x=pm.get(r.sku)||pm.set(r.sku,{sku:r.sku,c:r.c,a:0,b:0,gp:0,last:null}).get(r.sku);x.a+=N(r.ytd);x.b+=N(r.lytd);x.gp+=N(r.gp_ytd);if(r.last_sale&&(!x.last||r.last_sale>x.last))x.last=r.last_sale;});
+  sk.forEach(r=>{const x=pm.get(r.sku)||pm.set(r.sku,{sku:r.sku,c:r.c,a:0,b:0,gp:0,qa:0,qb:0,last:null}).get(r.sku);x.a+=N(r.ytd);x.b+=N(r.lytd);x.qa+=N(r.qty_ytd);x.qb+=N(r.qty_lytd);x.gp+=N(r.gp_ytd);if(r.last_sale&&(!x.last||r.last_sale>x.last))x.last=r.last_sale;});
   const prods=[...pm.values()].map(x=>{const s=D.skuBy.get(x.sku),[k,t]=storeStatus(x.a,x.b);return{...x,n:s?shortName(s.d):x.sku,d:x.a-x.b,pc:x.b>0?x.a/x.b-1:null,gpp:div(x.gp,x.a),sk:k,st:t};})
     .filter(x=>!(x.sk==='l'&&x.st==='No sales')&&Math.abs(x.d)>=1000);
   const cnt={all:prods.length,l:0,d:0,s:0,g:0,n:0};prods.forEach(x=>cnt[x.sk]++);
+  /* products that stores like this one commonly buy (a quarter or more of the category's stores, at least 5) and this store does not */
+  let gaps=[];
+  if(ok&&typeof PEN!=='undefined'&&PEN.state==='ok'){
+    const den=new Map();D.cust.forEach(r=>{if(N(r.ytd)>0)den.set(r.c,(den.get(r.c)||0)+1);});
+    const bs=new Map();PEN.rows.forEach(r=>{if(!cats.has(r.c))return;const x=bs.get(r.sku)||bs.set(r.sku,{sku:r.sku,c:r.c,b:0}).get(r.sku);x.b+=N(r.b1);});
+    const mine=new Set(sk.filter(r=>N(r.ytd)>=1000).map(r=>r.sku)),was=new Set(sk.filter(r=>N(r.lytd)>=1000).map(r=>r.sku));
+    gaps=[...bs.values()].filter(x=>x.b>=5&&x.b>=.25*(den.get(x.c)||1e9)&&!mine.has(x.sku)&&skuOk(x.sku)).map(x=>{const sx=D.skuBy.get(x.sku);return{...x,n:sx?shortName(sx.d):x.sku,share:Math.min(1,x.b/(den.get(x.c)||1)),was:was.has(x.sku)};}).sort((p,q)=>(q.was-p.was)||(q.b-p.b));
+  }
   const top=prods.filter(x=>x.d<0).sort((a,b)=>a.d-b.d).slice(0,2);
   /* months */
   const Y=D.curY,m0=D.curM,T=[],L=[];
@@ -62,7 +70,7 @@ function stCalc(cid,cat){
   else if(tone==='green')todo=`Find out what is working here and see whether ${first} can add more products.`;
   else if(tone==='blue')todo=`A new store. Ask ${first} to make sure they come back for a second order.`;
   else todo=`Nothing urgent. Ask ${first} what else this store could be buying.`;
-  return{f,cats,ok,state:X.state,tone,head,msg,yp,mp,mpc,gap,ma,mb,mgap,hasT,tgap,tpc,hasTY,typc,dom,prods,cnt,T,L,tag,fell,todo,top,m0,Y,scope:cat?cat:scopeName()};
+  return{gaps,f,cats,ok,state:X.state,tone,head,msg,yp,mp,mpc,gap,ma,mb,mgap,hasT,tgap,tpc,hasTY,typc,dom,prods,cnt,T,L,tag,fell,todo,top,m0,Y,scope:cat?cat:scopeName()};
 }
 const stText=(cid,cat)=>{const c=stCalc(cid,cat);if(!c)return'';const f=c.f,L=[];
   L.push(`*${f.n}* (${[f.seg,f.area].filter(Boolean).join(', ')}): ${c.head}`);
@@ -88,6 +96,7 @@ function stChart(c){
   return`<svg viewBox="0 0 ${W+16} ${H+42}" width="100%" role="img" aria-label="Month by month, this year against last year">${g}${mk}</svg>`;
 }
 function stModal(cid,cat){
+  penLoad();
   const c=stCalc(cid,cat||'');if(!c)return'';
   const f=c.f,col=stTone[c.tone],gpm=div(f.gpm,f.mtd),gplm=div(f.gplm,f.lmtd),down=c.mgap<0,tn=hcol(f.n);
   const amt=c.hasT?SJ(c.tgap):SJ(c.mgap),lab=c.hasT?`${c.tgap<0?'Behind':'Ahead of'} target this month`:`${down?'Down':'Up'} on last year this month`,hd=c.hasT?c.tgap<0:down;
@@ -96,10 +105,11 @@ function stModal(cid,cat){
   const pace=`<div class="xpace">${stBar('This month','same days last year',f.mtd,f.lmtd,c.mpc==null?0:c.mpc,stTone[down?'red':'green'],'this month')}${stBar('This year','against last year',f.ytd,f.lytd,c.yp==null?0:c.yp,col)}</div>${c.hasTY?`<p class="xnote">Year to date target: ${J(f.ty)}. So far ${J(f.ytd)}, which is ${Math.round(c.typc*100)}% of it.</p>`:''}`;
   /* products */
   const DEF={k:'d',d:1},f2=UI.mpf||'all',list=c.prods.filter(x=>f2==='all'||x.sk===f2);
-  const sorted=sortRows(list,'stp',DEF,(x,k)=>({n:lc(x.n),k:STR[x.sk],a:x.a,b:x.b,d:x.d})[k]),key='stp',vis=UI.all[key]?sorted:sorted.slice(0,8);
-  const row=x=>`<div class="xsp"><span class="nm"><b title="${esc(x.n)}">${esc(x.n)}</b><small>${x.last?`last bought ${dAgoL(x.last)}`:esc(x.sku)}</small></span><span class="c">${xpill(x.sk,x.st)}</span><span class="n"><b>${J(x.a)}</b></span><span class="n">${J(x.b)}</span><span class="n"><b class="${x.sk==='n'?'blue':cl(x.d)}">${SJ(x.d)}</b></span></div>`;
+  const sorted=sortRows(list,'stp',DEF,(x,k)=>({n:lc(x.n),k:STR[x.sk],a:x.a,b:x.b,d:x.d,q:x.qa})[k]),key='stp',vis=UI.all[key]?sorted:sorted.slice(0,8);
+  const row=x=>`<div class="xsp xsc"><span class="nm"><b title="${esc(x.n)}">${esc(x.n)}</b><small>${x.last?`last bought ${dAgoL(x.last)}`:esc(x.sku)}</small></span><span class="c">${xpill(x.sk,x.st)}</span><span class="n"><b>${J(x.a)}</b></span><span class="n">${J(x.b)}</span><span class="n"><b class="${x.sk==='n'?'blue':cl(x.d)}">${SJ(x.d)}</b></span><span class="n">${x.qa||x.qb?`<b>${NF(x.qa)}</b>${x.qb>0?`<small class="${cl(x.qa-x.qb)}">${SP(x.qa/x.qb-1)}</small>`:'<small>new</small>'}`:'–'}</span></div>`;
   const prodBody=c.state==='loading'?'<p class="mtxt">Loading what this store buys…</p>':c.state==='err'?'<p class="mtxt">Could not load the product detail. Close this and try again.</p>':!c.prods.length?'<p class="mtxt">No product movement over J$1K to show.</p>':
-   `${xseg('ui.mpf',[['all','All',c.cnt.all],['l','Lost',c.cnt.l],['d','Declining',c.cnt.d],['g','Growing',c.cnt.g],['n','New',c.cnt.n]],f2)}<div class="xboxi" style="margin-top:10px"><div class="xsp h"><span>${xth('stp','n','Product',DEF)}</span><span class="c">${xth('stp','k','Status',DEF)}</span><span class="n">${xth('stp','a','Actual',DEF,1)}</span><span class="n">${xth('stp','b','Last year',DEF,1)}</span><span class="n">${xth('stp','d','Change',DEF,1)}</span></div>${vis.length?vis.map(row).join(''):'<div class="xsp"><span>No products match.</span></div>'}${sorted.length>8?`<div class="xftr"><button type="button" class="xlink" data-all="${key}">${UI.all[key]?'Show fewer':`Show all ${sorted.length} products`}</button></div>`:''}</div><p class="xnote">Year to date against the same period last year. Changes under J$1K are left out.</p>`;
+   `${xseg('ui.mpf',[['all','All',c.cnt.all],['l','Lost',c.cnt.l],['d','Declining',c.cnt.d],['g','Growing',c.cnt.g],['n','New',c.cnt.n]],f2)}<div class="xboxi" style="margin-top:10px"><div class="xsp xsc h"><span>${xth('stp','n','Product',DEF)}</span><span class="c">${xth('stp','k','Status',DEF)}</span><span class="n">${xth('stp','a','Actual',DEF,1)}</span><span class="n">${xth('stp','b','Last year',DEF,1)}</span><span class="n">${xth('stp','d','Change',DEF,1)}</span><span class="n">${xth('stp','q','Cases',DEF,1)}</span></div>${vis.length?vis.map(row).join(''):'<div class="xsp xsc"><span>No products match.</span></div>'}${sorted.length>8?`<div class="xftr"><button type="button" class="xlink" data-all="${key}">${UI.all[key]?'Show fewer':`Show all ${sorted.length} products`}</button></div>`:''}</div><p class="xnote">Year to date against the same period last year, cases with their change. Changes under J$1K are left out.</p>`;
+  const gapBody=!c.ok?'':!c.gaps.length?'':`<h5>Stores like this also buy</h5><div class="xboxi"><div class="xsp xgp h"><span>Product</span><span class="n">Stores buying it</span><span class="c">This store</span></div>${c.gaps.slice(0,6).map(x=>`<div class="xsp xgp"><span class="nm"><b title="${esc(x.n)}">${esc(x.n)}</b><small>${esc(x.sku)} · ${esc(x.c)}</small></span><span class="n"><b>${x.b}</b> <small>(${Math.round(x.share*100)}% of the category's stores)</small></span><span class="c">${xpill(x.was?'d':'s',x.was?'Stopped':'Never bought')}</span></div>`).join('')}</div><p class="xnote">Products that a quarter or more of the stores buying this category buy, and this store does not. Stopped means it bought them last year.</p>`;
   const chartBody=c.state==='loading'?'<p class="mtxt">Loading the monthly history…</p>':c.state==='err'?'<p class="mtxt">Could not load the monthly history.</p>':
    `<div class="xchart"><div class="xleg"><span><i style="background:#C9D2E6"></i>Last year</span><span><i style="background:#3B63D4"></i>This year</span><span><i style="background:#D63B3B"></i>30% or more below last year</span><span><i style="background:#1A8F4C"></i>15% or more above</span></div>${stChart(c)}</div><p class="xnote">${MONTHS[c.m0-1]} is the month so far, against the same days last year.</p>`;
   const id='st|'+cid+(cat?'|'+cat:''),note=NOTES()[id]||'',ref=esc(cid+(cat?'|'+cat:''));
@@ -108,6 +118,7 @@ function stModal(cid,cat){
     <div class="xtiles">${tiles.map(([l,v,s,cc])=>`<div style="--tc:${cc}"><small>${l}</small><b>${v}</b><em>${s||'&nbsp;'}</em></div>`).join('')}</div>
     <h5>Against last year</h5>${pace}
     <h5>What changed</h5>${prodBody}
+    ${gapBody}
     <h5>Month by month</h5>${chartBody}</div>
     <div class="mcol side"><h5>What to do</h5><p class="mtxt todo">${esc(c.todo)}</p><h5>Your notes</h5><textarea class="mnote" data-note="${esc(id)}" placeholder="Add a note, for example who you spoke to and what was agreed">${esc(note)}</textarea>
      <div class="xbtns"><button type="button" class="lnk big" data-sendstore="${ref}">Send to rep</button><button type="button" class="lnk big ghostl" data-copystore="${ref}">Copy as text</button></div><small class="mhint">The picture opens your share menu on a phone, or saves to your computer. Attach it in WhatsApp for ${esc((f.rep||'the rep').split(' ')[0])}.</small></div></div></div></div>`;

@@ -124,7 +124,7 @@ const TYPE_COL={fix:COL.red,slip:COL.amber,out:COL.purple,down:COL.blue,decl:COL
 const catCol=c=>catColors().get(c)||COL.grey;
 const hic=(c,k)=>`<span class="hic" style="--ftc:${c}">${ico(k)}</span>`;
 const ring=(done,el,col,sz)=>{const r=40,C=2*Math.PI*r,p=Math.min(1,done||0),a=el*2*Math.PI-Math.PI/2,x1=50+Math.cos(a)*32,y1=50+Math.sin(a)*32,x2=50+Math.cos(a)*48,y2=50+Math.sin(a)*48;
- return`<svg class="ring" viewBox="0 0 100 100" width="${sz}" height="${sz}" aria-hidden="true"><circle cx="50" cy="50" r="${r}" fill="none" stroke="#E6EBF5" stroke-width="10"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(C*p).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/><line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#1A2340" stroke-width="2.5" stroke-linecap="round"/><text x="50" y="${sz>60?57:56}" text-anchor="middle" font-family="Montserrat,sans-serif" font-weight="800" font-size="${sz>60?21:24}" fill="#1A2340">${done==null?'–':P(done,0)}</text></svg>`;};
+ return`<svg class="ring" viewBox="0 0 100 100" width="${sz}" height="${sz}" aria-hidden="true"><circle cx="50" cy="50" r="${r}" fill="none" stroke="#E6EBF5" stroke-width="10"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(C*p).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/><line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#1A2340" stroke-width="2.5" stroke-linecap="round"/><circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="4.6" fill="#1A2340" stroke="#fff" stroke-width="1.6"/><text x="50" y="${sz>60?57:56}" text-anchor="middle" font-family="Montserrat,sans-serif" font-weight="800" font-size="${sz>60?21:24}" fill="#1A2340">${done==null?'–':P(done,0)}</text></svg>`;};
 const pcol=pc=>pc==='ok'?COL.green:pc==='mid'?COL.amber:pc==='low'?COL.red:COL.grey;
 const catStats=c=>{const y=ytdPart([c]),p=projFor([c]),pv=projVal(p,UI.proj.method),el=p.wt?p.we/p.wt:0,done=p.bud?p.mtd/p.bud:null,r2=p.bud&&pv!=null?pv/p.bud:null;return{y,p,pv,el,done,r2,pc:paceCls(r2),dgp:y.gpp!=null&&y.lgpp!=null?y.gpp-y.lgpp:null};};
 const typeCounts=mine=>{const m={};mine.forEach(a=>m[a.type]=(m[a.type]||0)+1);return Object.entries(m);};
@@ -169,14 +169,14 @@ function extraModal(){const k=String(UI.modal||'').split('|');let a=null;
    a bar for where it is heading against the target, and the year in sales and cases. */
 const CARDS2=/[?&]cards=2/.test(location.search);
 function ccBody(c,k,col,mn){
-  const bud=k.p.bud,so=k.p.mtd,el=k.el,should=bud*el,done=bud?so/bud:null,ahead=so-should,aPct=bud?(so/bud-el):null;
-  const pv=k.pv,pr=bud&&pv!=null?pv/bud:null,AX=1.4;
-  const ac=done==null?COL.grey:aPct>=-.03?COL.green:aPct>=-.12?COL.amber:COL.red,pc=pr==null?COL.grey:pr>=.97?COL.green:pr>=.85?COL.amber:COL.red;
-  const w1=done==null?0:Math.min(100,done*100),w2=pr==null?0:Math.min(100,pr/AX*100);
+  const bud=k.p.bud,so=k.p.mtd,el=k.el,done=bud?so/bud:null,pv=k.pv,pr=bud&&pv!=null?pv/bud:null,AX=1.3;
+  const wt=N(D.meta.wd_total),we=N(D.meta.wd_elapsed);
+  const bar=(w,colr,mark)=>`<span class="pb2"><i style="width:${Math.max(0,Math.min(100,w)).toFixed(1)}%;background:${colr}"></i>${mark==null?'':`<u style="left:${Math.min(100,mark).toFixed(1)}%"></u>`}</span>`;
   const y=k.y,fin=ytdYms(D.curY,D.curM-1),lfin=ytdYms(D.curY-1,D.curM-1),q=sumMon([c],fin,'qty'),lq=sumMon([c],lfin,'qty'),qc=lq>0?q/lq-1:null;
-  return`<span class="ccb2"><span class="cr1"><small>${mn} target</small><b class="tg">${bud?J(bud):'–'}</b></span>
-   <span class="pbr"><span class="pl"><small>So far</small><b>${J(so)}</b><em>${done==null?'':Math.round(done*100)+'% of target'}</em></span><span class="pb2"><i style="width:${w1.toFixed(1)}%;background:${ac}"></i><u style="left:${(el*100).toFixed(1)}%" title="Should be here: ${J(should)} (${Math.round(el*100)}% of the month gone)"></u></span><span class="pn2" style="color:${ac}">${bud?(Math.abs(aPct)<.03?`About where it should be for day ${N(D.meta.wd_elapsed)} of ${N(D.meta.wd_total)}`:ahead>=0?`${J(ahead)} ahead of where it should be`:`${J(-ahead)} behind where it should be`):''}</span></span>
-   <span class="pbr"><span class="pl"><small>On pace for</small><b style="color:${pc}">${pv==null?'–':J(pv)}</b><em>${pr==null?'':Math.round(pr*100)+'% of target'}</em></span><span class="pb2"><i style="width:${w2.toFixed(1)}%;background:${pc}"></i><u style="left:${(100/AX).toFixed(1)}%" title="The target"></u></span><span class="pn2" style="color:${pc}">${pr==null?'':pr>=1?`${J(pv-bud)} over target`:`${J(bud-pv)} short of target`}</span></span></span>
+  return`<span class="ccb">${ring(k.done,k.el,col,104)}<span class="ccs">
+   <span class="rw"><span class="rt"><small>${mn} target</small><b class="tg">${bud?J(bud):'–'}</b></span>${bar(el*100,'#7B4FD0')}<span class="rn">day ${we} of ${wt}</span></span>
+   <span class="rw"><span class="rt"><small>So far</small><b>${J(so)}</b></span>${bar(done==null?0:done*100,col,el*100)}<span class="rn">${done==null?'':Math.round(done*100)+'% of target'}</span></span>
+   <span class="rw"><span class="rt"><small>On pace for</small><b style="color:${col}">${pv==null?'–':J(pv)}</b></span>${bar(pr==null?0:pr/AX*100,col,100/AX)}<span class="rn">${pr==null?'':Math.round(pr*100)+'% of target'}</span></span></span></span>
    <span class="ccf2"><span><small>Year to date</small><b>${J(y.rev)}</b> <em class="${cl(y.yoy)}">${y.yoy==null?'New':SP(y.yoy)}</em></span><span><small>Cases to ${MONTHS[D.curM-2<0?11:D.curM-2]}</small><b>${NF(q)}</b> <em class="${cl(qc)}">${qc==null?'New':SP(qc)}</em></span><span><small>GP</small><b>${P(y.gpp)}</b></span></span>`;
 }
 function catGlance(items,tk){

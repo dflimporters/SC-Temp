@@ -6,8 +6,8 @@ const segOk=(seg,v)=>v==='all'||(v==='kc'?(seg==='Key'||seg==='Chain'):seg===v);
 function penLoad(){
   if(PEN.state!=='idle')return;
   PEN.state='loading';
-  rest('cmd_prod_pen','select=*').then(a=>{PEN.rows=a.filter(r=>skuOk(r.sku));PEN.state='ok';}).catch(()=>{PEN.state='err';})
-    .finally(()=>{if(S.tab==='sales'&&curSeg('sales')==='pnt'||String(UI.modal||'').startsWith('pn|'))render();});
+  Promise.all([rest('cmd_prod_pen','select=*'),rest('cmd_store_pen','select=*').catch(()=>[])]).then(([a,b])=>{PEN.rows=a.filter(r=>skuOk(r.sku));PEN.sp=b;PEN.state='ok';}).catch(()=>{PEN.state='err';})
+    .finally(()=>{if(S.tab==='sales'&&curSeg('sales')==='pnt'||/^(pn|sc|st)\|/.test(String(UI.modal||'')))render();});
 }
 function penLoadSku(sku){
   const k='p|'+sku;if(STC[k])return STC[k];
@@ -49,6 +49,7 @@ function vPenet(){
   const u=UI.pn,head=`<header><div class="ht">${hic('#2FA3B8','sales')}<div><h2>Penetration</h2><p>How many stores buy each product, this year against last year. Tap a product to see who stopped and who to ask.</p></div></div></header>`;
   if(PEN.state==='err')return`<div class="hcard sal xpage" style="--acc:#2FA3B8">${head}<div class="empty" style="margin:6px 22px 0">Could not read the penetration numbers. Try Refresh.</div></div>${extraModal()}`;
   if(PEN.state!=='ok')return`<div class="hcard sal xpage" style="--acc:#2FA3B8">${head}<div class="empty" style="margin:6px 22px 0">Loading the product detail…</div></div>${extraModal()}`;
+  if(u.view==='s')return vPenStore(head);
   const cats=scopeCats(),areas=['All',...[...new Set(PEN.rows.filter(r=>cats.includes(r.c)).map(r=>r.area||'Unassigned'))].sort()];
   let rows=penRows();if(u.cat!=='All'&&cats.includes(u.cat))rows=rows.filter(r=>r.c===u.cat);
   rows=rows.filter(r=>qmatch(u.q,r.sku,r.n,r.c));
@@ -65,7 +66,7 @@ function vPenet(){
   const sub=[u.cat==='All'?(cats.length>1?'All categories':cats[0]):u.cat,u.area==='All'?'All areas':tc(u.area)].join(' · ');
   const body=`<div class="xbox"><div class="xvh" style="--cc:#1E8CA3"><span class="vi">PN</span><div><h3>All products</h3><p>${esc(sub)}</p></div><div class="xr2 xl"><span><small>Stores buying this year</small><b>${NF(sy.size)}</b><em>bought anything</em></span><span><small>Last year</small><b>${NF(sl.size)}</b><em>same period</em></span><span><small>Change</small><b class="${cl(sy.size-sl.size)}">${sy.size-sl.size>0?'+':sy.size-sl.size<0?'−':''}${NF(Math.abs(sy.size-sl.size))}</b><em>stores</em></span><span><small>Products losing stores</small><b>${losing}</b><em>of ${shown.length} products</em></span></div></div><div class="xscroll">${hdr}${vis.map(row).join('')}</div>${sorted.length>25?`<div class="xftr"><button type="button" class="xlink" data-all="${key}">${UI.all[key]?'Show fewer':`Show all ${sorted.length} products`}</button></div>`:''}<p class="xnote" style="padding:10px 20px">The numbers in the banner are stores, each counted once however many products they buy. A product's buyers are stores with at least J$1K of that product. Penetration is buyers as a share of the stores that buy anything in that category. Cases are the cases sold. All year to date against the same period last year. Products under J$100K are left out.</p></div>`;
   return`<div class="hcard sal xpage" style="--acc:#2FA3B8">${head}
-   ${xbar(search('pn_q',u.q,'Search product'),xseg('ui.pn.st',[['all','All',cnt.a],['l','Losing stores',cnt.l],['g','Gaining stores',cnt.g],['o','Smaller orders',cnt.o],['n','New',cnt.n]],u.st))}
+   ${xbar(xseg('ui.pn.view',[['p','By product'],['s','By store']],u.view),search('pn_q',u.q,'Search product'),xseg('ui.pn.st',[['all','All',cnt.a],['l','Losing stores',cnt.l],['g','Gaining stores',cnt.g],['o','Smaller orders',cnt.o],['n','New',cnt.n]],u.st))}
    <div class="xbar two">${cats.length>1?ddS('pcat','Category','ui.pn.cat',['All',...cats].map(a=>[a,a==='All'?'All categories':a]),u.cat):''}${ddS('parea','Area','ui.pn.area',areas.map(a=>[a,a==='All'?'All areas':a]),u.area)}${ddS('pseg','Who','ui.pn.seg',[['all','All customers'],['kc','Key + Chain'],['Key','Key only'],['Chain','Chain only']],u.seg)}</div>
    ${shown.length?body:`<div class="empty" style="margin:6px 22px 0">No products match.</div>`}</div>${extraModal()}`;
 }
@@ -116,7 +117,7 @@ function penModal(sku){
   const TABS={stop:c.stop,nyb:c.nyb,still:c.still,new:c.neu};
   const CFG={stop:['Last bought','Last year',r=>dAgoL(r.last),r=>J(r.l),r=>r.last||'',r=>r.l],nyb:['Last bought','Usually a month',r=>r.last?dAgoL(r.last):'–',r=>J(r.avg),r=>r.last||'',r=>r.avg],still:['This year','Last year',r=>J(r.y),r=>J(r.l),r=>r.y,r=>r.l],new:['Last bought','This year',r=>dAgoL(r.last),r=>J(r.y),r=>r.last||'',r=>r.y]}[tab];
   const DEF={k:'c4',d:-1},key='pnl',list=sortRows(TABS[tab],'pnl',DEF,(r,k)=>({n:lc(r.n),rep:lc(r.rep),c3:CFG[4](r),c4:CFG[5](r)})[k]),vis=UI.all[key]?list:list.slice(0,8);
-  const lrow=r=>`<div class="xsp xpl"><span class="nm"><b>${esc(r.n)}</b><small>${esc(tc(r.area))}</small></span><span>${esc(r.rep||'–')}</span><span class="n">${CFG[2](r)}</span><span class="n"><b>${CFG[3](r)}</b></span></div>`;
+  const lrow=r=>`<div class="xsp xpl"><span class="nm"><b title="${esc(r.n)}">${esc(r.n)}</b><small>${esc(tc(r.area))} · ${esc(r.cid)}</small></span><span>${esc(r.rep||'–')}</span><span class="n">${CFG[2](r)}</span><span class="n"><b>${CFG[3](r)}</b></span></div>`;
   const who=c.state==='loading'?'':`${xseg('ui.pnt',[['stop','Stopped buying',c.stop.length],['nyb','Not yet bought',c.nyb.length],['still','Still buying',c.still.length],['new','New',c.neu.length]],tab)}<div class="xboxi" style="margin-top:10px"><div class="xsp xpl h"><span>${xth('pnl','n','Store',DEF)}</span><span>${xth('pnl','rep','Rep',DEF)}</span><span class="n">${xth('pnl','c3',CFG[0],DEF,1)}</span><span class="n">${xth('pnl','c4',CFG[1],DEF,1)}</span></div>${vis.length?vis.map(lrow).join(''):'<div class="xsp xpl"><span>No stores here.</span></div>'}${list.length>8?`<div class="xftr"><button type="button" class="xlink" data-all="${key}">${UI.all[key]?'Show fewer':`Show all ${list.length} stores`}</button></div>`:''}</div>`;
   const id='pn|'+sku,note=NOTES()[id]||'';
   return`<div class="mback"><div class="modal wide" role="dialog" aria-modal="true" aria-label="${esc(c.n)}" style="--ftc:${col}"><div class="mhd"><span class="ti xti" style="background:${hcol(c.n)}">${esc(ini(c.n))}</span><div class="mht"><div class="mtags"><span class="ty">Product</span></div><h3>${esc(c.n)}</h3><div class="xrep">${esc(x.c)} · ${esc(sku)} · ${esc(c.scope)}</div></div><div class="mam"><small>${lab}</small><b class="${dn?'dn':c.db>0?'up':''}">${amt}</b></div><button type="button" class="mx" data-mclose="1" aria-label="Close">✕</button></div>
@@ -167,4 +168,27 @@ async function penPng(sku){
   const X=penLoadSku(sku);if(X.state==='loading'){toast('Still loading this product. Try again in a moment.');return;}
   const s=penSvg(sku);if(!s)return;const c=penCalc(sku);
   await svgPng(s.svg,s.w,s.h,`${c.n.replace(/[^A-Za-z0-9]+/g,'-')}-brief-${D.max}.png`,`${c.n} brief`);
+}
+
+/* ---------- BY STORE: how wide a range each store buys, against the stores like it ---------- */
+function vPenStore(head){
+  const u=UI.pn,cats=scopeCats(),cs=new Set(u.cat!=='All'&&cats.includes(u.cat)?[u.cat]:cats),m=new Map();
+  const info=new Map();D.cust.forEach(r=>{if(!info.has(r.cid))info.set(r.cid,r);});
+  (PEN.sp||[]).forEach(r=>{if(!cs.has(r.c)||!info.has(r.cid))return;const x=m.get(r.cid)||m.set(r.cid,{cid:r.cid,n1:0,n0:0,lost:0,nw:0,cm:0,c1:0}).get(r.cid);x.n1+=r.n1;x.n0+=r.n0;x.lost+=r.lost;x.nw+=r.new;x.cm+=r.common;x.c1+=r.common1;});
+  const areas=['All',...new Set([...m.values()].map(x=>(info.get(x.cid).area||'Unassigned')))].sort();
+  let rows=[...m.values()].map(x=>{const r=info.get(x.cid);return{...x,n:tc(r.cn),rep:r.rep||'',area:r.area||'Unassigned',seg:r.seg||'',gap:Math.max(0,x.cm-x.c1),rng:x.cm?x.c1/x.cm:null,dn:x.n1-x.n0};})
+    .filter(x=>x.n1+x.n0>0&&(u.area==='All'||x.area===u.area)&&segOk(x.seg,u.seg)&&qmatch(u.q,x.n,x.cid,x.rep,x.area));
+  const cnt={a:rows.length,l:rows.filter(x=>x.lost>=2||x.dn<=-2).length,g:rows.filter(x=>x.gap>=3).length,w:rows.filter(x=>x.rng!=null&&x.rng>=.75).length};
+  const shown=rows.filter(x=>u.sst==='all'||(u.sst==='l'&&(x.lost>=2||x.dn<=-2))||(u.sst==='g'&&x.gap>=3)||(u.sst==='w'&&x.rng!=null&&x.rng>=.75));
+  const DEFS={k:'gap',d:-1},th=(k,l,cls,num)=>`<span class="${cls||''}">${xth('pns',k,l,DEFS,num)}</span>`;
+  const sorted=sortRows(shown,'pns',DEFS,(x,k)=>({n:lc(x.n),area:lc(x.area),rng:x.rng==null?-1:x.rng,n1:x.n1,n0:x.n0,lost:x.lost,gap:x.gap})[k]),key='pens',vis=UI.all[key]?sorted:sorted.slice(0,25);
+  const hdr=`<div class="xr xr2q h">${th('n','Store')}${th('area','Area')}${th('rng','Range','n',1)}${th('n1','Products','n',1)}${th('n0','Last year','n',1)}${th('lost','Stopped','n',1)}${th('gap','Not yet buying','n',1)}</div>`;
+  const row=x=>`<div class="xr xr2q" role="button" tabindex="0" data-open="sc|${esc(x.cid)}"><span class="nm"><b title="${esc(x.n)}">${esc(x.n)}</b><small>${esc(x.rep||'No rep')} · ${esc(x.cid)}</small></span><span class="ar">${esc(tc(x.area))}</span><span class="n">${x.rng==null?'–':`<b>${x.c1} of ${x.cm}</b><span class="pbar"><i style="width:${Math.round(x.rng*100)}%;background:${x.rng>=.75?'#1A8F4C':x.rng>=.4?'#3B63D4':'#C47A1A'}"></i></span>`}</span><span class="n"><b>${x.n1}</b><small class="${cl(x.dn)}">${x.dn?(x.dn>0?'+':'−')+Math.abs(x.dn):'no change'}</small></span><span class="n">${x.n0||'–'}</span><span class="n">${x.lost?`<b class="dn">${x.lost}</b>`:'–'}</span><span class="n">${x.gap?`<b>${x.gap}</b>`:'–'}</span></div>`;
+  const sub=[u.cat==='All'?(cats.length>1?'All categories':cats[0]):u.cat,u.area==='All'?'All areas':tc(u.area)].join(' · ');
+  const avg=shown.filter(x=>x.rng!=null).reduce((a,x)=>a+x.rng,0)/Math.max(1,shown.filter(x=>x.rng!=null).length),stopped=shown.reduce((a,x)=>a+x.lost,0);
+  const body=`<div class="xbox"><div class="xvh" style="--cc:#1E8CA3"><span class="vi">PN</span><div><h3>All stores</h3><p>${esc(sub)}</p></div><div class="xr2 xl"><span><small>Stores</small><b>${NF(shown.length)}</b><em>buying this range</em></span><span><small>Average range</small><b>${Math.round(avg*100)}%</b><em>of the common products</em></span><span><small>Products stopped</small><b>${NF(stopped)}</b><em>across these stores</em></span><span><small>Stores that dropped</small><b>${cnt.l}</b><em>2 or more products</em></span></div></div><div class="xscroll">${hdr}${vis.map(row).join('')}</div>${sorted.length>25?`<div class="xftr"><button type="button" class="xlink" data-all="${key}">${UI.all[key]?'Show fewer':`Show all ${sorted.length} stores`}</button></div>`:''}<p class="xnote" style="padding:10px 20px">Products are the ones a store buys with at least J$1K this year. Common products are the ones a quarter or more of the stores buying that category buy. Range is how many of those this store buys. Not yet buying is the rest. Tap a store to see which products and the cases.</p></div>`;
+  return`<div class="hcard sal xpage" style="--acc:#2FA3B8">${head}
+   ${xbar(xseg('ui.pn.view',[['p','By product'],['s','By store']],u.view),search('pn_q',u.q,'Search store, rep or ID'),xseg('ui.pn.sst',[['all','All',cnt.a],['l','Dropped products',cnt.l],['g','Room to grow',cnt.g],['w','Full range',cnt.w]],u.sst))}
+   <div class="xbar two">${cats.length>1?ddS('pcat','Category','ui.pn.cat',['All',...cats].map(a=>[a,a==='All'?'All categories':a]),u.cat):''}${ddS('parea','Area','ui.pn.area',areas.map(a=>[a,a==='All'?'All areas':a]),u.area)}${ddS('pseg','Who','ui.pn.seg',[['all','All customers'],['kc','Key + Chain'],['Key','Key only'],['Chain','Chain only']],u.seg)}</div>
+   ${shown.length?body:`<div class="empty" style="margin:6px 22px 0">No stores match.</div>`}</div>${extraModal()}`;
 }
