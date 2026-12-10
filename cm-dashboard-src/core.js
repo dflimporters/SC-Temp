@@ -84,6 +84,7 @@ async function loadAll(){
       rest('rpc/cmd_open_orders',`select=${OPEN_COLS}`).then(rows=>{R.open=rows;step(`Loading ${++n} of ${tot}…`);})
     ]);
     R.keyc=await rest('customers','select=customer_id,segment&segment=in.(Key,Chain)');
+    R.inact=await rest('rpc/cmd_inactive_cust','select=cid').catch(()=>[]); // customers that are no longer active in Acumatica
     // budget-pace caches already used by the old dashboard; optional, the page still works without them
     const fp=String(Number(String(R.meta.maxdate).slice(0,4))*100+Number(String(R.meta.maxdate).slice(5,7)));R.fp=fp;
     try{const f=`&financial_period=eq.${fp}`;
@@ -107,6 +108,12 @@ function prep(R){
   d.bud=new Map(); R.budget.forEach(r=>{(d.bud.get(r.c)||d.bud.set(r.c,{}).get(r.c))[r.month_number]=N(r.budget);});
   d.cmOf=new Map(); R.cm.forEach(r=>d.cmOf.set(r.cls,r.manager)); d.cmSort=new Map(R.cm.map(r=>[r.manager,r.sort]));
   d.skuBy=new Map(R.sku.map(s=>[s.sku,s]));d.rs=R.rs||[];
+  /* Only active customers and active products are listed anywhere on the dashboard. Money totals (cmd_month, cmd_sku_month) still
+     include everything that was sold, so they match Acumatica. skuAll keeps every product for the GP bridge, which adds up to those totals. */
+  d.skuAll=R.sku;d.inactC=new Set((R.inact||[]).map(r=>r.cid));
+  const skOk=sku=>{const s=d.skuBy.get(sku);return !s||!s.status||s.status==='Active';};
+  d.sku=R.sku.filter(s=>!s.status||s.status==='Active');d.cust=R.cust.filter(r=>!d.inactC.has(r.cid));
+  d.slip=R.slip.filter(r=>!d.inactC.has(r.cid)&&skOk(r.sku));d.retl=R.retl.filter(r=>!d.inactC.has(r.cid)&&skOk(r.sku));
   d.skum=new Map(); R.skumr.forEach(r=>{(d.skum.get(r.sku)||d.skum.set(r.sku,{}).get(r.sku))[r.ym]=r;});
   d.keySeg=new Map(R.keyc.map(r=>[r.customer_id,r.segment]));
   // category order: by this year's sales
@@ -126,6 +133,7 @@ function prep(R){
   d.skuMonthsList=[...new Set(R.skumr.map(r=>r.ym))].sort();
   return d;
 }
+const skuOk=sku=>{const s=D.skuBy.get(sku);return !s||!s.status||s.status==='Active';};
 const cmOf=c=>D.cmOf.get(c)||'No manager';
 const inScope=c=>S.cat!=='All'?c===S.cat:(S.mgr==='All'||cmOf(c)===S.mgr);
 const scopeCats=()=>D.cats.filter(inScope);

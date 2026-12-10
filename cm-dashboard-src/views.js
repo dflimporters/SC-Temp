@@ -60,7 +60,7 @@ function entDetail(dim,k,per){
   const custs=[...cu.values()].filter(x=>x.b>0||x.a>0).map(x=>({...x,gap:x.a-x.b,pc:x.b>0?x.a/x.b-1:null,top:x.cats[0]}));
   const cuL=custs.filter(x=>x.b>0).sort((a,b)=>a.gap-b.gap);
   const nb=custs.filter(x=>x.b>0&&x.a<=0).sort((a,b)=>b.b-a.b);
-  const pm=new Map();D.rs.filter(r=>r.dim===dim&&lc(r.k)===lc(k)&&cats.has(r.c)).forEach(r=>{const x=pm.get(r.sku)||pm.set(r.sku,{sku:r.sku,c:r.c,a:0,b:0}).get(r.sku);x.a+=N(r[fl[0]]);x.b+=N(r[fl[1]]);});
+  const pm=new Map();D.rs.filter(r=>r.dim===dim&&lc(r.k)===lc(k)&&cats.has(r.c)&&skuOk(r.sku)).forEach(r=>{const x=pm.get(r.sku)||pm.set(r.sku,{sku:r.sku,c:r.c,a:0,b:0}).get(r.sku);x.a+=N(r[fl[0]]);x.b+=N(r[fl[1]]);});
   const prods=[...pm.values()].map(x=>{const s=D.skuBy.get(x.sku);return{...x,n:s?shortName(s.d):x.sku,d:x.a-x.b};}).filter(x=>Math.abs(x.d)>=5000);
   const pdn=prods.filter(x=>x.d<0).sort((a,b)=>a.d-b.d),pup=prods.filter(x=>x.d>0).sort((a,b)=>b.d-a.d);
   const cl2=[...e.cats.values()].filter(c=>c.a||c.b).map(c=>({...c,gap:c.a-c.b,gpp:div(c.gp,c.rev)})).sort((a,b)=>a.gap-b.gap);

@@ -6,13 +6,13 @@ const segOk=(seg,v)=>v==='all'||(v==='kc'?(seg==='Key'||seg==='Chain'):seg===v);
 function penLoad(){
   if(PEN.state!=='idle')return;
   PEN.state='loading';
-  rest('cmd_prod_pen','select=*').then(a=>{PEN.rows=a;PEN.state='ok';}).catch(()=>{PEN.state='err';})
+  rest('cmd_prod_pen','select=*').then(a=>{PEN.rows=a.filter(r=>skuOk(r.sku));PEN.state='ok';}).catch(()=>{PEN.state='err';})
     .finally(()=>{if(S.tab==='sales'&&curSeg('sales')==='pnt'||String(UI.modal||'').startsWith('pn|'))render();});
 }
 function penLoadSku(sku){
   const k='p|'+sku;if(STC[k])return STC[k];
   const o=STC[k]={state:'loading',rows:[]};
-  rest('cmd_cust_sku','select=*&sku=eq.'+encodeURIComponent(sku)).then(a=>{o.rows=a.filter(r=>r.sku===sku);o.state='ok';}).catch(()=>{o.state='err';})
+  rest('cmd_cust_sku','select=*&sku=eq.'+encodeURIComponent(sku)).then(a=>{o.rows=a.filter(r=>r.sku===sku&&!D.inactC.has(r.cid));o.state='ok';}).catch(()=>{o.state='err';})
     .finally(()=>{if(String(UI.modal||'').split('|')[1]===sku)render();});
   return o;
 }

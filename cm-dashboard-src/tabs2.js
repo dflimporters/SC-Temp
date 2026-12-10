@@ -73,13 +73,13 @@ function vRet(){
 /* ===== PROJECTION ===== */
 function bridge(cats,ymA,ymB){
   const cs=new Set(cats);let A={rev:0,gp:0},B={rev:0,gp:0},vol=0,price=0,cost=0;const sk=[];
-  for(const s of D.sku){if(!cs.has(s.c))continue;const m=D.skum.get(s.sku)||{},a=m[ymA],b=m[ymB];const ra=N(a&&a.rev),ga=N(a&&a.gp),qa=N(a&&a.qty),rb=N(b&&b.rev),gb=N(b&&b.gp),qb=N(b&&b.qty);
+  for(const s of D.skuAll){if(!cs.has(s.c))continue;const m=D.skum.get(s.sku)||{},a=m[ymA],b=m[ymB];const ra=N(a&&a.rev),ga=N(a&&a.gp),qa=N(a&&a.qty),rb=N(b&&b.rev),gb=N(b&&b.gp),qb=N(b&&b.qty);
     A.rev+=ra;A.gp+=ga;B.rev+=rb;B.gp+=gb;if(!a&&!b)continue;let v=0,pp=0,cc=0;
     if(qa>0&&qb>0){const pa=ra/qa,pb=rb/qb,ca=(ra-ga)/qa,cb=(rb-gb)/qb;v=(qa-qb)*(pb-cb);pp=qa*(pa-pb);cc=-qa*(ca-cb);sk.push({s,pa,pb,ca,cb,qa,qb,pp,cc,v,ga,gb,ra,rb});}else v=ga-gb;
     vol+=v;price+=pp;cost+=cc;}
   // mix vs rate on GP %
   let rate=0,mix=0;const gA=div(A.gp,A.rev),gB=div(B.gp,B.rev);
-  if(A.rev>0&&B.rev>0)for(const s of D.sku){if(!cs.has(s.c))continue;const m=D.skum.get(s.sku)||{},a=m[ymA],b=m[ymB];const ra=N(a&&a.rev),rb=N(b&&b.rev),ga=N(a&&a.gp),gb=N(b&&b.gp);
+  if(A.rev>0&&B.rev>0)for(const s of D.skuAll){if(!cs.has(s.c))continue;const m=D.skum.get(s.sku)||{},a=m[ymA],b=m[ymB];const ra=N(a&&a.rev),rb=N(b&&b.rev),ga=N(a&&a.gp),gb=N(b&&b.gp);
     const sa=ra/A.rev,sb=rb/B.rev,ma=ra?ga/ra:0,mb=rb?gb/rb:0;if(ra&&rb){rate+=sa*(ma-mb);mix+=(sa-sb)*mb;}else if(ra)mix+=sa*ma;else if(rb)mix-=sb*mb;}
   return{A,B,vol,price,cost,rate,mix,gA,gB,sk};
 }

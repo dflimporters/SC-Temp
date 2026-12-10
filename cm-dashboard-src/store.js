@@ -6,7 +6,7 @@ function stLoad(cid){
   if(STC[cid])return STC[cid];
   const o=STC[cid]={state:'loading',sku:[],mo:[]},q=encodeURIComponent(cid);
   Promise.all([rest('cmd_cust_sku','select=*&cid=eq.'+q),rest('cmd_cust_month','select=*&cid=eq.'+q)])
-    .then(([a,b])=>{o.sku=a.filter(r=>r.cid===cid);o.mo=b.filter(r=>r.cid===cid);o.state='ok';})
+    .then(([a,b])=>{o.sku=a.filter(r=>r.cid===cid&&skuOk(r.sku));o.mo=b.filter(r=>r.cid===cid);o.state='ok';})
     .catch(()=>{o.state='err';})
     .finally(()=>{if(String(UI.modal||'').split('|')[1]===cid)render();});
   return o;
