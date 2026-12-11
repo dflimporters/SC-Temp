@@ -78,7 +78,7 @@ table.t{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;
 .start label{display:block;font-size:13px;color:var(--grey);margin-bottom:5px}
 .start input{width:100%;padding:11px 13px;font-size:17px;border-radius:8px;border:1px solid #c3cad6;background:#fff;color:var(--ink);font-family:inherit}
 .start input:focus{outline:2px solid var(--teal);outline-offset:-1px;border-color:var(--teal)}
-.srow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:14px;align-items:end;max-width:900px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px;align-items:end;max-width:900px}
 .cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:10px 0 28px;max-width:1000px}
 .cat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px 16px;cursor:pointer}
 .cat:hover{border-color:var(--teal)}.cat.on{border-color:var(--teal);background:#E8EFFC;box-shadow:0 0 0 1px var(--teal)}
@@ -538,7 +538,7 @@ function startSlide() {
     const name = txt(nm.value);
     if (!name) {
       if (fromNext && plan) return go(1);
-      toast(allCategories().length ? "Click one of your categories to open it, or type a new one" : "Type your name and a category, then click Add");
+      toast(allCategories().length ? "Click one of your categories to open it, or type a new one and click Next" : "Type your name and your category, then click Next");
       nm.focus(); return;
     }
     if (!txt(me.value)) { toast("Please add your name"); me.focus(); return; }
@@ -548,21 +548,21 @@ function startSlide() {
     store.current = p.id; plan = p; persist(); saveLocalNow(); queueRemote(); go(1);
   };
   nm.onkeydown = e => { if (e.key === "Enter") add(); };
+  me.onkeydown = e => { if (e.key === "Enter") nm.focus(); };
   current.add = add;
   current.repaint = () => {
     const cats = allCategories();
     list.replaceChildren(...cats.map(c => h("div", {class: "cat" + (c.id === store.current ? " on" : ""), onclick: () => openCategory(c.id)},
       h("button", {class: "catdel", type: "button", title: "Delete this category", "aria-label": "Delete " + c.name, onclick: e => { e.stopPropagation(); deleteCategory(c); }}, "✕"),
       h("b", {}, c.name), h("small", {}, `${c.manager || "-"} · ${c.done}/${SPEC.sheets.length} answered${c.shared ? " · shared" : ""}`))));
-    if (!cats.length) list.replaceChildren(h("small", {style: "color:#667085"}, "No categories yet - add your first below."));
+    if (!cats.length) list.replaceChildren(h("small", {style: "color:#667085"}, "None yet - enter your name and category below, then click Next."));
   };
   current.repaint();
   return [h("div", {class: "hero"}, h("img", {class: "biglogo", alt: "DFL Importers", src: "data:" + LOGO.color}), h("div", {class: "div"}), h("div", {}, h("div", {class: "big"}, "2027 Planning"), h("div", {class: "sub"}, "Category plans"))),
     h("div", {class: "lab"}, "Your categories"), list,
-    h("div", {class: "srow"}, h("div", {}, h("label", {}, "Your name"), me), h("div", {}, h("label", {}, "Add a category"), nm),
-      h("button", {class: "btn pri", onclick: () => add()}, "+ Add")),
+    h("div", {class: "srow"}, h("div", {}, h("label", {}, "Your name"), me), h("div", {}, h("label", {}, "Your category"), nm)),
     h("p", {class: "save"}, remote ? "Your answers save automatically to the shared plan. You can add more than one category and come back to this link any time."
-      : "Your answers save automatically on this computer. You can add more than one category. When finished, download your PowerPoint from the last slide.")];
+      : "Your answers save automatically on this computer. To add another category, type its name above and click Next. When finished, download your PowerPoint from the last slide.")];
 }
 
 function sheetSlide(sh) {

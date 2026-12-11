@@ -9,7 +9,7 @@ The same file also works offline - just open it in a browser.
 4 GP% on key items -> 5 Phase-out -> 6 January price increases -> Review & send.
 
 **Several categories, one link.** Slide 1 lists your categories. Type your name and a category and click
-**+ Add**. Come back to the same link any time to open or add another. Each category is saved separately.
+then click **Next**. Come back any time to open or add another. Each category is saved separately.
 
 **Where answers are saved**
 - *Attached file (recommended, no sign-in):* send `Planning_2027.html` by email. It opens in any browser and
