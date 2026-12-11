@@ -40,7 +40,7 @@ function vMargin(){
   const hurt=br.sk.map(x=>({...x,imp:x.pp+x.cc})).filter(x=>x.imp<0).sort((x,y)=>x.imp-y.imp).slice(0,3);
   const opts=D.skuMonthsList.slice().reverse().map(y=>[y,ymLabL(y)+(y===D.curYm?' (month so far)':'')]);
   const why=br.B.gp&&dP!=null?`<div class="mini3"><div style="background:${tcol(pP)}"><small>Selling price</small><b>${mgPts(pP)}</b><em>${pP<-.0005?'prices fell':pP>.0005?'prices rose':'no real change'}</em></div><div style="background:${tcol(pC)}"><small>Product cost</small><b>${mgPts(pC)}</b><em>${pC<-.0005?'costs rose':pC>.0005?'costs fell':'no real change'}</em></div><div style="background:${tcol(pM)}"><small>Mix</small><b>${mgPts(pM)}</b><em>what we sold</em></div></div>
-    <p class="xnote" style="margin:8px 0 0"><b>Mix</b> is the effect of <i>what</i> we sold. When more of the sales are in higher-margin products, GP % rises even if no price or cost changed, and the other way round.</p>
+    
     ${hurt.length?`<p class="xnote" style="margin:6px 0 0">Products that cost the most GP</p>${hurt.map(x=>`<div class="mrow" role="button" tabindex="0" data-open="sk|${esc(x.s.sku)}"><span><b>${esc(shortName(x.s.d))}</b><small>${x.cc<=x.pp&&x.cc<0?`Cost up ${P(x.ca/x.cb-1,0)}`:`Price down ${P(1-x.pa/x.pb,0)}`}</small></span><b style="color:#C23030">${J(x.imp)} GP</b></div>`).join('')}`:'<p class="xnote">No product lost meaningful GP.</p>'}`:'<p class="xnote">No sales to compare in those months.</p>';
 
   /* the table under the pills */
@@ -48,6 +48,7 @@ function vMargin(){
   const slip=D.slip.filter(r=>cs.has(r.c)&&daysBetween(String(r.dt).slice(0,10),D.max)<days).filter(r=>qmatch(u.q,r.ref,r.cn,r.sku,r.d,r.rep,r.area)).map(r=>{
     const s=D.skuBy.get(r.sku),usual=s?div(N(s.ytd_rev),N(s.ytd_qty)):null,pd=usual?N(r.price)/usual-1:null,cd=s&&N(s.avg_cost)?N(r.cost)/N(s.avg_cost)-1:null;
     let w='Thin margin at the usual price';if(pd!=null&&pd<-.08)w=`Priced ${P(-pd,0)} below its usual price`;else if(cd!=null&&cd>.1)w=`Cost up ${P(cd,0)} on current stock cost`;
+    const calc=N(r.qty)*N(r.price);if(calc>0&&Math.abs(N(r.rev)-calc)>.02*calc)w=`Invoice total ${J(r.rev)} but ${NF(r.qty)} × ${Jf(r.price)} is ${J(calc)}. Check the invoice.`;
     return{...r,gpp:N(r.rev)?N(r.gp)/N(r.rev):null,gpj:N(r.gp),why:w};});
   const belowL=slip.filter(r=>r.gpj<0),lowL=slip.filter(r=>r.gpj>=0&&r.gpp!=null&&r.gpp<floor);
   const custF=D.cust.filter(r=>cs.has(r.c)&&N(r.ytd)>=500000&&N(r.lytd)>=500000).map(r=>({r,pa:div(N(r.gp_ytd),N(r.ytd)),pb:div(N(r.gp_lytd),N(r.lytd))})).filter(x=>x.pa!=null&&x.pb!=null).map(x=>({...x,d:x.pa-x.pb,imp:(x.pa-x.pb)*N(x.r.ytd)})).filter(x=>x.d<=-.03&&qmatch(u.q,x.r.cn,x.r.rep)).sort((x,y)=>x.imp-y.imp);

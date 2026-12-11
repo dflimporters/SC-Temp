@@ -123,6 +123,8 @@ const TYPE_ICO={ord:'orders',area:'sales',fix:'orders',slip:'undo',out:'stock',d
 const TYPE_COL={fix:COL.red,slip:COL.amber,out:COL.purple,down:COL.blue,decl:COL.blue,bo:COL.teal,slow:COL.grey,ret:COL.purple,pace:COL.amber};
 const catCol=c=>catColors().get(c)||COL.grey;
 const hic=(c,k)=>`<span class="hic" style="--ftc:${c}">${ico(k)}</span>`;
+const ring3=(done,el,col,sz)=>{const r=40,C=2*Math.PI*r,p=Math.min(1,done||0);
+ return`<svg class="ring" viewBox="0 0 100 100" width="${sz}" height="${sz}" aria-hidden="true"><circle cx="50" cy="50" r="${r}" fill="none" stroke="#E6EBF5" stroke-width="10"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(C*p).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/><text x="50" y="52" text-anchor="middle" font-family="Montserrat,sans-serif" font-weight="800" font-size="21" fill="#1A2340">${done==null?'–':P(done,0)}</text><text x="50" y="66" text-anchor="middle" font-family="Open Sans,sans-serif" font-weight="600" font-size="9.5" fill="#6B7894">pace ${P(el,0)}</text></svg>`;};
 const ring=(done,el,col,sz)=>{const r=40,C=2*Math.PI*r,p=Math.min(1,done||0),a=el*2*Math.PI-Math.PI/2,x1=50+Math.cos(a)*32,y1=50+Math.sin(a)*32,x2=50+Math.cos(a)*48,y2=50+Math.sin(a)*48;
  return`<svg class="ring" viewBox="0 0 100 100" width="${sz}" height="${sz}" aria-hidden="true"><circle cx="50" cy="50" r="${r}" fill="none" stroke="#E6EBF5" stroke-width="10"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(C*p).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/><line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#1A2340" stroke-width="2.5" stroke-linecap="round"/><circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="4.6" fill="#1A2340" stroke="#fff" stroke-width="1.6"/><text x="50" y="${sz>60?57:56}" text-anchor="middle" font-family="Montserrat,sans-serif" font-weight="800" font-size="${sz>60?21:24}" fill="#1A2340">${done==null?'–':P(done,0)}</text></svg>`;};
 const pcol=pc=>pc==='ok'?COL.green:pc==='mid'?COL.amber:pc==='low'?COL.red:COL.grey;
@@ -168,6 +170,17 @@ function extraModal(){const k=String(UI.modal||'').split('|');let a=null;
 /* Category card body, new layout (open the page with ?cards=2 to see it): a bar for the month so far with a "should be here" mark for the days gone,
    a bar for where it is heading against the target, and the year in sales and cases. */
 const CARDS2=/[?&]cards=2/.test(location.search);
+const CARDS3=/[?&]cards=3/.test(location.search);
+function ccBody3(c,k,col,mn){
+  const bud=k.p.bud,so=k.p.mtd,done=bud?so/bud:null,pv=k.pv,pr=bud&&pv!=null?pv/bud:null;
+  const bar=(w,colr)=>`<span class="pb2"><i style="width:${Math.max(0,Math.min(100,w)).toFixed(1)}%;background:${colr}"></i></span>`;
+  const y=k.y,fin=ytdYms(D.curY,D.curM-1),lfin=ytdYms(D.curY-1,D.curM-1),q=sumMon([c],fin,'qty'),lq=sumMon([c],lfin,'qty'),qc=lq>0?q/lq-1:null;
+  return`<span class="ccb">${ring3(k.done,k.el,col,104)}<span class="ccs">
+   <span class="rw"><span class="rt"><small>${mn} target</small><b class="tg">${bud?J(bud):'–'}</b></span>${bar(k.el*100,'#7B4FD0')}</span>
+   <span class="rw"><span class="rt"><small>So far</small><b>${J(so)}</b></span>${bar(done==null?0:done*100,col)}</span>
+   <span class="rw"><span class="rt"><small>On pace for</small><b style="color:${col}">${pv==null?'–':J(pv)}</b></span>${bar(pr==null?0:pr*100,col)}</span></span></span>
+   <span class="ccf2"><span><small>Year to date</small><b>${J(y.rev)}</b> <em class="${cl(y.yoy)}">${y.yoy==null?'New':SP(y.yoy)}</em></span><span><small>Cases to ${MONTHS[D.curM-2<0?11:D.curM-2]}</small><b>${NF(q)}</b> <em class="${cl(qc)}">${qc==null?'New':SP(qc)}</em></span><span><small>GP</small><b>${P(y.gpp)}</b></span></span>`;
+}
 function ccBody(c,k,col,mn){
   const bud=k.p.bud,so=k.p.mtd,el=k.el,done=bud?so/bud:null,pv=k.pv,pr=bud&&pv!=null?pv/bud:null,AX=1.3;
   const wt=N(D.meta.wd_total),we=N(D.meta.wd_elapsed);
@@ -188,7 +201,7 @@ function catGlance(items,tk){
   const cards=cs.map(c=>{const k=catStats(c),mine=inView.filter(a=>a.cat===c),left=mine.filter(open).length,sel=UI.bcat===c,col=pcol(k.pc);
     return`<button type="button" class="ccard ${sel?'sel':''}" style="--cc:${catCol(c)}" data-bcat="${esc(c)}" aria-pressed="${sel}">
      <span class="cch"><span class="av2">${esc(c.slice(0,2))}</span><span class="nm"><b>${esc(c)}</b><small>${esc(cmOf(c))}</small></span><span class="rv ${left?'':'ok'}">${left?left+' to review':'All clear'}</span></span>
-     ${CARDS2?ccBody(c,k,col,mn):`<span class="ccb">${ring(k.done,k.el,col,104)}<span class="ccs"><span><small>${mn} target</small><b class="tg">${k.p.bud?J(k.p.bud):'–'}</b></span><span><small>So far</small><b>${J(k.p.mtd)}</b></span><span><small>On pace for</small><b style="color:${col}">${k.pv==null?'–':J(k.pv)}</b></span></span></span>
+     ${CARDS3?ccBody3(c,k,col,mn):CARDS2?ccBody(c,k,col,mn):`<span class="ccb">${ring(k.done,k.el,col,104)}<span class="ccs"><span><small>${mn} target</small><b class="tg">${k.p.bud?J(k.p.bud):'–'}</b></span><span><small>So far</small><b>${J(k.p.mtd)}</b></span><span><small>On pace for</small><b style="color:${col}">${k.pv==null?'–':J(k.pv)}</b></span></span></span>
      <span class="ccf"><span>Year <b>${J(k.y.rev)}</b> <em class="${cl(k.y.yoy)}">${k.y.yoy==null?'New':SP(k.y.yoy)}</em></span><span>GP <b>${P(k.y.gpp)}</b></span></span>`}</button>`;}).join('');
   const typesIn=Object.keys(TYPE_LAB).filter(t=>inView.some(a=>a.type===t));
   const base=inView.filter(a=>UI.bcat==='All'||a.cat===UI.bcat);
