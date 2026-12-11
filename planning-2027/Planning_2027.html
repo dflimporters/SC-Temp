@@ -83,7 +83,7 @@ table.t{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;
 .cat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px 16px;cursor:pointer}
 .cat:hover{border-color:var(--teal)}.cat.on{border-color:var(--teal);background:#E8EFFC;box-shadow:0 0 0 1px var(--teal)}
 .cat{position:relative}
-.catdel{position:absolute;top:6px;right:8px;border:0;background:none;color:#98a2b3;font-size:15px;line-height:1;padding:5px 7px;border-radius:6px;cursor:pointer}
+.catdel{position:absolute;bottom:8px;right:10px;border:0;background:none;color:#98a2b3;font-size:12px;line-height:1;padding:5px 7px;border-radius:6px;cursor:pointer}
 .catdel:hover{background:#FDECEC;color:var(--red)}
 .cat b{display:block;font-size:17px;color:var(--navy)}.cat small{color:var(--grey)}
 .lab{font-weight:700;color:var(--navy);margin:0 0 2px;font-size:14px}
@@ -451,6 +451,7 @@ function allCategories() {
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 async function deleteCategory(c) {
+  if (Date.now() - navAt < 900) return;   // ignore a stray second click right after changing slide
   const msg = c.shared ? `This removes "${c.name}" and all its answers from the shared plan, for everyone. It cannot be undone.`
                        : `This removes "${c.name}" and all its answers from this computer. It cannot be undone.`;
   if (!await confirmDlg("Delete category?", msg, "Delete")) return;
@@ -512,7 +513,9 @@ function renderRail() {
 }
 function onEdit() { persist(); if (current.refresh) current.refresh(); renderRail(); }
 
+let navAt = 0;
 function go(i) {
+  navAt = Date.now();
   i = Math.max(0, Math.min(SLIDES.length - 1, i));
   if (i > 0 && !plan) { toast("Open or add a category on this first slide"); i = 0; }
   if (current.leave) current.leave();
@@ -553,7 +556,7 @@ function startSlide() {
   current.repaint = () => {
     const cats = allCategories();
     list.replaceChildren(...cats.map(c => h("div", {class: "cat" + (c.id === store.current ? " on" : ""), onclick: () => openCategory(c.id)},
-      h("button", {class: "catdel", type: "button", title: "Delete this category", "aria-label": "Delete " + c.name, onclick: e => { e.stopPropagation(); deleteCategory(c); }}, "✕"),
+      h("button", {class: "catdel", type: "button", title: "Delete this category", "aria-label": "Delete " + c.name, onclick: e => { e.stopPropagation(); deleteCategory(c); }}, "Delete"),
       h("b", {}, c.name), h("small", {}, `${c.manager || "-"} · ${c.done}/${SPEC.sheets.length} answered${c.shared ? " · shared" : ""}`))));
     if (!cats.length) list.replaceChildren(h("small", {style: "color:#667085"}, "None yet - enter your name and category below, then click Next."));
   };
