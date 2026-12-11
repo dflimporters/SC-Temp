@@ -96,10 +96,6 @@ table.list th{background:var(--navy);color:#fff}
 .ok{color:var(--teal);font-weight:700}.todo{color:#b26b00;font-weight:600}
 .actions{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 .actions .box{padding:10px 14px;background:#E8EFFC;border-radius:8px;font-size:14px}
-.coord{margin-top:12px;border-top:2px dashed var(--line);padding-top:12px}
-.coord h3{margin:0 0 2px;color:var(--navy);font-size:16px}
-.coord .hint{color:var(--grey);font-size:13px;margin:0 0 8px}
-.coord textarea{width:100%;min-height:54px;font:12px/1.3 monospace;padding:6px;border:1px solid #c3cad6;border-radius:6px;background:var(--yellow)}
 .pager{display:flex;justify-content:center;align-items:center;gap:16px;margin:8px 0 0;flex:none}
 .pager .pos{color:var(--grey);font-size:14px;min-width:70px;text-align:center}
 /* dialogs */
@@ -121,7 +117,7 @@ table.list th{background:var(--navy);color:#fff}
     <button class="chip" id="catChip" title="Change category">Choose category</button>
     <span class="sp"></span>
     <span class="msg" id="saved"></span>
-    <button class="btn pri" id="btnDeck">Preview my deck</button>
+    <button class="btn pri" id="btnDeck">Download PowerPoint</button>
   </div>
   <div class="layout">
     <nav class="rail" id="rail"></nav>
@@ -300,10 +296,6 @@ function dialog(title, body, buttons, extra) {
   });
 }
 const confirmDlg = (title, body, ok) => dialog(title, body, [["Cancel", false], [ok || "OK", true, "pri"]]);
-function textDlg(title, body, text) {
-  const ta = h("textarea", {readonly: true}); ta.value = text;
-  const p = dialog(title, body, [["Close", true, "pri"]], ta); setTimeout(() => { ta.focus(); ta.select(); }, 50); return p;
-}
 
 /* ================================================================ dom helpers */
 function h(tag, attrs, ...kids) {
@@ -491,19 +483,10 @@ async function saveFile(name, data, mime) {
   try { const a = h("a", {href: URL.createObjectURL(blob), download: name}); document.body.append(a); a.click(); a.remove(); return true; }
   catch (e) { return false; }
 }
-async function copyText(text, what) {
-  try { await navigator.clipboard.writeText(text); toast("Copied " + what); }
-  catch (e) { await textDlg("Copy " + what, "Select all, copy, then paste it into your email.", text); }
-}
 function cleanPlan(p) {
   const out = {version: 2, id: p.id, saved: new Date().toISOString(), category: p.category, tables: {}};
   SPEC.sheets.forEach(s => out.tables[s.key] = (p.tables[s.key] || []).filter(r => txt(r[s.cols[0].key])));
   return out;
-}
-function parsePlanText(t) {
-  const a = t.indexOf("{"), b = t.lastIndexOf("}");
-  if (a < 0 || b < a) throw new Error("not a plan file");
-  return pad(normalize(JSON.parse(t.slice(a, b + 1))));
 }
 
 /* ================================================================ slides */
@@ -579,7 +562,7 @@ function startSlide() {
     h("div", {class: "srow"}, h("div", {}, h("label", {}, "Your name"), me), h("div", {}, h("label", {}, "Add a category"), nm),
       h("button", {class: "btn pri", onclick: () => add()}, "+ Add")),
     h("p", {class: "save"}, remote ? "Your answers save automatically to the shared plan. You can add more than one category and come back to this link any time."
-      : "Your answers save automatically on this computer. You can add more than one category. When finished, send your answers from the last slide.")];
+      : "Your answers save automatically on this computer. You can add more than one category. When finished, download your PowerPoint from the last slide.")];
 }
 
 function sheetSlide(sh) {
@@ -666,60 +649,26 @@ function sheetSlide(sh) {
 
 /* ---- review & send, coordinator ---- */
 let imported = [];       // plans added from a file or pasted text
-function coordinatorPanel() {
-  const box = h("details", {class: "coord"}), list = h("div"), btn = h("button", {class: "btn pri"}, "Build combined deck");
-  const sources = () => {
-    const m = new Map();
-    Object.keys(remoteDocs).forEach(id => { try { m.set(id, pad(normalize(JSON.parse(remoteDocs[id].json)))); } catch (e) {} });
-    imported.forEach(p => m.set(p.id, p));
-    return [...m.values()].sort((a, b) => a.category.category.localeCompare(b.category.category));
-  };
-  const paint = () => {
-    const src = sources(); list.replaceChildren();
-    if (src.length) {
-      const body = h("tbody");
-      src.forEach(p => body.append(h("tr", {}, h("td", {}, p.category.category), h("td", {}, p.category.manager),
-        SPEC.sheets.map(s => { const n = liveRows(p, s).length; return h("td", {class: n ? "ok" : "todo"}, String(n)); }),
-        h("td", {}, imported.includes(p) ? h("button", {class: "btn link", onclick: () => { imported = imported.filter(x => x !== p); paint(); }}, "Remove") : "",
-          h("button", {class: "btn link", onclick: () => buildDeck([cleanPlan(p)], `Deck_${safe(p.category.category)}_2027.pptx`)}, "Deck")))));
-      list.append(h("table", {class: "list"}, h("thead", {}, h("tr", {}, ["Category", "Manager", ...SPEC.sheets.map(s => s.tab.replace(/^\d /, "")), ""].map(x => h("th", {}, x)))), body),
-        h("p", {class: "msg"}, "An orange 0 means that question is not answered yet - its slide will say so."));
-    } else list.append(h("p", {class: "msg"}, remote ? "No categories shared yet." : "No answer files added yet."));
-    btn.disabled = !src.length;
-  };
-  current.repaint = paint;
-  const file = h("input", {type: "file", accept: ".json,.txt", multiple: true});
-  file.onchange = async e => { for (const f of e.target.files) { try { imported.push(parsePlanText(await f.text())); } catch (err) { toast(f.name + ": " + err.message); } } e.target.value = ""; paint(); };
-  const paste = h("textarea", {placeholder: "…or paste answers copied from an email here, then click Add pasted answers"});
-  btn.onclick = () => buildDeck(sources().map(cleanPlan), "2027_Plan.pptx");
-  box.append(h("summary", {style: "cursor:pointer;font-weight:700;color:#1D2B80"}, "For the coordinator: combine everyone's plans into one deck"),
-    h("p", {class: "hint"}, remote ? "All categories saved to the shared plan appear below, live. Build one deck for everyone." : "Add the answer files or pasted answers sent back by each category manager, then build one deck."),
-    list, h("p", {}, btn), h("p", {class: "hint"}, "Add answers from a file or pasted text:"), file, paste,
-    h("p", {}, h("button", {class: "btn", onclick: () => { try { imported.push(parsePlanText(paste.value)); paste.value = ""; paint(); } catch (err) { toast("Could not read that: " + err.message); } }}, "Add pasted answers")));
-  paint();
-  return box;
-}
 function finishSlide() {
   const body = h("tbody");
   SPEC.sheets.forEach((s, k) => { const n = rowsOf(s).length;
     body.append(h("tr", {}, h("td", {}, s.title.replace(/^\d\.\s*/, "")), h("td", {}, String(n)), h("td", {class: n ? "ok" : "todo"}, n ? "✓ Done" : "Not answered"),
       h("td", {}, h("button", {class: "btn link", onclick: () => go(k + 1)}, "Go to slide")))); });
-  const mine = cleanPlan(plan);
-  const fname = `Category_${safe(plan.category.category)}_2027.json`;
+  const fname = `Category_${safe(plan.category.category)}_answers_backup.json`;
+  const mine = Object.values(store.plans);
+  const dlDeck = plans => buildDeck(plans.map(cleanPlan), plans.length === 1 ? `2027_Plan_${safe(plans[0].category.category)}.pptx` : "2027_Plan_all_categories.pptx");
   return [h("div", {class: "kicker"}, plan.category.category), h("h2", {class: "stitle"}, "Review and send"),
     h("div", {class: "fin"},
       h("table", {class: "list"}, h("thead", {}, h("tr", {}, ["Question", "Entries", "Status", ""].map(x => h("th", {}, x)))), body),
       h("div", {class: "actions"},
-        remote ? h("div", {class: "box"}, "✓ Saved to the shared plan automatically. Nothing to send.")
-               : h("div", {class: "box"}, "Send your answers to the planning coordinator:"),
-        h("button", {class: remote ? "btn" : "btn pri", onclick: async () => { if (await saveFile(fname, JSON.stringify(cleanPlan(plan), null, 1), "application/json")) toast("Answers file saved"); }}, "Download answers file"),
-        h("button", {class: "btn", onclick: () => copyText(JSON.stringify(cleanPlan(plan)), "your answers")}, "Copy answers (to paste in an email)"),
-        h("button", {class: "btn", onclick: () => $("#btnDeck").click()}, "Preview my slides"),
+        h("div", {class: "box"}, remote ? "✓ Saved to the shared plan. You can also download your slides:" : "Download your slides, then email the PowerPoint back:"),
+        h("button", {class: "btn pri", onclick: () => dlDeck([plan])}, "Download PowerPoint"),
+        mine.length > 1 ? h("button", {class: "btn", onclick: () => dlDeck(mine)}, `Download all ${mine.length} categories (one PowerPoint)`) : null,
         h("button", {class: "btn link", onclick: () => go(0)}, "Add or switch category"),
+        h("button", {class: "btn link", onclick: async () => { if (await saveFile(fname, JSON.stringify(cleanPlan(plan), null, 1), "application/json")) toast("Backup saved"); }}, "Save a backup of my answers"),
         h("button", {class: "btn link danger", onclick: async () => {
           if (await confirmDlg("Clear answers?", `This removes everything entered for ${plan.category.category}.`, "Clear")) {
-            plan.tables = blankTables(); pad(plan); persist(); go(cur); } }}, "Clear this category's answers"))),
-    coordinatorPanel()];
+            plan.tables = blankTables(); pad(plan); persist(); go(cur); } }}, "Clear this category's answers")))];
 }
 
 /* ================================================================ wiring */
@@ -727,7 +676,7 @@ $("#prev").onclick = () => go(cur - 1);
 $("#next").onclick = () => (cur === 0 && current.add) ? current.add(true) : go(cur + 1);
 $("#btnRail").onclick = () => $("#app").classList.toggle("norail");
 $("#catChip").onclick = () => go(0);
-$("#btnDeck").onclick = () => { if (!plan) return toast("Add or open a category first"); buildDeck([cleanPlan(plan)], `Preview_${safe(plan.category.category)}_2027.pptx`); };
+$("#btnDeck").onclick = () => { if (!plan) return toast("Add or open a category first"); buildDeck([cleanPlan(plan)], `2027_Plan_${safe(plan.category.category)}.pptx`); };
 document.addEventListener("keydown", e => {
   if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); go(cur + 1); }
   if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); go(cur - 1); }

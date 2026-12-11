@@ -12,11 +12,11 @@ The same file also works offline - just open it in a browser.
 **+ Add**. Come back to the same link any time to open or add another. Each category is saved separately.
 
 **Where answers are saved**
-- *Hosted link, signed in with edit access:* saved automatically to one shared plan. Every category appears
-  for everyone with access; the coordinator builds the deck from the last slide. Nothing to send.
-- *Otherwise (file opened locally, or no edit access):* saved in this browser. On the last slide use
-  **Download answers file** or **Copy answers** and send it back; the coordinator adds those under
-  *For the coordinator* on the last slide.
+- *Attached file (recommended, no sign-in):* send `Planning_2027.html` by email. It opens in any browser and
+  saves answers in that browser, on that computer. On the last slide each manager clicks **Download PowerPoint**
+  (one category, or all their categories in one deck) and emails the .pptx back. **Save a backup of my answers**
+  is an optional safety copy.
+- *Hosted claude.ai link:* needs a Claude sign-in; with edit access answers also save to a shared plan.
 
 Tips: Enter/Tab move between cells; **+ Add row**; paste a block of cells from Excel into the first cell;
 `Alt + <- / ->` flips slides; the **Slides** button shows the slide list.
