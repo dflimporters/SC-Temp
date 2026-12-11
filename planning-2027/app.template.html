@@ -10,14 +10,12 @@
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.45 -apple-system,"Segoe UI",Roboto,Calibri,sans-serif;color:var(--ink);background:#E6EAF1}
 button{font:inherit}
-.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:7px 18px;background:var(--navy);border-bottom:3px solid var(--teal)}
-.logo{height:32px;display:block}
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:7px 18px;background:#fff;border-bottom:3px solid var(--teal)}
+.logo{height:40px;display:block}
 .biglogo{height:64px;width:auto;align-self:flex-start;display:block;margin:0 0 6px}
-.brand{font-weight:600;color:#fff;font-size:15px;padding-left:12px;border-left:1px solid rgba(255,255,255,.35)}
-.topbar .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}.topbar .btn:hover{background:rgba(255,255,255,.14)}
+.brand{font-weight:600;color:var(--navy);font-size:15px;padding-left:12px;border-left:1px solid var(--line)}
 .topbar .btn.pri{background:var(--teal);border-color:var(--teal)}.topbar .btn.pri:hover{background:#2358b4}
-.topbar .msg{color:#C9D6F5}
-.chip{background:rgba(255,255,255,.16);border:0;border-radius:14px;padding:4px 12px;font-size:13px;color:#fff;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.chip{background:var(--light);border:0;border-radius:14px;padding:4px 12px;font-size:13px;color:var(--navy);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
 .topbar .sp{flex:1}
 .msg{color:var(--grey);font-size:12px}
 .btn{padding:7px 13px;border-radius:6px;border:1px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer}
@@ -40,7 +38,6 @@ button{font:inherit}
 .stagewrap{min-width:0;min-height:0;display:flex;flex-direction:column}
 .slide{position:relative;background:#fff;border-radius:10px;box-shadow:0 8px 28px rgba(20,35,60,.14);flex:1;min-height:0;overflow:auto;padding:24px 30px 16px;display:flex;flex-direction:column}
 .slide::before{content:"";position:absolute;left:0;right:0;top:0;height:9px;background:var(--navy);border-radius:10px 10px 0 0}
-.slide.dark{background:var(--navy);color:#fff}.slide.dark::before{background:var(--teal)}
 .kicker{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--teal)}
 .stitle{margin:2px 0 4px;font-size:25px;line-height:1.15;color:var(--navy)}
 .ask{margin:0 0 2px;font-weight:600;font-size:15px}
@@ -54,7 +51,6 @@ button{font:inherit}
 .kpi small{color:var(--grey);font-size:11px}
 .below{display:flex;align-items:center;gap:14px;margin-top:8px;flex:none}
 .foot{margin-top:auto;padding-top:12px;font-size:11px;color:var(--grey);display:flex;justify-content:space-between}
-.dark .foot{color:#9fb4cc}
 .tscroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
 table.t{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;font-size:13px}
 .t th{background:var(--navy);color:#fff;font-weight:600;padding:9px 8px;text-align:left;vertical-align:bottom;font-size:12px;line-height:1.25}
@@ -74,21 +70,21 @@ table.t{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;
 .t tfoot td{background:var(--light);font-weight:700;padding:8px;color:var(--navy);border-right:0}
 .sfx{position:relative}.sfx input{padding-right:22px}.sfx span{position:absolute;right:8px;top:8px;color:var(--grey)}
 /* start slide */
-.big{font-size:42px;font-weight:700;line-height:1.05}
-.sub{font-size:20px;color:#BFD7EA;margin:2px 0 12px}
-.dark label{display:block;font-size:13px;color:#BFD7EA;margin-bottom:4px}
-.dark input{width:100%;padding:11px 13px;font-size:18px;border-radius:8px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font-family:inherit}
-.dark input:focus{outline:none;border-color:#fff;background:rgba(255,255,255,.18)}
-.dark input::placeholder{color:rgba(255,255,255,.45)}
+.hero{display:flex;align-items:center;gap:26px;margin:4px 0 30px}
+.biglogo{height:84px;width:auto;display:block}
+.hero .div{width:1px;align-self:stretch;background:var(--line)}
+.big{font-size:38px;font-weight:700;line-height:1.1;color:var(--navy)}
+.sub{font-size:17px;color:var(--grey);margin-top:6px}
+.start label{display:block;font-size:13px;color:var(--grey);margin-bottom:5px}
+.start input{width:100%;padding:11px 13px;font-size:17px;border-radius:8px;border:1px solid #c3cad6;background:#fff;color:var(--ink);font-family:inherit}
+.start input:focus{outline:2px solid var(--teal);outline-offset:-1px;border-color:var(--teal)}
 .srow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:14px;align-items:end;max-width:900px}
-.dark .btn{border-color:#fff;background:transparent;color:#fff}.dark .btn:hover{background:rgba(255,255,255,.15)}
-.dark .btn.pri{background:var(--teal);border-color:var(--teal)}
-.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:8px 0 18px;max-width:1000px}
-.cat{background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.2);border-radius:10px;padding:12px 14px;cursor:pointer}
-.cat:hover{background:rgba(255,255,255,.18)}.cat.on{border-color:var(--teal);background:rgba(45,104,210,.4)}
-.cat b{display:block;font-size:17px}.cat small{color:#BFD7EA}
-.lab{font-weight:700;color:#BFD7EA;margin:12px 0 4px;font-size:14px}
-.save{margin-top:14px;font-size:13px;color:#BFD7EA;max-width:820px}
+.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:10px 0 28px;max-width:1000px}
+.cat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px 16px;cursor:pointer}
+.cat:hover{border-color:var(--teal)}.cat.on{border-color:var(--teal);background:#E8EFFC;box-shadow:0 0 0 1px var(--teal)}
+.cat b{display:block;font-size:17px;color:var(--navy)}.cat small{color:var(--grey)}
+.lab{font-weight:700;color:var(--navy);margin:0 0 2px;font-size:14px}
+.save{margin-top:18px;font-size:13px;color:var(--grey);max-width:820px}
 /* review slide */
 .fin{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:26px;margin-top:6px}
 table.list{border-collapse:collapse;width:100%}
@@ -118,7 +114,7 @@ table.list th{background:var(--navy);color:#fff}
 <div id="app">
   <div class="topbar">
     <button class="btn" id="btnRail" title="Show / hide slide list">☰ Slides</button>
-    <img class="logo" alt="DFL Importers" src="data:image/png;base64,__LOGO_WHITE__"><span class="brand">2027 Planning</span>
+    <img class="logo" alt="DFL Importers" src="data:image/png;base64,__LOGO_COLOR__"><span class="brand">2027 Planning</span>
     <button class="chip" id="catChip" title="Change category">Choose category</button>
     <span class="sp"></span>
     <span class="msg" id="saved"></span>
@@ -426,7 +422,7 @@ function go(i) {
   if (current.leave) current.leave();
   cur = i;
   const s = SLIDES[cur], el = $("#slide");
-  el.className = "slide" + (s.id === "start" ? " dark" : "");
+  el.className = "slide" + (s.id === "start" ? " start" : "");
   current = {};
   el.replaceChildren(...(s.id === "start" ? startSlide() : s.id === "finish" ? finishSlide() : sheetSlide(s.sheet)));
   if (current.refresh) current.refresh();
@@ -461,10 +457,10 @@ function startSlide() {
     const cats = allCategories();
     list.replaceChildren(...cats.map(c => h("div", {class: "cat" + (c.id === store.current ? " on" : ""), onclick: () => openCategory(c.id)},
       h("b", {}, c.name), h("small", {}, `${c.manager || "-"} · ${c.done}/${SPEC.sheets.length} answered${c.shared ? " · shared" : ""}`))));
-    if (!cats.length) list.replaceChildren(h("small", {style: "color:#BFD7EA"}, "No categories yet - add your first below."));
+    if (!cats.length) list.replaceChildren(h("small", {style: "color:#667085"}, "No categories yet - add your first below."));
   };
   current.repaint();
-  return [h("img", {class: "biglogo", alt: "DFL Importers", src: LOGO.white.replace(/^/, "data:")}), h("div", {class: "big"}, "2027 Planning"), h("div", {class: "sub"}, "Category plans"),
+  return [h("div", {class: "hero"}, h("img", {class: "biglogo", alt: "DFL Importers", src: "data:" + LOGO.color}), h("div", {class: "div"}), h("div", {}, h("div", {class: "big"}, "2027 Planning"), h("div", {class: "sub"}, "Category plans"))),
     h("div", {class: "lab"}, "Your categories"), list,
     h("div", {class: "srow"}, h("div", {}, h("label", {}, "Your name"), me), h("div", {}, h("label", {}, "Add a category"), nm),
       h("button", {class: "btn pri", onclick: () => add()}, "+ Add")),
