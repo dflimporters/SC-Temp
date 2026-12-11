@@ -14,8 +14,7 @@ then click **Next**. Come back any time to open or add another. Each category is
 **Where answers are saved**
 - *Attached file (recommended, no sign-in):* send `Planning_2027.html` by email. It opens in any browser and
   saves answers in that browser, on that computer. On the last slide each manager clicks **Download PowerPoint**
-  (one deck per category) and emails the .pptx back. **Save a backup of my answers**
-  is an optional safety copy.
+  (one deck per category) and emails the .pptx back. Switching category downloads the current deck automatically.
 - *Hosted claude.ai link:* needs a Claude sign-in; with edit access answers also save to a shared plan.
 
 Tips: Enter/Tab move between cells; **+ Add row**; paste a block of cells from Excel into the first cell;

@@ -558,16 +558,18 @@ function finishSlide() {
   SPEC.sheets.forEach((s, k) => { const n = rowsOf(s).length;
     body.append(h("tr", {}, h("td", {}, s.title.replace(/^\d\.\s*/, "")), h("td", {}, String(n)), h("td", {class: n ? "ok" : "todo"}, n ? "✓ Done" : "Not answered"),
       h("td", {}, h("button", {class: "btn link", onclick: () => go(k + 1)}, "Go to slide")))); });
-  const fname = `Category_${safe(plan.category.category)}_answers_backup.json`;
   return [h("div", {class: "kicker"}, plan.category.category), h("h2", {class: "stitle"}, "Review and send"),
     h("div", {class: "fin"},
       h("table", {class: "list"}, h("thead", {}, h("tr", {}, ["Question", "Entries", "Status", ""].map(x => h("th", {}, x)))), body),
       h("div", {class: "actions"},
-        h("div", {class: "box"}, remote ? "✓ Saved to the shared plan. You can also download your slides:" : "Download this category's PowerPoint and email it back. Switch category to do the next one:"),
+        h("div", {class: "box"}, remote ? "✓ Saved to the shared plan. You can also download your slides:" : "Download this category's PowerPoint and email it back:"),
         h("button", {class: "btn pri", onclick: () => $("#btnDeck").click()}, "Download PowerPoint"),
-        h("button", {class: "btn link", onclick: () => go(0)}, "Add or switch category"),
-        h("button", {class: "btn link", onclick: async () => { if (await saveFile(fname, JSON.stringify(cleanPlan(plan), null, 1), "application/json")) toast("Backup saved"); }}, "Save a backup of my answers"),
-        h("button", {class: "btn link danger", onclick: async () => {
+        h("button", {class: "btn", onclick: async () => {
+          const answered = Object.values(counts(plan)).some(n => n > 0);
+          if (answered && (lastDeck[plan.id] || 0) < (plan.updated || 0)) await buildDeck([cleanPlan(plan)], `2027_Plan_${safe(plan.category.category)}.pptx`);
+          go(0); }}, "Add or switch category"),
+        h("small", {class: "msg"}, "Your PowerPoint downloads automatically first."),
+        h("button", {class: "btn link danger", style: "margin-top:34px", onclick: async () => {
           if (await confirmDlg("Clear answers?", `This removes everything entered for ${plan.category.category}.`, "Clear")) {
             plan.tables = blankTables(); pad(plan); persist(); go(cur); } }}, "Clear this category's answers")))];
 }
@@ -693,6 +695,7 @@ function addRollup(pptx, plans) {
     body, [2.3, 2.0, 1.1, 1.8, 1.7, 1.4, 1.5], 1.8);
   note(pptx, s, "Reactivation and penetration are 2027 revenue potential; stock to exit is stock value at cost.");
 }
+const lastDeck = {};
 async function buildDeck(plans, fileName) {
   if (!plans.length) return;
   const pptx = new PptxGenJS();
@@ -707,7 +710,7 @@ async function buildDeck(plans, fileName) {
   if (plans.length > 1) addRollup(pptx, plans);
   plans.forEach(p => addCategory(pptx, p, plans.length > 1));
   const blob = await pptx.write({outputType: "blob"});
-  if (await saveFile(fileName, blob, "application/vnd.openxmlformats-officedocument.presentationml.presentation")) toast("Deck saved: " + fileName);
+  if (await saveFile(fileName, blob, "application/vnd.openxmlformats-officedocument.presentationml.presentation")) { plans.forEach(p => { lastDeck[p.id] = Date.now(); }); toast("PowerPoint saved: " + fileName); }
 }
 
 /* ================================================================ start */
