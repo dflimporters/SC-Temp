@@ -5,115 +5,130 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>2027 Category Plan</title>
 <style>
-:root{--navy:#1F3A5F;--teal:#1B8A8F;--light:#F2F4F8;--line:#D9DEE7;--red:#C00000;--ink:#1d2433;--grey:#667085}
+:root{--navy:#1F3A5F;--teal:#1B8A8F;--light:#F2F4F8;--line:#D9DEE7;--red:#C00000;--ink:#1d2433;--grey:#667085;--yellow:#FFFBEA}
 *{box-sizing:border-box}
-body{margin:0;font:15px/1.45 -apple-system,"Segoe UI",Roboto,Calibri,sans-serif;color:var(--ink);background:#fff}
-header.top{background:var(--navy);color:#fff;padding:18px 28px}
-header.top h1{margin:0;font-size:22px}
-header.top p{margin:4px 0 0;color:#BFD7EA;font-size:14px}
-.bar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:10px 28px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.bar .sp{flex:1}
-.tabs{display:flex;gap:4px;padding:0 28px;border-bottom:1px solid var(--line);background:var(--light)}
-.tab{padding:10px 16px;cursor:pointer;border:0;background:none;font:inherit;color:var(--grey);border-bottom:3px solid transparent}
-.tab.on{color:var(--navy);border-bottom-color:var(--teal);font-weight:600}
-button.btn{font:inherit;padding:8px 14px;border-radius:6px;border:1px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer}
-button.btn:hover{background:var(--light)}
-button.btn.pri{background:var(--navy);color:#fff}
-button.btn.pri:hover{background:#17304f}
-button.btn.link{border:0;color:var(--grey);padding:8px 6px}
-main{max-width:1180px;margin:0 auto;padding:22px 28px 80px}
-.nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 20px}
-.nav a{padding:6px 12px;border:1px solid var(--line);border-radius:20px;text-decoration:none;color:var(--navy);font-size:13px;background:#fff}
-.nav a b{display:inline-block;min-width:20px;text-align:center;margin-left:6px;border-radius:10px;background:var(--light);padding:0 6px}
-.nav a.done b{background:var(--teal);color:#fff}
-section.sec{margin:0 0 34px}
-section.sec h2{margin:0 0 4px;color:var(--navy);font-size:20px}
-.q{font-weight:600;margin:0 0 2px}
-.hint{color:var(--grey);margin:0 0 12px;font-size:14px}
-.card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0 0 12px;background:#fff;position:relative}
-.card .n{position:absolute;top:10px;right:14px;display:flex;gap:10px;align-items:center;color:var(--grey);font-size:12px}
-.card .n button{border:0;background:none;color:var(--red);cursor:pointer;font-size:13px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px}
-.f{display:flex;flex-direction:column;gap:3px}
-.f.wide{grid-column:span 2}.f.full{grid-column:1/-1}
-.f label{font-size:12px;color:var(--grey)}
-input,select,textarea{font:inherit;padding:7px 9px;border:1px solid #c3cad6;border-radius:6px;background:#FFFBEA;width:100%}
-input:focus,select:focus,textarea:focus{outline:2px solid var(--teal);outline-offset:-1px}
-textarea{resize:vertical;min-height:38px}
-.sfx{position:relative}.sfx input{padding-right:26px}.sfx span{position:absolute;right:9px;top:8px;color:var(--grey)}
-.calc{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
-.chip{background:var(--light);border-radius:6px;padding:4px 10px;font-size:13px}
-.chip small{display:block;color:var(--grey);font-size:11px}
-.chip b{font-size:15px}.chip.bad b{color:var(--red)}
-.total{margin:8px 0 0;font-weight:600;color:var(--navy)}
-.cat{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px 16px;border:1px solid var(--line);border-radius:10px;padding:16px}
-.drop{border:2px dashed #b6c0d0;border-radius:10px;padding:26px;text-align:center;background:var(--light);margin-bottom:14px}
-table.list{border-collapse:collapse;width:100%;margin:10px 0}
+body{margin:0;font:15px/1.45 -apple-system,"Segoe UI",Roboto,Calibri,sans-serif;color:var(--ink);background:#E6EAF1}
+button{font:inherit}
+/* ---------- top bar */
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:9px 18px;background:#fff;border-bottom:1px solid var(--line)}
+.brand{font-weight:700;color:var(--navy);font-size:17px}
+.chip{background:var(--light);border-radius:14px;padding:3px 12px;font-size:13px;color:var(--navy);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topbar .sp{flex:1}
+.msg{color:var(--grey);font-size:12px}
+.btn{padding:7px 13px;border-radius:6px;border:1px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer}
+.btn:hover{background:var(--light)}
+.btn.pri{background:var(--navy);color:#fff}.btn.pri:hover{background:#17304f}
+.btn.link{border:0;color:var(--grey);padding:7px 6px}
+.btn.danger{border-color:var(--red);color:var(--red)}
+.btn:disabled{opacity:.45;cursor:default}
+.hide{display:none!important}
+/* ---------- layout */
+.layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:18px;padding:18px;max-width:1760px;margin:0 auto}
+.norail .layout{grid-template-columns:minmax(0,1fr)}
+.norail .rail{display:none}
+.rail{position:sticky;top:62px;align-self:start;max-height:calc(100vh - 78px);overflow:auto;padding-right:4px}
+.thumb{display:flex;align-items:center;gap:10px;padding:9px 10px;margin:0 0 8px;border-radius:9px;background:#fff;border:2px solid transparent;cursor:pointer;box-shadow:0 1px 3px rgba(20,35,60,.1)}
+.thumb:hover{border-color:#c5d3e6}
+.thumb.on{border-color:var(--teal)}
+.thumb .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--light);color:var(--navy);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.thumb.done .n{background:var(--teal);color:#fff}
+.thumb .l{font-size:13px;line-height:1.25;color:var(--navy);font-weight:600}
+.thumb .l small{display:block;color:var(--grey);font-weight:400}
+/* ---------- the slide */
+.stagewrap{min-width:0}
+.slide{position:relative;background:#fff;border-radius:10px;box-shadow:0 8px 28px rgba(20,35,60,.14);aspect-ratio:16/9;padding:36px 40px 26px;display:flex;flex-direction:column}
+.slide::before{content:"";position:absolute;left:0;right:0;top:0;height:9px;background:var(--navy);border-radius:10px 10px 0 0}
+.slide.dark{background:var(--navy);color:#fff}.slide.dark::before{background:var(--teal)}
+.kicker{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--teal)}
+.stitle{margin:2px 0 6px;font-size:29px;line-height:1.15;color:var(--navy)}
+.ask{margin:0 0 2px;font-weight:600;font-size:15px}
+.tip{margin:0 0 12px;color:var(--grey);font-size:13px}
+.kpis{display:flex;gap:12px;margin:0 0 14px}
+.kpi{flex:1;background:var(--light);border-radius:8px;padding:8px 14px}
+.kpi b{display:block;font-size:22px;color:var(--navy);line-height:1.2}
+.kpi small{color:var(--grey);font-size:12px}
+.below{display:flex;align-items:center;gap:14px;margin-top:10px}
+.foot{margin-top:auto;padding-top:12px;font-size:11px;color:var(--grey);display:flex;justify-content:space-between}
+/* ---------- tables */
+.tscroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table.t{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;font-size:13px}
+.t th{background:var(--navy);color:#fff;font-weight:600;padding:9px 8px;text-align:left;vertical-align:bottom;font-size:12px;line-height:1.25}
+.t td{border-bottom:1px solid var(--line);border-right:1px solid #eceff4;padding:0;vertical-align:top;background:var(--yellow)}
+.t td.calc{background:#EEF0F4;padding:8px;font-weight:600;color:#222}
+.t td.calc.bad{color:var(--red)}
+.t td.num{background:#fff;color:var(--grey);text-align:center;padding-top:8px;font-size:12px}
+.t td.del{background:#fff;text-align:center}
+.t td.del button{border:0;background:none;color:#b3b9c6;font-size:17px;cursor:pointer;padding:4px 8px}
+.t tr:hover td.del button{color:var(--red)}
+.t td.sticky,.t th.sticky{position:sticky;left:34px;z-index:2}
+.t td.num,.t th.num{position:sticky;left:0;z-index:3}
+.t th.num,.t th.sticky{z-index:4}
+.t input,.t select,.t textarea{display:block;width:100%;border:0;background:transparent;border-radius:0;padding:8px;font:inherit;color:var(--ink);resize:none}
+.t textarea{overflow:hidden;min-height:34px}
+.t td:focus-within{outline:2px solid var(--teal);outline-offset:-2px;background:#fff;z-index:5}
+.t tfoot td{background:var(--light);font-weight:700;padding:8px;color:var(--navy);border-right:0}
+.sfx{position:relative}.sfx input{padding-right:22px}.sfx span{position:absolute;right:8px;top:8px;color:var(--grey)}
+/* ---------- title / numbers / finish slides */
+.titlebox{margin:auto 0}
+.big{font-size:56px;font-weight:700;line-height:1.05}
+.sub{font-size:24px;color:#BFD7EA;margin:6px 0 30px}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:760px}
+.tgrid label{display:block;font-size:13px;color:#BFD7EA;margin-bottom:4px}
+.tgrid input{width:100%;padding:12px 14px;font-size:20px;border-radius:8px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff}
+.tgrid input:focus{outline:none;border-color:#fff;background:rgba(255,255,255,.18)}
+.tgrid input::placeholder{color:rgba(255,255,255,.45)}
+.hw{color:#BFD7EA;margin-top:24px;font-size:14px;max-width:640px}
+.lab{font-weight:700;color:var(--teal);margin:18px 0 6px;font-size:15px}
+.mrow{display:flex;gap:10px;align-items:center;margin:0 0 6px}
+.mrow span{width:26px;height:26px;border-radius:50%;background:var(--light);color:var(--navy);font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.mrow input,.supp{width:100%;padding:9px 11px;font:inherit;font-size:16px;border:1px solid #c3cad6;border-radius:6px;background:var(--yellow)}
+.supp{min-height:74px;resize:vertical}
+.fin{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:26px;margin-top:6px}
+table.list{border-collapse:collapse;width:100%}
 table.list th,table.list td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;font-size:14px}
 table.list th{background:var(--navy);color:#fff}
-.msg{color:var(--grey);font-size:13px}
-.ok{color:var(--teal)}
-.hide{display:none}
-@media(max-width:700px){.f.wide{grid-column:auto}}
+.ok{color:var(--teal);font-weight:700}
+.todo{color:#b26b00;font-weight:600}
+.actions{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.coord{margin-top:20px;border-top:2px dashed var(--line);padding-top:14px}
+.coord h3{margin:0 0 4px;color:var(--navy);font-size:16px}
+.coord .hint{color:var(--grey);font-size:13px;margin:0 0 8px}
+/* ---------- pager */
+.pager{display:flex;justify-content:center;align-items:center;gap:16px;margin:14px 0 0}
+.pager .pos{color:var(--grey);font-size:14px;min-width:70px;text-align:center}
+@media(max-width:1500px){.layout{padding:14px 14px}.slide{padding:32px 28px 22px}}
+@media(max-width:1000px){.layout{grid-template-columns:minmax(0,1fr)}.rail{display:none}.slide{padding:30px 20px 20px}.stitle{font-size:23px}.fin{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<header class="top">
-  <h1>2027 Category Plan</h1>
-  <p>Answer the six planning questions - the calculations and the presentation are done for you.</p>
-</header>
-<div class="tabs">
-  <button class="tab on" data-tab="mine">My plan</button>
-  <button class="tab" data-tab="combine">Combine plans &amp; build deck</button>
-</div>
-
-<div id="tab-mine">
-  <div class="bar">
-    <span class="msg" id="saved">Answers save automatically in this browser.</span>
+<div id="app">
+  <div class="topbar">
+    <button class="btn" id="btnRail" title="Show / hide slide list">☰ Slides</button>
+    <span class="brand">2027 Plan</span>
+    <span class="chip" id="catChip">New category</span>
     <span class="sp"></span>
+    <span class="msg" id="saved">Auto-saves in this browser</span>
     <button class="btn" id="btnLoad">Load answers…</button>
-    <button class="btn pri" id="btnSave">1. Download my answers</button>
     <button class="btn" id="btnDeck">Preview my deck</button>
-    <button class="btn link" id="btnReset">Clear all</button>
+    <button class="btn pri" id="btnSave">Download my answers</button>
     <input type="file" id="fileLoad" accept=".json" class="hide">
   </div>
-  <main>
-    <p class="hint">Yellow boxes are for you. Grey figures calculate themselves. When you are done, click
-      <b>Download my answers</b> and send the file to the planning coordinator - that is all that is needed.
-      "Preview my deck" shows what your slides will look like.</p>
-    <div class="nav" id="nav"></div>
-    <section class="sec" id="s-category">
-      <h2>Your category</h2>
-      <div class="cat" id="catBox"></div>
-    </section>
-    <div id="sections"></div>
-  </main>
-</div>
-
-<div id="tab-combine" class="hide">
-  <main>
-    <h2 style="color:var(--navy)">Combine plans &amp; build the deck</h2>
-    <p class="hint">For the coordinator. Add the answer files (.json) returned by each category manager, then build one
-      presentation with a company roll-up and a section for every category.</p>
-    <div class="drop">
-      <p><b>Choose the returned files</b></p>
-      <input type="file" id="fileCombine" accept=".json" multiple>
+  <div class="layout">
+    <nav class="rail" id="rail"></nav>
+    <div class="stagewrap">
+      <div class="slide" id="slide"></div>
+      <div class="pager">
+        <button class="btn" id="prev">‹ Back</button>
+        <span class="pos" id="pos"></span>
+        <button class="btn pri" id="next">Next ›</button>
+      </div>
     </div>
-    <div id="combineList"></div>
-    <p>
-      <button class="btn pri" id="btnCombine" disabled>Build combined deck</button>
-      <button class="btn" id="btnAddMine">Add the plan open in this browser</button>
-    </p>
-    <p class="msg" id="combineMsg"></p>
-  </main>
+  </div>
 </div>
 
 <script>__PPTX_LIB__</script>
 <script>
 const SPEC = __SPEC_JSON__;
-const MAX_ROWS = 20, STORE = "plan2027_v1";
-const $ = s => document.querySelector(s);
-
 /* ---------------------------------------------------------------- helpers */
 const nz = v => (v === "" || v == null || isNaN(+v)) ? null : +v;
 const txt = v => (v == null ? "" : String(v).trim());
@@ -167,125 +182,247 @@ function derive(key, r) {
 const liveRows = (plan, sh) => (plan.tables[sh.key] || []).filter(r => txt(r[sh.cols[0].key])).map(r => derive(sh.key, r));
 
 /* ---------------------------------------------------------------- state */
-const blankPlan = () => ({version: 1, category: {}, tables: Object.fromEntries(SPEC.sheets.map(s => [s.key, [{}]]))});
-let plan = blankPlan();
-try { const s = JSON.parse(localStorage.getItem(STORE) || "null"); if (s && s.tables) plan = s; } catch (e) {}
-SPEC.sheets.forEach(s => { if (!plan.tables[s.key] || !plan.tables[s.key].length) plan.tables[s.key] = [{}]; });
-let saveTimer;
-function persist() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try { localStorage.setItem(STORE, JSON.stringify(plan)); $("#saved").textContent = "Saved in this browser at " + new Date().toLocaleTimeString(); }
-    catch (e) { $("#saved").textContent = "Could not save in this browser - use Download my answers."; }
-  }, 300);
+const MAX_ROWS = 20, MIN_ROWS = 3, STORE = "plan2027_v1";
+const $ = s => document.querySelector(s);
+const NUMF = ["pct", "usd", "usd2", "num"];
+const blankPlan = () => ({version: 1, category: {}, tables: Object.fromEntries(SPEC.sheets.map(s => [s.key, []]))});
+function pad(p) {
+  SPEC.sheets.forEach(s => { p.tables[s.key] = p.tables[s.key] || []; while (p.tables[s.key].length < MIN_ROWS) p.tables[s.key].push({}); });
+  return p;
 }
+let plan = blankPlan();
+try { const s = JSON.parse(localStorage.getItem(STORE) || "null"); if (s && s.tables && s.category) plan = s; } catch (e) {}
+pad(plan);
+let saveTimer = null;
+function saveNow() {
+  clearTimeout(saveTimer); saveTimer = null;
+  try { localStorage.setItem(STORE, JSON.stringify(plan)); $("#saved").textContent = "Saved " + new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}); }
+  catch (e) { $("#saved").textContent = "Could not auto-save - use Download my answers"; }
+}
+function persist() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300); }
+addEventListener("pagehide", () => { if (saveTimer) saveNow(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && saveTimer) saveNow(); });
 
-/* ---------------------------------------------------------------- form building */
+/* ---------------------------------------------------------------- dom helpers */
 function h(tag, attrs, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
-    if (k === "class") e.className = v; else if (k.startsWith("on")) e[k] = v; else if (v !== false && v != null) e.setAttribute(k, v);
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e[k] = v; else e.setAttribute(k, v === true ? "" : v);
   }
-  kids.flat().forEach(c => e.append(c instanceof Node ? c : document.createTextNode(c)));
+  kids.flat().forEach(c => { if (c == null || c === false) return; e.append(c instanceof Node ? c : document.createTextNode(c)); });
   return e;
 }
-function inputFor(col, obj, onchange) {
+const autosize = t => { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; };
+function inputFor(col, obj, onchange, attrs = {}) {
   const val = obj[col.key];
   let inp;
   if (col.options) {
-    inp = h("select", {}, h("option", {value: ""}, "Select…"), col.options.map(o => h("option", {value: o}, o)));
+    inp = h("select", attrs, h("option", {value: ""}, ""), col.options.map(o => h("option", {value: o}, o)));
     inp.value = val || "";
   } else if (col.fmt === "date") {
-    inp = h("input", {type: "date"}); inp.value = val || "";
-  } else if (["pct", "usd", "usd2", "num"].includes(col.fmt)) {
-    inp = h("input", {type: "number", step: col.fmt === "pct" ? "0.1" : col.fmt === "usd2" ? "0.01" : "any", inputmode: "decimal"});
+    inp = h("input", {...attrs, type: "date"}); inp.value = val || "";
+  } else if (NUMF.includes(col.fmt)) {
+    inp = h("input", {...attrs, type: "number", step: col.fmt === "pct" ? "0.1" : col.fmt === "usd2" ? "0.01" : "any", inputmode: "decimal"});
     inp.value = val == null || val === "" ? "" : (col.fmt === "pct" ? +(val * 100).toFixed(4) : val);
   } else if (col.wide) {
-    inp = h("textarea", {rows: 2}); inp.value = val || "";
-  } else { inp = h("input", {type: "text"}); inp.value = val || ""; }
+    inp = h("textarea", {...attrs, rows: 1}); inp.value = val || "";
+  } else { inp = h("input", {...attrs, type: "text"}); inp.value = val || ""; }
   inp.addEventListener("input", () => {
     let v = inp.value;
-    if (["pct", "usd", "usd2", "num"].includes(col.fmt)) v = v === "" ? "" : (col.fmt === "pct" ? +v / 100 : +v);
-    obj[col.key] = v; onchange();
+    if (NUMF.includes(col.fmt)) v = v === "" ? "" : (col.fmt === "pct" ? +v / 100 : +v);
+    obj[col.key] = v;
+    if (inp.tagName === "TEXTAREA") autosize(inp);
+    onchange();
   });
-  if (col.fmt === "pct") return h("div", {class: "sfx"}, inp, h("span", {}, "%"));
-  return inp;
+  return col.fmt === "pct" ? h("div", {class: "sfx"}, inp, h("span", {}, "%")) : inp;
 }
-function field(col, obj, onchange, first) {
-  const cls = "f" + (col.wide ? " full" : first ? " wide" : "");
-  return h("div", {class: cls}, h("label", {}, col.header), inputFor(col, obj, onchange));
+function toISO(s) {
+  s = s.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  let m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+  if (m) { let [, a, b, y] = m; a = +a; b = +b; y = y.length === 2 ? "20" + y : y;
+    const [mo, d] = a > 12 ? [b, a] : [a, b];     // month/day unless the first number can only be a day
+    return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`; }
+  const d = new Date(s);
+  return isNaN(d) ? "" : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
-
-function renderSection(sh) {
-  const box = h("section", {class: "sec", id: "s-" + sh.key});
-  const cards = h("div"), total = h("p", {class: "total"});
-  const inputs = sh.cols.filter(c => c.kind === "in"), calcs = sh.cols.filter(c => c.kind === "calc");
-
-  function refresh() {
-    plan.tables[sh.key].forEach((row, i) => {
-      const d = derive(sh.key, row), card = cards.children[i];
-      calcs.forEach(c => {
-        const chip = card.querySelector(`[data-k="${c.key}"]`); chip.querySelector("b").textContent = fmtVal(c.fmt, d[c.key]);
-      });
-      const bad = (sh.key === "jan" && nz(d.gp_after) != null && nz(d.gp_before) != null && d.gp_after < d.gp_before - 1e-9) ||
-                  (sh.key === "gp" && nz(d.gp_now) != null && nz(row.gp_tgt) != null && d.gp_now < row.gp_tgt);
-      const k = sh.key === "jan" ? "gp_after" : sh.key === "gp" ? "gp_now" : null;
-      if (k) card.querySelector(`[data-k="${k}"]`).classList.toggle("bad", !!bad);
-    });
-    const rows = liveRows(plan, sh);
-    total.textContent = totalLine(sh.key, rows);
-    const badge = document.querySelector(`#nav [data-k="${sh.key}"]`);
-    if (badge) { badge.querySelector("b").textContent = rows.length; badge.classList.toggle("done", rows.length > 0); }
-    persist();
+function coerce(col, s) {   // text pasted from Excel -> the value stored for this column
+  s = (s || "").trim(); if (!s) return "";
+  if (col.options) { const l = s.toLowerCase(); return col.options.find(o => o.toLowerCase() === l) || col.options.find(o => o.toLowerCase().startsWith(l)) || ""; }
+  if (col.fmt === "date") return toISO(s);
+  if (NUMF.includes(col.fmt)) {
+    const n = parseFloat(s.replace(/[$,%\s]/g, "")); if (isNaN(n)) return "";
+    return col.fmt === "pct" ? ((s.includes("%") || Math.abs(n) > 1.5) ? n / 100 : n) : n;
   }
+  return s;
+}
+const minw = c => c.options ? Math.min(165, Math.max(90, Math.max(...c.options.map(o => o.length)) * 6.4 + 26))
+  : c.fmt === "date" ? 110 : c.fmt === "pct" ? 76 : (c.fmt === "usd" || c.fmt === "usd2") ? 86 : (c.fmt === "num" || c.fmt === "num1") ? 82
+  : c.wide ? 175 : c.first ? 165 : 100;
+const TOTALS = {react: ["prior_sales", "potential"], pen: ["add_cust", "add_rev"], stock: ["outs", "annual"], gp: [], out: ["value"], jan: []};
+
+/* ---------------------------------------------------------------- slides */
+const SLIDES = [
+  {id: "title", label: "Title"},
+  {id: "cat", label: "Your numbers"},
+  ...SPEC.sheets.map(s => ({id: s.key, label: s.tab.replace(/^\d /, ""), sheet: s})),
+  {id: "finish", label: "Review & send"},
+];
+let cur = 0, current = {};
+const rowsOf = sh => liveRows(plan, sh);
+function isDone(i) {
+  const s = SLIDES[i];
+  if (s.id === "title") return !!(txt(plan.category.category) && txt(plan.category.manager));
+  if (s.id === "cat") return nz(plan.category.sales26) != null && nz(plan.category.sales27) != null && !!txt(plan.category.msg1);
+  if (s.sheet) return rowsOf(s.sheet).length > 0;
+  if (s.id === "finish") return SLIDES.slice(0, -1).every((_, k) => isDone(k));
+}
+function renderRail() {
+  $("#rail").replaceChildren(...SLIDES.map((s, i) => h("div", {class: "thumb" + (i === cur ? " on" : "") + (isDone(i) ? " done" : ""), onclick: () => go(i)},
+    h("span", {class: "n"}, isDone(i) ? "✓" : String(i + 1)),
+    h("span", {class: "l"}, s.label, s.sheet ? h("small", {}, plural(rowsOf(s.sheet).length, "entry", "entries")) : ""))));
+  $("#catChip").textContent = txt(plan.category.category) || "New category";
+}
+function onEdit() { persist(); if (current.refresh) current.refresh(); renderRail(); }
+
+function go(i) {
+  cur = Math.max(0, Math.min(SLIDES.length - 1, i));
+  const s = SLIDES[cur], el = $("#slide");
+  el.className = "slide" + (s.id === "title" ? " dark" : "");
+  current = {};
+  el.replaceChildren(...(s.id === "title" ? titleSlide() : s.id === "cat" ? catSlide() : s.id === "finish" ? finishSlide() : sheetSlide(s.sheet)));
+  el.append(h("div", {class: "foot"}, h("span", {}, "2027 Planning"), h("span", {}, `${cur + 1} / ${SLIDES.length}`)));
+  if (current.refresh) current.refresh();
+  el.querySelectorAll("textarea").forEach(autosize);
+  $("#pos").textContent = `${cur + 1} / ${SLIDES.length}`;
+  $("#prev").disabled = cur === 0; $("#next").disabled = cur === SLIDES.length - 1;
+  renderRail();
+  window.scrollTo({top: 0});
+}
+
+function titleSlide() {
+  const f = (label, key, ph) => h("div", {}, h("label", {}, label),
+    inputFor({key, fmt: ""}, plan.category, () => { persist(); renderRail(); }, {placeholder: ph}));
+  return [h("div", {class: "titlebox"},
+    h("div", {class: "big"}, "2027 Planning"), h("div", {class: "sub"}, "Category plan"),
+    h("div", {class: "tgrid"}, f("Category", "category", "e.g. Dairy"), f("Category manager", "manager", "Your name")),
+    h("p", {class: "hw"}, "Each slide is one of the planning questions. Type straight into the table, add rows as you need them, " +
+      "and press Next. Your answers save automatically. On the last slide, download your answers and send them back."))];
+}
+
+function catSlide() {
+  const kick = h("div", {class: "kicker"}, "Your numbers"), title = h("h2", {class: "stitle"});
+  const cols = [{key: "sales26", header: "2026 net sales ($)", fmt: "usd"}, {key: "gp26", header: "2026 GP %", fmt: "pct"},
+                {key: "sales27", header: "2027 sales target ($)", fmt: "usd"}, {key: "gp27", header: "2027 GP % target", fmt: "pct"}];
+  const growth = h("td", {class: "calc"});
+  const tr = h("tr", {}, cols.map(c => h("td", {}, inputFor(c, plan.category, onEdit))), growth);
+  const table = h("table", {class: "t"}, h("thead", {}, h("tr", {}, [...cols.map(c => c.header), "2027 growth (auto)"].map(x => h("th", {}, x)))), h("tbody", {}, tr));
+  const msgs = [1, 2, 3].map(n => h("div", {class: "mrow"}, h("span", {}, String(n)),
+    inputFor({key: "msg" + n, fmt: ""}, plan.category, onEdit, {placeholder: n === 1 ? "The most important thing about your 2027 plan" : "One sentence"})));
+  const supp = h("textarea", {class: "supp", placeholder: "Budget, stock, sales help, systems, supplier support…"});
+  supp.value = plan.category.support || "";
+  supp.oninput = () => { plan.category.support = supp.value; autosize(supp); onEdit(); };
+  current.refresh = () => {
+    const a = nz(plan.category.sales26), b = nz(plan.category.sales27), g = a && b != null ? b / a - 1 : null;
+    growth.textContent = g == null ? "" : pc(g);
+    title.textContent = a != null && b != null ? `${txt(plan.category.category) || "Category"}: ${money(a)} → ${money(b)} in 2027 (${pc(g)})` : "Your 2027 headline numbers";
+  };
+  return [kick, title, h("p", {class: "tip"}, "Full-year estimates are fine. GP % = (price − cost) ÷ price."),
+    h("div", {class: "tscroll"}, table), h("div", {class: "lab"}, "Your three key messages"), ...msgs,
+    h("div", {class: "lab"}, "Support you need from the MD / other departments"), supp];
+}
+
+function sheetSlide(sh) {
+  const cfg = SECTION[sh.key], rows = plan.tables[sh.key];
+  const inCols = sh.cols.filter(c => c.kind === "in");
+  const idx = Object.fromEntries(inCols.map((c, i) => [c.key, i]));
+  const kicker = h("div", {class: "kicker"}, `Question ${sh.tab.replace(/^(\d) /, "$1 · ")}`), title = h("h2", {class: "stitle"});
+  const kp = h("div", {class: "kpis"}), wrap = h("div", {class: "tscroll"}), count = h("span", {class: "msg"});
+  const add = h("button", {class: "btn", type: "button", onclick: () => {
+    if (rows.length >= MAX_ROWS) return alert("Maximum " + MAX_ROWS + " rows per slide.");
+    rows.push({}); build(); focusCell(rows.length - 1, 0); refresh(); }}, "+ Add row");
+  let table;
+  const focusCell = (r, c) => { const e = wrap.querySelector(`[data-r="${r}"][data-c="${c}"]`); if (e) e.focus(); };
+
   function build() {
-    cards.replaceChildren();
-    plan.tables[sh.key].forEach((row, i) => {
-      const card = h("div", {class: "card"},
-        h("div", {class: "n"}, `#${i + 1}`, plan.tables[sh.key].length > 1 ? h("button", {type: "button", onclick: () => {
-          plan.tables[sh.key].splice(i, 1); build(); refresh(); }}, "Remove") : ""),
-        h("div", {class: "grid"}, inputs.map((c, j) => field(c, row, refresh, j === 0))),
-        calcs.length ? h("div", {class: "calc"}, calcs.map(c => h("div", {class: "chip", "data-k": c.key}, h("small", {}, c.header), h("b", {}, "-")))) : "");
-      cards.append(card);
+    const widths = sh.cols.map((c, j) => minw({...c, first: j === 0}));
+    table = h("table", {class: "t"});
+    table.style.minWidth = (68 + widths.reduce((a, b) => a + b, 0)) + "px";
+    table.append(h("colgroup", {}, h("col", {style: "width:34px"}), widths.map(w => h("col", {style: `width:${w}px`})), h("col", {style: "width:34px"})));
+    table.append(h("thead", {}, h("tr", {}, h("th", {class: "num"}, "#"),
+      sh.cols.map((c, j) => h("th", {class: j === 0 ? "sticky" : ""}, c.header)), h("th", {}, ""))));
+    const body = h("tbody");
+    rows.forEach((row, r) => {
+      const tr = h("tr", {}, h("td", {class: "num"}, String(r + 1)));
+      sh.cols.forEach((c, j) => {
+        const sticky = j === 0 ? " sticky" : "";
+        if (c.kind === "calc") tr.append(h("td", {class: "calc" + sticky, "data-r": r, "data-k": c.key}));
+        else tr.append(h("td", {class: sticky.trim()}, inputFor(c, row, onEdit, {"data-r": r, "data-c": idx[c.key]})));
+      });
+      tr.append(h("td", {class: "del"}, rows.length > 1 ? h("button", {type: "button", title: "Remove this row", onclick: () => {
+        rows.splice(r, 1); build(); refresh(); persist(); renderRail(); }}, "×") : ""));
+      body.append(tr);
     });
-    refresh();
+    table.append(body);
+    const tot = TOTALS[sh.key];
+    if (tot.length) table.append(h("tfoot", {}, h("tr", {}, h("td", {class: "num"}, ""),
+      sh.cols.map((c, j) => h("td", {class: j === 0 ? "sticky" : "", "data-sum": tot.includes(c.key) ? c.key : null}, j === 0 ? "Total" : "")), h("td", {}, ""))));
+    wrap.replaceChildren(table);
+    wrap.querySelectorAll("textarea").forEach(autosize);
+
+    table.addEventListener("keydown", e => {
+      const t = e.target; if (t.dataset.r == null || t.dataset.c == null) return;
+      if (e.key === "Enter" && !e.shiftKey && t.tagName !== "SELECT") {
+        e.preventDefault(); const r = +t.dataset.r, c = +t.dataset.c;
+        if (r + 1 < rows.length) focusCell(r + 1, c);
+        else if (rows.length < MAX_ROWS) { rows.push({}); build(); refresh(); focusCell(r + 1, c); }
+      }
+    });
+    table.addEventListener("paste", e => {   // paste a block of cells straight from Excel
+      const t = e.target; if (t.dataset.r == null || t.dataset.c == null) return;
+      const data = (e.clipboardData || window.clipboardData).getData("text").replace(/\r/g, "").replace(/\n+$/, "");
+      if (!/[\t\n]/.test(data)) return;
+      e.preventDefault();
+      const r0 = +t.dataset.r, c0 = +t.dataset.c;
+      data.split("\n").map(l => l.split("\t")).forEach((cells, i) => {
+        const r = r0 + i; if (r >= MAX_ROWS) return;
+        while (rows.length <= r) rows.push({});
+        cells.forEach((s, j) => { const col = inCols[c0 + j]; if (col) rows[r][col.key] = coerce(col, s); });
+      });
+      build(); refresh(); persist(); renderRail();
+    });
   }
-  box.append(h("h2", {}, sh.title), h("p", {class: "q"}, sh.question), h("p", {class: "hint"}, sh.hint), cards, total,
-    h("button", {type: "button", class: "btn", onclick: () => {
-      if (plan.tables[sh.key].length >= MAX_ROWS) return alert("Maximum " + MAX_ROWS + " rows.");
-      plan.tables[sh.key].push({}); build(); cards.lastChild.querySelector("input,select,textarea").focus(); }}, "+ Add another"));
+  function refresh() {
+    const live = rowsOf(sh);
+    title.textContent = live.length ? cfg.title(live) : sh.title.replace(/^\d\.\s*/, "");
+    kp.replaceChildren(...(live.length ? cfg.kpis(live) : []).map(([label, v]) => h("div", {class: "kpi"}, h("b", {}, String(v)), h("small", {}, label))));
+    table.querySelectorAll("td.calc").forEach(td => {
+      const d = derive(sh.key, rows[+td.dataset.r]), c = sh.cols.find(x => x.key === td.dataset.k), v = d[c.key];
+      td.textContent = nz(v) == null ? "" : fmtVal(c.fmt, v);
+      const bad = (sh.key === "jan" && c.key === "gp_after" && nz(d.gp_after) != null && nz(d.gp_before) != null && d.gp_after < d.gp_before - 1e-9) ||
+                  (sh.key === "gp" && c.key === "gp_now" && nz(d.gp_now) != null && nz(rows[+td.dataset.r].gp_tgt) != null && d.gp_now < rows[+td.dataset.r].gp_tgt);
+      td.classList.toggle("bad", !!bad);
+    });
+    table.querySelectorAll("td[data-sum]").forEach(td => {
+      const c = sh.cols.find(x => x.key === td.dataset.sum); td.textContent = live.length ? fmtVal(c.fmt, ssum(live, c.key)) : "";
+    });
+    count.textContent = `${rows.length} of ${MAX_ROWS} rows`;
+  }
   build();
-  return box;
-}
-function totalLine(key, rows) {
-  if (!rows.length) return "No entries yet.";
-  return {
-    react: () => `${plural(rows.length, "customer")} · potential ${money(ssum(rows, "potential"))}`,
-    pen: () => `${plural(rows.length, "product")} · add ${n0(ssum(rows, "add_cust"))} customers · ${money(ssum(rows, "add_rev"))} incremental revenue`,
-    stock: () => `${plural(rows.length, "product")} · ${n0(ssum(rows, "annual"))} units to buy in 2027`,
-    gp: () => `${plural(rows.length, "item")} · ${rows.filter(r => nz(r.gp_now) != null && nz(r.gp_tgt) != null && r.gp_now < r.gp_tgt).length} below target GP%`,
-    out: () => `${plural(rows.length, "product")} · ${money(ssum(rows, "value"))} of stock to release`,
-    jan: () => `${plural(rows.length, "increase")} · ${rows.filter(r => nz(r.gp_after) != null && nz(r.gp_before) != null && r.gp_after < r.gp_before - 1e-9).length} with lower GP%`,
-  }[key]();
+  current.refresh = refresh;
+  return [kicker, title, h("p", {class: "ask"}, sh.question),
+    h("p", {class: "tip"}, sh.hint + " Tip: you can paste a block of cells straight from Excel - click the first cell and press Ctrl+V."),
+    kp, wrap, h("div", {class: "below"}, add, count)];
 }
 
-function renderAll() {
-  const catBox = $("#catBox"); catBox.replaceChildren();
-  const catCols = SPEC.category.map(f => ({key: f.key, header: f.label, fmt: f.fmt, wide: ["msg1","msg2","msg3","support"].includes(f.key)}));
-  catCols.forEach(c => catBox.append(h("div", {class: "f" + (c.wide ? " full" : "")}, h("label", {}, c.header), inputFor(c, plan.category, persist))));
-  const nav = $("#nav"); nav.replaceChildren(h("a", {href: "#s-category"}, "Category"));
-  SPEC.sheets.forEach(s => nav.append(h("a", {href: "#s-" + s.key, "data-k": s.key}, s.tab.replace(/^\d /, ""), h("b", {}, "0"))));
-  const wrap = $("#sections"); wrap.replaceChildren();
-  SPEC.sheets.forEach(s => wrap.append(renderSection(s)));
-}
-
-/* ---------------------------------------------------------------- files */
+/* ---------------------------------------------------------------- files / combine */
 function download(name, text, type) {
   const a = h("a", {href: URL.createObjectURL(new Blob([text], {type: type || "application/json"})), download: name});
   document.body.append(a); a.click(); a.remove();
 }
 const safe = s => (txt(s) || "Category").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
-function cleanPlan(p) {   // drop blank rows before saving/sending
+function cleanPlan(p) {   // drop blank rows before saving / sending
   const out = {version: 1, saved: new Date().toISOString(), category: p.category, tables: {}};
   SPEC.sheets.forEach(s => out.tables[s.key] = (p.tables[s.key] || []).filter(r => txt(r[s.cols[0].key])));
   return out;
@@ -294,46 +431,66 @@ function readJson(file) {
   return file.text().then(t => { const p = JSON.parse(t); if (!p.tables || !p.category) throw new Error("not a plan file");
     SPEC.sheets.forEach(s => { p.tables[s.key] = p.tables[s.key] || []; }); return p; });
 }
-$("#btnSave").onclick = () => {
-  if (!txt(plan.category.category)) { alert("Please enter your category name first."); return; }
-  download(`Category_${safe(plan.category.category)}_2027.json`, JSON.stringify(cleanPlan(plan), null, 1));
-};
+function needName() { if (txt(plan.category.category)) return false; alert("Please enter your category name on the first slide."); go(0); return true; }
+$("#btnSave").onclick = () => { if (!needName()) download(`Category_${safe(plan.category.category)}_2027.json`, JSON.stringify(cleanPlan(plan), null, 1)); };
+$("#btnDeck").onclick = () => buildDeck([cleanPlan(plan)], `Preview_${safe(plan.category.category)}_2027.pptx`);
 $("#btnLoad").onclick = () => $("#fileLoad").click();
 $("#fileLoad").onchange = async e => {
-  try { const p = await readJson(e.target.files[0]); SPEC.sheets.forEach(s => { if (!p.tables[s.key].length) p.tables[s.key] = [{}]; });
-    plan = p; renderAll(); persist(); } catch (err) { alert("Could not read that file: " + err.message); }
+  try { plan = pad(await readJson(e.target.files[0])); go(cur); persist(); } catch (err) { alert("Could not read that file: " + err.message); }
   e.target.value = "";
 };
-$("#btnReset").onclick = () => { if (confirm("Clear everything you have entered?")) { plan = blankPlan(); renderAll(); persist(); } };
-$("#btnDeck").onclick = () => buildDeck([cleanPlan(plan)], `Preview_${safe(plan.category.category)}_2027.pptx`);
 
-/* ---------------------------------------------------------------- tabs / combine */
-document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
-  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === t));
-  $("#tab-mine").classList.toggle("hide", t.dataset.tab !== "mine");
-  $("#tab-combine").classList.toggle("hide", t.dataset.tab !== "combine");
-});
 let combined = [];
-function renderCombine() {
-  const box = $("#combineList"); box.replaceChildren();
-  if (combined.length) {
-    const tb = h("table", {class: "list"}, h("thead", {}, h("tr", {}, ["Category", "Manager", ...SPEC.sheets.map(s => s.tab.replace(/^\d /, "")), ""].map(x => h("th", {}, x)))));
-    const body = h("tbody");
-    combined.forEach((p, i) => body.append(h("tr", {}, h("td", {}, txt(p.category.category) || "(no name)"), h("td", {}, txt(p.category.manager)),
-      SPEC.sheets.map(s => h("td", {class: liveRows(p, s).length ? "ok" : ""}, String(liveRows(p, s).length))),
-      h("td", {}, h("button", {class: "btn link", onclick: () => { combined.splice(i, 1); renderCombine(); }}, "Remove"),
-        h("button", {class: "btn link", onclick: () => buildDeck([cleanPlan(p)], `Deck_${safe(p.category.category)}_2027.pptx`)}, "Deck for this category")))));
-    tb.append(body); box.append(tb);
-  }
-  $("#btnCombine").disabled = !combined.length;
-  $("#combineMsg").textContent = combined.length ? "A 0 means that manager has not answered that question - the slide will say so." : "";
+function combinePanel() {
+  const box = h("div"), list = h("div"), btn = h("button", {class: "btn pri", disabled: true}, "Build combined deck");
+  const inp = h("input", {type: "file", accept: ".json", multiple: true});
+  const paint = () => {
+    list.replaceChildren();
+    if (combined.length) {
+      const body = h("tbody");
+      combined.forEach((p, i) => body.append(h("tr", {}, h("td", {}, txt(p.category.category) || "(no name)"), h("td", {}, txt(p.category.manager)),
+        SPEC.sheets.map(s => { const n = liveRows(p, s).length; return h("td", {class: n ? "ok" : "todo"}, String(n)); }),
+        h("td", {}, h("button", {class: "btn link", onclick: () => { combined.splice(i, 1); paint(); }}, "Remove"),
+          h("button", {class: "btn link", onclick: () => buildDeck([cleanPlan(p)], `Deck_${safe(p.category.category)}_2027.pptx`)}, "Deck")))));
+      list.append(h("table", {class: "list"}, h("thead", {}, h("tr", {}, ["Category", "Manager", ...SPEC.sheets.map(s => s.tab.replace(/^\d /, "")), ""].map(x => h("th", {}, x)))), body),
+        h("p", {class: "msg"}, "An orange 0 means that question has not been answered - its slide will say so."));
+    }
+    btn.disabled = !combined.length;
+  };
+  inp.onchange = async e => { for (const f of e.target.files) { try { combined.push(await readJson(f)); } catch (err) { alert(f.name + ": " + err.message); } } e.target.value = ""; paint(); };
+  btn.onclick = () => buildDeck(combined.map(cleanPlan), "2027_Plan.pptx");
+  box.append(h("div", {class: "coord"}, h("h3", {}, "Coordinator: combine everyone's plans"),
+    h("p", {class: "hint"}, "Add the answer files returned by each category manager, then build one deck with a company roll-up."),
+    inp, list, h("p", {}, btn, " ", h("button", {class: "btn", onclick: () => { combined.push(cleanPlan(plan)); paint(); }}, "Add the plan open here"))));
+  paint();
+  return box;
 }
-$("#fileCombine").onchange = async e => {
-  for (const f of e.target.files) { try { combined.push(await readJson(f)); } catch (err) { alert(f.name + ": " + err.message); } }
-  e.target.value = ""; renderCombine();
-};
-$("#btnAddMine").onclick = () => { combined.push(cleanPlan(plan)); renderCombine(); };
-$("#btnCombine").onclick = () => buildDeck(combined.map(cleanPlan), "2027_Plan.pptx");
+
+function finishSlide() {
+  const body = h("tbody");
+  SPEC.sheets.forEach((s, k) => { const n = rowsOf(s).length;
+    body.append(h("tr", {}, h("td", {}, s.title), h("td", {}, String(n)), h("td", {class: n ? "ok" : "todo"}, n ? "✓ Done" : "Not answered"),
+      h("td", {}, h("button", {class: "btn link", onclick: () => go(k + 2)}, "Go to slide")))); });
+  return [h("div", {class: "kicker"}, "Last step"), h("h2", {class: "stitle"}, "Review and send"),
+    h("div", {class: "fin"},
+      h("table", {class: "list"}, h("thead", {}, h("tr", {}, ["Question", "Entries", "Status", ""].map(x => h("th", {}, x)))), body),
+      h("div", {class: "actions"},
+        h("p", {class: "ask"}, "When every question is answered:"),
+        h("button", {class: "btn pri", onclick: () => $("#btnSave").click()}, "1. Download my answers"),
+        h("p", {class: "tip"}, "Send the downloaded file (Category_…_2027.json) to the planning coordinator."),
+        h("button", {class: "btn", onclick: () => $("#btnDeck").click()}, "Preview my slides as PowerPoint"),
+        h("button", {class: "btn link danger", onclick: () => { if (confirm("Clear everything you have entered?")) { plan = pad(blankPlan()); go(0); persist(); } }}, "Clear everything"))),
+    combinePanel()];
+}
+
+/* ---------------------------------------------------------------- wiring */
+$("#prev").onclick = () => go(cur - 1);
+$("#next").onclick = () => go(cur + 1);
+$("#btnRail").onclick = () => $("#app").classList.toggle("norail");
+document.addEventListener("keydown", e => {
+  if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); go(cur + 1); }
+  if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); go(cur - 1); }
+});
 
 /* ---------------------------------------------------------------- deck */
 const C = {navy: "1F3A5F", teal: "1B8A8F", light: "F2F4F8", grey: "666666", white: "FFFFFF", ink: "222222", line: "D9DEE7"};
@@ -467,10 +624,12 @@ async function buildDeck(plans, fileName) {
   await pptx.writeFile({fileName});
 }
 
-renderAll();
-renderCombine();
-window.__plan = () => plan;   // used by automated tests
-window.__setPlan = p => { plan = p; renderAll(); };
+
+if (innerWidth < 1500) $("#app").classList.add("norail");
+go(0);
+window.__plan = () => plan;
+window.__setPlan = p => { plan = pad(p); go(cur); };
+window.__go = go;
 window.__buildDeck = buildDeck;
 </script>
 </body>

@@ -26,7 +26,7 @@ def build(out=None):
         "sheets": [
             dict(key=s["key"], tab=s["tab"], title=s["title"], question=s["question"],
                  hint=s["hint"].replace("The sheet", "This page").replace("the sheet", "this page"),
-                 cols=[dict(key=c[0], header=c[1], kind=c[3], fmt=fmt_of(c[4]), options=c[6] or None,
+                 cols=[dict(key=c[0], header=c[1], kind=c[3], fmt=fmt_of(c[4]), options=c[6] or None, w=c[2],
                             wide=(c[3] == "in" and c[2] >= WIDE_MIN and i > 0 and not c[6]))
                        for i, c in enumerate(s["cols"])])
             for s in spec.SHEETS

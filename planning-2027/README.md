@@ -2,17 +2,21 @@
 
 ## Recommended: the HTML page
 **`Planning_2027.html`** - one self-contained file (works offline, no install, no server).
-Open it in Chrome / Edge / Safari.
+Open it in Chrome / Edge / Safari. It looks and feels like a slide deck: one slide per planning
+question, each with a table to fill in.
 
 **Category managers**
-1. Open the file, fill in the Category box and the six questions (yellow = type, grey = calculated).
-2. Click **Download my answers** - this saves `Category_<Name>_2027.json`. Send that file back.
-3. Optional: **Preview my deck** shows their own slides. Answers also auto-save in the browser.
+1. Slide 1: type the category and manager name. Slide 2: 2026 result, 2027 targets, three key messages.
+2. Slides 3-8: one question each. Type into the table (Tab / Enter move between cells), **+ Add row** for more,
+   or paste a block of cells straight from Excel. Grey cells and the slide headline calculate themselves.
+3. Last slide: check every question is answered, then **Download my answers** and send the
+   `Category_<Name>_2027.json` file back. **Preview my deck** shows their slides as PowerPoint.
+4. Answers also auto-save in the browser. `Alt + <- / ->` flips slides; the **Slides** button shows the slide list.
 
 **Coordinator**
-1. Open the file, go to the **Combine plans & build deck** tab.
-2. Choose all the returned `.json` files, check the counts (a 0 = unanswered question).
-3. Click **Build combined deck** -> `2027_Plan.pptx` (roll-up slide + a section per category).
+1. Open the file, go to the last slide ("Review & send"), scroll to *Coordinator: combine everyone's plans*.
+2. Choose all returned `.json` files, check the counts (an orange 0 = unanswered question).
+3. **Build combined deck** -> `2027_Plan.pptx` (roll-up slide + a section per category).
 
 ## Alternative: Excel
 `Category_Planning_2027_TEMPLATE.xlsx` (same six questions, one tab each) + `build_deck.py`:
