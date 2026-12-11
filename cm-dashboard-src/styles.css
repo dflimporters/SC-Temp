@@ -974,3 +974,8 @@ body.askon .mback{padding-right:min(430px,100vw)}
 .askthis{margin-top:8px}.askthis .lnk i{font-style:normal;color:#326BD3;margin-right:6px}
 @media print{.adf,.adp{display:none}}
 @media(max-width:640px){.adp{border-radius:0}body.askon .mback{padding-right:20px}}
+
+/* v87: Reps table shows the full month target, with a marker for where each rep should be by now */
+.xlb i{position:relative;overflow:visible}.xlb u{position:relative;z-index:0}
+.xlb i s{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#5E6E91;border-radius:2px;z-index:1}
+.xr1 .n small.by{display:block;font-size:11px;font-weight:600;color:var(--ink3)}
