@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027 Category Plan</title>
+<style>
+:root{--navy:#1F3A5F;--teal:#1B8A8F;--light:#F2F4F8;--line:#D9DEE7;--red:#C00000;--ink:#1d2433;--grey:#667085}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 -apple-system,"Segoe UI",Roboto,Calibri,sans-serif;color:var(--ink);background:#fff}
+header.top{background:var(--navy);color:#fff;padding:18px 28px}
+header.top h1{margin:0;font-size:22px}
+header.top p{margin:4px 0 0;color:#BFD7EA;font-size:14px}
+.bar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:10px 28px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bar .sp{flex:1}
+.tabs{display:flex;gap:4px;padding:0 28px;border-bottom:1px solid var(--line);background:var(--light)}
+.tab{padding:10px 16px;cursor:pointer;border:0;background:none;font:inherit;color:var(--grey);border-bottom:3px solid transparent}
+.tab.on{color:var(--navy);border-bottom-color:var(--teal);font-weight:600}
+button.btn{font:inherit;padding:8px 14px;border-radius:6px;border:1px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer}
+button.btn:hover{background:var(--light)}
+button.btn.pri{background:var(--navy);color:#fff}
+button.btn.pri:hover{background:#17304f}
+button.btn.link{border:0;color:var(--grey);padding:8px 6px}
+main{max-width:1180px;margin:0 auto;padding:22px 28px 80px}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 20px}
+.nav a{padding:6px 12px;border:1px solid var(--line);border-radius:20px;text-decoration:none;color:var(--navy);font-size:13px;background:#fff}
+.nav a b{display:inline-block;min-width:20px;text-align:center;margin-left:6px;border-radius:10px;background:var(--light);padding:0 6px}
+.nav a.done b{background:var(--teal);color:#fff}
+section.sec{margin:0 0 34px}
+section.sec h2{margin:0 0 4px;color:var(--navy);font-size:20px}
+.q{font-weight:600;margin:0 0 2px}
+.hint{color:var(--grey);margin:0 0 12px;font-size:14px}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0 0 12px;background:#fff;position:relative}
+.card .n{position:absolute;top:10px;right:14px;display:flex;gap:10px;align-items:center;color:var(--grey);font-size:12px}
+.card .n button{border:0;background:none;color:var(--red);cursor:pointer;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px}
+.f{display:flex;flex-direction:column;gap:3px}
+.f.wide{grid-column:span 2}.f.full{grid-column:1/-1}
+.f label{font-size:12px;color:var(--grey)}
+input,select,textarea{font:inherit;padding:7px 9px;border:1px solid #c3cad6;border-radius:6px;background:#FFFBEA;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--teal);outline-offset:-1px}
+textarea{resize:vertical;min-height:38px}
+.sfx{position:relative}.sfx input{padding-right:26px}.sfx span{position:absolute;right:9px;top:8px;color:var(--grey)}
+.calc{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
+.chip{background:var(--light);border-radius:6px;padding:4px 10px;font-size:13px}
+.chip small{display:block;color:var(--grey);font-size:11px}
+.chip b{font-size:15px}.chip.bad b{color:var(--red)}
+.total{margin:8px 0 0;font-weight:600;color:var(--navy)}
+.cat{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px 16px;border:1px solid var(--line);border-radius:10px;padding:16px}
+.drop{border:2px dashed #b6c0d0;border-radius:10px;padding:26px;text-align:center;background:var(--light);margin-bottom:14px}
+table.list{border-collapse:collapse;width:100%;margin:10px 0}
+table.list th,table.list td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;font-size:14px}
+table.list th{background:var(--navy);color:#fff}
+.msg{color:var(--grey);font-size:13px}
+.ok{color:var(--teal)}
+.hide{display:none}
+@media(max-width:700px){.f.wide{grid-column:auto}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>2027 Category Plan</h1>
+  <p>Answer the six planning questions - the calculations and the presentation are done for you.</p>
+</header>
+<div class="tabs">
+  <button class="tab on" data-tab="mine">My plan</button>
+  <button class="tab" data-tab="combine">Combine plans &amp; build deck</button>
+</div>
+
+<div id="tab-mine">
+  <div class="bar">
+    <span class="msg" id="saved">Answers save automatically in this browser.</span>
+    <span class="sp"></span>
+    <button class="btn" id="btnLoad">Load answers…</button>
+    <button class="btn pri" id="btnSave">1. Download my answers</button>
+    <button class="btn" id="btnDeck">Preview my deck</button>
+    <button class="btn link" id="btnReset">Clear all</button>
+    <input type="file" id="fileLoad" accept=".json" class="hide">
+  </div>
+  <main>
+    <p class="hint">Yellow boxes are for you. Grey figures calculate themselves. When you are done, click
+      <b>Download my answers</b> and send the file to the planning coordinator - that is all that is needed.
+      "Preview my deck" shows what your slides will look like.</p>
+    <div class="nav" id="nav"></div>
+    <section class="sec" id="s-category">
+      <h2>Your category</h2>
+      <div class="cat" id="catBox"></div>
+    </section>
+    <div id="sections"></div>
+  </main>
+</div>
+
+<div id="tab-combine" class="hide">
+  <main>
+    <h2 style="color:var(--navy)">Combine plans &amp; build the deck</h2>
+    <p class="hint">For the coordinator. Add the answer files (.json) returned by each category manager, then build one
+      presentation with a company roll-up and a section for every category.</p>
+    <div class="drop">
+      <p><b>Choose the returned files</b></p>
+      <input type="file" id="fileCombine" accept=".json" multiple>
+    </div>
+    <div id="combineList"></div>
+    <p>
+      <button class="btn pri" id="btnCombine" disabled>Build combined deck</button>
+      <button class="btn" id="btnAddMine">Add the plan open in this browser</button>
+    </p>
+    <p class="msg" id="combineMsg"></p>
+  </main>
+</div>
+
+<script>__PPTX_LIB__</script>
+<script>
+const SPEC = __SPEC_JSON__;
+const MAX_ROWS = 20, STORE = "plan2027_v1";
+const $ = s => document.querySelector(s);
+
+/* ---------------------------------------------------------------- helpers */
+const nz = v => (v === "" || v == null || isNaN(+v)) ? null : +v;
+const txt = v => (v == null ? "" : String(v).trim());
+const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + "s")}`;
+const short = (s, n = 70) => { s = txt(s); return s.length <= n ? s : s.slice(0, n - 1) + "…"; };
+const money = v => { v = nz(v); if (v == null) return "-"; const a = Math.abs(v);
+  const s = a >= 1e6 ? `$${(a/1e6).toFixed(1)}M` : a >= 1e4 ? `$${Math.round(a/1e3)}K` : `$${Math.round(a).toLocaleString("en-US")}`;
+  return v < 0 ? "-" + s : s; };
+const money2 = v => { v = nz(v); return v == null ? "-" : "$" + v.toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2}); };
+const pc = (v, d = 1) => { v = nz(v); return v == null ? "-" : (v * 100).toFixed(d) + "%"; };
+const n0 = v => { v = nz(v); return v == null ? "-" : Math.round(v).toLocaleString("en-US"); };
+const fdate = v => { v = txt(v); if (!v) return ""; const d = new Date(v + "T00:00:00"); return isNaN(d) ? v :
+  d.toLocaleDateString("en-GB", {day: "2-digit", month: "short", year: "numeric"}); };
+const ssum = (rows, k) => rows.reduce((a, r) => a + (nz(r[k]) || 0), 0);
+const fmtVal = (fmt, v) => ({pct: () => pc(v), usd: () => money(v), usd2: () => money2(v), num: () => n0(v),
+  num1: () => (nz(v) == null ? "-" : nz(v).toFixed(1))}[fmt] || (() => txt(v) || "-"))();
+
+/* ------------------------------------------------- derived (formula) columns */
+function derive(key, r) {
+  const o = {...r}, n = nz;
+  if (key === "pen") {
+    const b = n(r.buying), a = n(r.active), t = n(r.pen_tgt), rev = n(r.avg_rev);
+    o.pen_now = b != null && a ? b / a : null;
+    o.add_cust = (t != null && a != null && b != null) ? Math.max(0, Math.round(t * a - b)) : null;
+    o.add_rev = (o.add_cust != null && rev != null) ? o.add_cust * rev : null;
+  } else if (key === "stock") {
+    const nw = n(r.units_now), t = n(r.units_27), lead = n(r.lead), saf = n(r.safety);
+    o.lift = (t != null && nw) ? t / nw - 1 : null;
+    o.annual = t != null ? t * 12 : null;
+    o.rop = (t != null && lead != null && saf != null) ? Math.round(t * 12 / 52 * (lead + saf)) : null;
+  } else if (key === "gp") {
+    const c = n(r.cost), p = n(r.price), t = n(r.gp_tgt);
+    o.gp_now = (c != null && p) ? (p - c) / p : null;
+    o.price_need = (c != null && t != null && t < 1) ? c / (1 - t) : null;
+    o.price_pct = (o.price_need != null && p) ? o.price_need / p - 1 : null;
+    o.cost_need = (p != null && t != null) ? p * (1 - t) : null;
+    o.cost_pct = (o.cost_need != null && c) ? 1 - o.cost_need / c : null;
+  } else if (key === "out") {
+    const oh = n(r.onhand), c = n(r.cost), rate = n(r.rate);
+    o.value = (oh != null && c != null) ? oh * c : null;
+    o.months = (oh != null && rate) ? oh / rate : null;
+  } else if (key === "jan") {
+    const c = n(r.cost), s = n(r.sup_pct), p = n(r.price), pn = n(r.price_new);
+    o.cost_new = (c != null && s != null) ? c * (1 + s) : null;
+    o.price_pct = (p && pn != null) ? pn / p - 1 : null;
+    o.gp_before = (c != null && p) ? (p - c) / p : null;
+    o.gp_after = (pn && o.cost_new != null) ? (pn - o.cost_new) / pn : null;
+  }
+  return o;
+}
+const liveRows = (plan, sh) => (plan.tables[sh.key] || []).filter(r => txt(r[sh.cols[0].key])).map(r => derive(sh.key, r));
+
+/* ---------------------------------------------------------------- state */
+const blankPlan = () => ({version: 1, category: {}, tables: Object.fromEntries(SPEC.sheets.map(s => [s.key, [{}]]))});
+let plan = blankPlan();
+try { const s = JSON.parse(localStorage.getItem(STORE) || "null"); if (s && s.tables) plan = s; } catch (e) {}
+SPEC.sheets.forEach(s => { if (!plan.tables[s.key] || !plan.tables[s.key].length) plan.tables[s.key] = [{}]; });
+let saveTimer;
+function persist() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { localStorage.setItem(STORE, JSON.stringify(plan)); $("#saved").textContent = "Saved in this browser at " + new Date().toLocaleTimeString(); }
+    catch (e) { $("#saved").textContent = "Could not save in this browser - use Download my answers."; }
+  }, 300);
+}
+
+/* ---------------------------------------------------------------- form building */
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e[k] = v; else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  kids.flat().forEach(c => e.append(c instanceof Node ? c : document.createTextNode(c)));
+  return e;
+}
+function inputFor(col, obj, onchange) {
+  const val = obj[col.key];
+  let inp;
+  if (col.options) {
+    inp = h("select", {}, h("option", {value: ""}, "Select…"), col.options.map(o => h("option", {value: o}, o)));
+    inp.value = val || "";
+  } else if (col.fmt === "date") {
+    inp = h("input", {type: "date"}); inp.value = val || "";
+  } else if (["pct", "usd", "usd2", "num"].includes(col.fmt)) {
+    inp = h("input", {type: "number", step: col.fmt === "pct" ? "0.1" : col.fmt === "usd2" ? "0.01" : "any", inputmode: "decimal"});
+    inp.value = val == null || val === "" ? "" : (col.fmt === "pct" ? +(val * 100).toFixed(4) : val);
+  } else if (col.wide) {
+    inp = h("textarea", {rows: 2}); inp.value = val || "";
+  } else { inp = h("input", {type: "text"}); inp.value = val || ""; }
+  inp.addEventListener("input", () => {
+    let v = inp.value;
+    if (["pct", "usd", "usd2", "num"].includes(col.fmt)) v = v === "" ? "" : (col.fmt === "pct" ? +v / 100 : +v);
+    obj[col.key] = v; onchange();
+  });
+  if (col.fmt === "pct") return h("div", {class: "sfx"}, inp, h("span", {}, "%"));
+  return inp;
+}
+function field(col, obj, onchange, first) {
+  const cls = "f" + (col.wide ? " full" : first ? " wide" : "");
+  return h("div", {class: cls}, h("label", {}, col.header), inputFor(col, obj, onchange));
+}
+
+function renderSection(sh) {
+  const box = h("section", {class: "sec", id: "s-" + sh.key});
+  const cards = h("div"), total = h("p", {class: "total"});
+  const inputs = sh.cols.filter(c => c.kind === "in"), calcs = sh.cols.filter(c => c.kind === "calc");
+
+  function refresh() {
+    plan.tables[sh.key].forEach((row, i) => {
+      const d = derive(sh.key, row), card = cards.children[i];
+      calcs.forEach(c => {
+        const chip = card.querySelector(`[data-k="${c.key}"]`); chip.querySelector("b").textContent = fmtVal(c.fmt, d[c.key]);
+      });
+      const bad = (sh.key === "jan" && nz(d.gp_after) != null && nz(d.gp_before) != null && d.gp_after < d.gp_before - 1e-9) ||
+                  (sh.key === "gp" && nz(d.gp_now) != null && nz(row.gp_tgt) != null && d.gp_now < row.gp_tgt);
+      const k = sh.key === "jan" ? "gp_after" : sh.key === "gp" ? "gp_now" : null;
+      if (k) card.querySelector(`[data-k="${k}"]`).classList.toggle("bad", !!bad);
+    });
+    const rows = liveRows(plan, sh);
+    total.textContent = totalLine(sh.key, rows);
+    const badge = document.querySelector(`#nav [data-k="${sh.key}"]`);
+    if (badge) { badge.querySelector("b").textContent = rows.length; badge.classList.toggle("done", rows.length > 0); }
+    persist();
+  }
+  function build() {
+    cards.replaceChildren();
+    plan.tables[sh.key].forEach((row, i) => {
+      const card = h("div", {class: "card"},
+        h("div", {class: "n"}, `#${i + 1}`, plan.tables[sh.key].length > 1 ? h("button", {type: "button", onclick: () => {
+          plan.tables[sh.key].splice(i, 1); build(); refresh(); }}, "Remove") : ""),
+        h("div", {class: "grid"}, inputs.map((c, j) => field(c, row, refresh, j === 0))),
+        calcs.length ? h("div", {class: "calc"}, calcs.map(c => h("div", {class: "chip", "data-k": c.key}, h("small", {}, c.header), h("b", {}, "-")))) : "");
+      cards.append(card);
+    });
+    refresh();
+  }
+  box.append(h("h2", {}, sh.title), h("p", {class: "q"}, sh.question), h("p", {class: "hint"}, sh.hint), cards, total,
+    h("button", {type: "button", class: "btn", onclick: () => {
+      if (plan.tables[sh.key].length >= MAX_ROWS) return alert("Maximum " + MAX_ROWS + " rows.");
+      plan.tables[sh.key].push({}); build(); cards.lastChild.querySelector("input,select,textarea").focus(); }}, "+ Add another"));
+  build();
+  return box;
+}
+function totalLine(key, rows) {
+  if (!rows.length) return "No entries yet.";
+  return {
+    react: () => `${plural(rows.length, "customer")} · potential ${money(ssum(rows, "potential"))}`,
+    pen: () => `${plural(rows.length, "product")} · add ${n0(ssum(rows, "add_cust"))} customers · ${money(ssum(rows, "add_rev"))} incremental revenue`,
+    stock: () => `${plural(rows.length, "product")} · ${n0(ssum(rows, "annual"))} units to buy in 2027`,
+    gp: () => `${plural(rows.length, "item")} · ${rows.filter(r => nz(r.gp_now) != null && nz(r.gp_tgt) != null && r.gp_now < r.gp_tgt).length} below target GP%`,
+    out: () => `${plural(rows.length, "product")} · ${money(ssum(rows, "value"))} of stock to release`,
+    jan: () => `${plural(rows.length, "increase")} · ${rows.filter(r => nz(r.gp_after) != null && nz(r.gp_before) != null && r.gp_after < r.gp_before - 1e-9).length} with lower GP%`,
+  }[key]();
+}
+
+function renderAll() {
+  const catBox = $("#catBox"); catBox.replaceChildren();
+  const catCols = SPEC.category.map(f => ({key: f.key, header: f.label, fmt: f.fmt, wide: ["msg1","msg2","msg3","support"].includes(f.key)}));
+  catCols.forEach(c => catBox.append(h("div", {class: "f" + (c.wide ? " full" : "")}, h("label", {}, c.header), inputFor(c, plan.category, persist))));
+  const nav = $("#nav"); nav.replaceChildren(h("a", {href: "#s-category"}, "Category"));
+  SPEC.sheets.forEach(s => nav.append(h("a", {href: "#s-" + s.key, "data-k": s.key}, s.tab.replace(/^\d /, ""), h("b", {}, "0"))));
+  const wrap = $("#sections"); wrap.replaceChildren();
+  SPEC.sheets.forEach(s => wrap.append(renderSection(s)));
+}
+
+/* ---------------------------------------------------------------- files */
+function download(name, text, type) {
+  const a = h("a", {href: URL.createObjectURL(new Blob([text], {type: type || "application/json"})), download: name});
+  document.body.append(a); a.click(); a.remove();
+}
+const safe = s => (txt(s) || "Category").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
+function cleanPlan(p) {   // drop blank rows before saving/sending
+  const out = {version: 1, saved: new Date().toISOString(), category: p.category, tables: {}};
+  SPEC.sheets.forEach(s => out.tables[s.key] = (p.tables[s.key] || []).filter(r => txt(r[s.cols[0].key])));
+  return out;
+}
+function readJson(file) {
+  return file.text().then(t => { const p = JSON.parse(t); if (!p.tables || !p.category) throw new Error("not a plan file");
+    SPEC.sheets.forEach(s => { p.tables[s.key] = p.tables[s.key] || []; }); return p; });
+}
+$("#btnSave").onclick = () => {
+  if (!txt(plan.category.category)) { alert("Please enter your category name first."); return; }
+  download(`Category_${safe(plan.category.category)}_2027.json`, JSON.stringify(cleanPlan(plan), null, 1));
+};
+$("#btnLoad").onclick = () => $("#fileLoad").click();
+$("#fileLoad").onchange = async e => {
+  try { const p = await readJson(e.target.files[0]); SPEC.sheets.forEach(s => { if (!p.tables[s.key].length) p.tables[s.key] = [{}]; });
+    plan = p; renderAll(); persist(); } catch (err) { alert("Could not read that file: " + err.message); }
+  e.target.value = "";
+};
+$("#btnReset").onclick = () => { if (confirm("Clear everything you have entered?")) { plan = blankPlan(); renderAll(); persist(); } };
+$("#btnDeck").onclick = () => buildDeck([cleanPlan(plan)], `Preview_${safe(plan.category.category)}_2027.pptx`);
+
+/* ---------------------------------------------------------------- tabs / combine */
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === t));
+  $("#tab-mine").classList.toggle("hide", t.dataset.tab !== "mine");
+  $("#tab-combine").classList.toggle("hide", t.dataset.tab !== "combine");
+});
+let combined = [];
+function renderCombine() {
+  const box = $("#combineList"); box.replaceChildren();
+  if (combined.length) {
+    const tb = h("table", {class: "list"}, h("thead", {}, h("tr", {}, ["Category", "Manager", ...SPEC.sheets.map(s => s.tab.replace(/^\d /, "")), ""].map(x => h("th", {}, x)))));
+    const body = h("tbody");
+    combined.forEach((p, i) => body.append(h("tr", {}, h("td", {}, txt(p.category.category) || "(no name)"), h("td", {}, txt(p.category.manager)),
+      SPEC.sheets.map(s => h("td", {class: liveRows(p, s).length ? "ok" : ""}, String(liveRows(p, s).length))),
+      h("td", {}, h("button", {class: "btn link", onclick: () => { combined.splice(i, 1); renderCombine(); }}, "Remove"),
+        h("button", {class: "btn link", onclick: () => buildDeck([cleanPlan(p)], `Deck_${safe(p.category.category)}_2027.pptx`)}, "Deck for this category")))));
+    tb.append(body); box.append(tb);
+  }
+  $("#btnCombine").disabled = !combined.length;
+  $("#combineMsg").textContent = combined.length ? "A 0 means that manager has not answered that question - the slide will say so." : "";
+}
+$("#fileCombine").onchange = async e => {
+  for (const f of e.target.files) { try { combined.push(await readJson(f)); } catch (err) { alert(f.name + ": " + err.message); } }
+  e.target.value = ""; renderCombine();
+};
+$("#btnAddMine").onclick = () => { combined.push(cleanPlan(plan)); renderCombine(); };
+$("#btnCombine").onclick = () => buildDeck(combined.map(cleanPlan), "2027_Plan.pptx");
+
+/* ---------------------------------------------------------------- deck */
+const C = {navy: "1F3A5F", teal: "1B8A8F", light: "F2F4F8", grey: "666666", white: "FFFFFF", ink: "222222", line: "D9DEE7"};
+const FONT = "Calibri", ROWS_PER_SLIDE = 6;
+
+function chrome(pptx, s, title, kicker) {
+  s.addShape(pptx.ShapeType.rect, {x: 0, y: 0, w: 13.333, h: 0.12, fill: {color: C.navy}, line: {color: C.navy, width: 0}});
+  s.addText(kicker.toUpperCase(), {x: 0.6, y: 0.28, w: 12.1, h: 0.3, fontSize: 11, bold: true, color: C.teal, fontFace: FONT, margin: 0});
+  s.addText(title, {x: 0.6, y: 0.6, w: 12.1, h: 0.9, fontSize: 26, bold: true, color: C.navy, fontFace: FONT, valign: "top", margin: 0});
+  s.addText("2027 Planning", {x: 0.6, y: 7.05, w: 6, h: 0.3, fontSize: 9, color: C.grey, fontFace: FONT, margin: 0});
+}
+function kpis(pptx, s, items, y = 1.65) {
+  const w = (12.1 - 0.2 * (items.length - 1)) / items.length;
+  items.forEach(([label, value], i) => {
+    const x = 0.6 + i * (w + 0.2);
+    s.addShape(pptx.ShapeType.rect, {x, y, w, h: 0.95, fill: {color: C.light}, line: {color: C.light, width: 0}});
+    s.addText(String(value), {x: x + 0.1, y: y + 0.05, w: w - 0.2, h: 0.5, fontSize: 22, bold: true, color: C.navy, fontFace: FONT, margin: 0});
+    s.addText(label, {x: x + 0.1, y: y + 0.55, w: w - 0.2, h: 0.3, fontSize: 10, color: C.grey, fontFace: FONT, margin: 0});
+  });
+}
+function table(pptx, s, heads, rows, widths, y) {
+  const cell = (t, o) => ({text: String(t), options: {fontFace: FONT, fontSize: 12, valign: "middle", ...o}});
+  const data = [heads.map(t => cell(t, {bold: true, color: C.white, fill: {color: C.navy}}))];
+  rows.forEach((r, i) => data.push(r.map(t => cell(t, {color: C.ink, fill: {color: i % 2 === 0 ? C.light : C.white}}))));
+  s.addTable(data, {x: 0.6, y, w: widths.reduce((a, b) => a + b, 0), colW: widths, rowH: 0.42,
+    border: {type: "solid", pt: 0.5, color: C.line}, margin: [0.04, 0.08, 0.04, 0.08]});
+}
+const chunks = rows => { const out = []; for (let i = 0; i < rows.length; i += ROWS_PER_SLIDE) out.push(rows.slice(i, i + ROWS_PER_SLIDE)); return out.length ? out : [[]]; };
+
+const SECTION = {
+  react: {kicker: "Reactivating large customers",
+    title: rows => `${plural(rows.length, "lapsed customer")} could add ${money(ssum(rows, "potential"))} in 2027`,
+    kpis: rows => [["Lapsed customers", rows.length], ["Annual sales before drop-off", money(ssum(rows, "prior_sales"))], ["2027 reactivation potential", money(ssum(rows, "potential"))]],
+    heads: ["Customer", "Last order", "Prior sales", "Why they stopped", "Action", "Owner / date", "Potential"],
+    widths: [2.0, 1.2, 1.1, 1.7, 3.6, 1.5, 1.0],
+    row: r => [short(r.customer, 40), fdate(r.last_order), money(r.prior_sales), short(r.reason, 34), short(r.action, 90),
+               short(`${txt(r.owner)} ${fdate(r.due)}`.trim(), 24), money(r.potential)]},
+  pen: {kicker: "Key product penetration",
+    title: rows => `Raising key product penetration is worth ${money(ssum(rows, "add_rev"))}`,
+    kpis: rows => [["Key products", rows.length], ["Customers to add", n0(ssum(rows, "add_cust"))], ["Incremental revenue", money(ssum(rows, "add_rev"))]],
+    heads: ["Key product", "Penetration now", "Target 2027", "Customers to add", "Incremental revenue", "Why this is realistic"],
+    widths: [2.6, 1.3, 1.2, 1.3, 1.5, 4.2],
+    row: r => [short(r.product, 36), pc(r.pen_now, 0), pc(r.pen_tgt, 0), n0(r.add_cust), money(r.add_rev), short(r.why, 100)]},
+  stock: {kicker: "Stock-outs and purchase volumes",
+    title: rows => `Procurement plan to end stock-outs: ${n0(ssum(rows, "annual"))} units to buy in 2027`,
+    kpis: rows => [["Products on the list", rows.length], ["Stock-outs last 12 months", n0(ssum(rows, "outs"))], ["Annual units to buy 2027", n0(ssum(rows, "annual"))]],
+    heads: ["Product", "Stock-outs (12m)", "Main cause", "Monthly units now → 2027", "Annual units", "Reorder point", "Purchasing plan"],
+    widths: [2.1, 1.0, 1.9, 1.6, 1.0, 1.0, 3.5],
+    row: r => [short(r.product, 30), n0(r.outs), short(r.cause, 30), `${n0(r.units_now)} → ${n0(r.units_27)}`, n0(r.annual), n0(r.rop), short(r.action, 80)]},
+  gp: {kicker: "Improving GP% on key items",
+    title: rows => `${rows.filter(r => nz(r.gp_now) != null && nz(r.gp_tgt) != null && r.gp_now < r.gp_tgt).length} of ${rows.length} key items are below target GP%`,
+    kpis: rows => { const g = rows.map(r => nz(r.gp_now)).filter(v => v != null);
+      return [["Key items reviewed", rows.length], ["Average GP% now", g.length ? pc(g.reduce((a, b) => a + b, 0) / g.length) : "-"],
+              ["Market can take increase", rows.filter(r => r.market === "Yes").length]]; },
+    heads: ["Key item", "GP% now", "Target", "Market can take?", "Price rise needed", "OR supplier cost cut", "Action"],
+    widths: [2.4, 0.9, 0.9, 1.3, 1.3, 1.4, 3.9],
+    row: r => [short(r.item, 32), pc(r.gp_now), pc(r.gp_tgt, 0), txt(r.market) || "-", pc(r.price_pct), pc(r.cost_pct), short(r.action, 80)]},
+  out: {kicker: "Products to phase out",
+    title: rows => `Phasing out ${plural(rows.length, "product")} frees ${money(ssum(rows, "value"))} of stock and space`,
+    kpis: rows => [["Products to phase out", rows.length], ["Stock value to release", money(ssum(rows, "value"))], ["Replacement products named", rows.filter(r => txt(r.replace)).length]],
+    heads: ["Product", "GP%", "Stock value", "Months of stock", "Exit plan", "Start → out by", "Replacement (GP%)"],
+    widths: [2.2, 0.7, 1.1, 1.1, 2.0, 2.3, 2.7],
+    row: r => [short(r.product, 30), pc(r.gp, 0), money(r.value), nz(r.months) == null ? "-" : nz(r.months).toFixed(1), short(r.exit, 28),
+               [fdate(r.start), fdate(r.end)].filter(Boolean).join(" → "),
+               short(txt(r.replace) + (nz(r.gp_new) != null ? ` (${pc(r.gp_new, 0)})` : ""), 44)]},
+  jan: {kicker: "January price increases",
+    title: rows => { const e = rows.filter(r => nz(r.gp_after) != null && nz(r.gp_before) != null && r.gp_after < r.gp_before - 1e-9).length;
+      return `January pricing: ${plural(rows.length, "increase")} passed on, ${e} with lower GP%`; },
+    kpis: rows => { const e = rows.filter(r => nz(r.gp_after) != null && nz(r.gp_before) != null && r.gp_after < r.gp_before - 1e-9).length;
+      const avg = k => rows.length ? rows.reduce((a, r) => a + (nz(r[k]) || 0), 0) / rows.length : null;
+      return [["Products with an increase", rows.length], ["Avg supplier increase", pc(avg("sup_pct"))], ["Avg customer price increase", pc(avg("price_pct"))], ["GP% eroded on", `${e} items`]]; },
+    heads: ["Product", "Supplier ↑", "New cost", "New Jan price", "Price ↑", "GP% before → after", "Notified", "Key accounts at risk"],
+    widths: [2.3, 0.9, 1.0, 1.1, 0.9, 1.7, 0.9, 3.3],
+    row: r => [short(r.product, 30), pc(r.sup_pct), money2(r.cost_new), money2(r.price_new), pc(r.price_pct), `${pc(r.gp_before)} → ${pc(r.gp_after)}`, txt(r.notified) || "-", short(r.risk, 50)]},
+};
+
+function categoryRow(p) {
+  const T = Object.fromEntries(SPEC.sheets.map(s => [s.key, liveRows(p, s)]));
+  const s26 = nz(p.category.sales26), s27 = nz(p.category.sales27), jan = T.jan;
+  return {name: txt(p.category.category), s26, s27, growth: s26 && s27 != null ? s27 / s26 - 1 : null,
+    gp26: nz(p.category.gp26), gp27: nz(p.category.gp27), react: ssum(T.react, "potential"), pen: ssum(T.pen, "add_rev"),
+    out: ssum(T.out, "value"), jan: jan.length ? jan.reduce((a, r) => a + (nz(r.price_pct) || 0), 0) / jan.length : null, T};
+}
+function addCategory(pptx, p) {
+  const c = categoryRow(p), name = c.name || "Category";
+  let s = pptx.addSlide();
+  chrome(pptx, s, `${name} - 2027 plan`, `Category plan · ${txt(p.category.manager)}`);
+  kpis(pptx, s, [["2026 net sales", money(c.s26)], ["2027 target", money(c.s27)], ["Growth", pc(c.growth)], ["GP% 2026 → 2027", `${pc(c.gp26)} → ${pc(c.gp27)}`]]);
+  const msgs = ["msg1", "msg2", "msg3"].map(k => txt(p.category[k])).filter(Boolean);
+  s.addText("Key messages", {x: 0.6, y: 2.9, w: 12, h: 0.4, fontSize: 16, bold: true, color: C.teal, fontFace: FONT, margin: 0});
+  s.addText(msgs.length ? msgs.map(m => ({text: m, options: {bullet: true, breakLine: true}})) : "(none provided)",
+    {x: 0.6, y: 3.4, w: 12, h: 3.2, fontSize: 18, color: C.ink, fontFace: FONT, valign: "top", paraSpaceAfter: 8, margin: 0});
+  SPEC.sheets.forEach(sh => {
+    const cfg = SECTION[sh.key], rows = c.T[sh.key];
+    chunks(rows).forEach((part, i) => {
+      const sl = pptx.addSlide();
+      chrome(pptx, sl, cfg.title(rows) + (i ? " (cont.)" : ""), `${name} · ${cfg.kicker}`);
+      if (i === 0) kpis(pptx, sl, cfg.kpis(rows));
+      if (!rows.length) sl.addText("No entries submitted for this question.", {x: 0.6, y: 3.2, w: 12, h: 0.6, fontSize: 18, color: C.grey, fontFace: FONT, margin: 0});
+      else table(pptx, sl, cfg.heads, part.map(cfg.row), cfg.widths, i === 0 ? 2.85 : 1.7);
+    });
+  });
+  if (txt(p.category.support)) {
+    s = pptx.addSlide();
+    chrome(pptx, s, "What we need to deliver this plan", `${name} · Support needed`);
+    s.addText(txt(p.category.support), {x: 0.6, y: 1.8, w: 12, h: 4.5, fontSize: 20, color: C.ink, fontFace: FONT, valign: "top", margin: 0});
+  }
+}
+function addRollup(pptx, plans) {
+  const rows = plans.map(categoryRow), s = pptx.addSlide();
+  chrome(pptx, s, "2027 plan by category", "Company roll-up");
+  const t26 = rows.reduce((a, r) => a + (r.s26 || 0), 0), t27 = rows.reduce((a, r) => a + (r.s27 || 0), 0);
+  const body = rows.map(r => [r.name, money(r.s26), money(r.s27), pc(r.growth), `${pc(r.gp26)} → ${pc(r.gp27)}`, money(r.react), money(r.pen), money(r.out), pc(r.jan)]);
+  body.push(["TOTAL", money(t26), money(t27), t26 ? pc(t27 / t26 - 1) : "-", "", money(rows.reduce((a, r) => a + r.react, 0)),
+             money(rows.reduce((a, r) => a + r.pen, 0)), money(rows.reduce((a, r) => a + r.out, 0)), ""]);
+  table(pptx, s, ["Category", "2026 sales", "2027 target", "Growth", "GP% 26 → 27", "Reactivation", "Penetration upside", "Stock to exit", "Avg Jan price ↑"],
+    body, [2.2, 1.2, 1.2, 0.9, 1.6, 1.3, 1.4, 1.2, 1.1], 1.8);
+  s.addText("Reactivation and penetration figures are 2027 revenue potential; stock to exit is stock value at cost.",
+    {x: 0.6, y: 6.6, w: 12, h: 0.4, fontSize: 10, color: C.grey, fontFace: FONT, margin: 0});
+}
+async function buildDeck(plans, fileName) {
+  if (!plans.length) return;
+  const pptx = new PptxGenJS();
+  pptx.layout = "LAYOUT_WIDE";
+  const t = pptx.addSlide();
+  t.background = {color: C.navy};
+  t.addText("2027 Planning", {x: 0.8, y: 2.5, w: 11.5, h: 1.2, fontSize: 48, bold: true, color: C.white, fontFace: FONT, margin: 0});
+  t.addText("Category plans", {x: 0.8, y: 3.7, w: 11.5, h: 0.8, fontSize: 24, color: "BFD7EA", fontFace: FONT, margin: 0});
+  if (plans.length > 1) addRollup(pptx, plans);
+  plans.forEach(p => addCategory(pptx, p));
+  await pptx.writeFile({fileName});
+}
+
+renderAll();
+renderCombine();
+window.__plan = () => plan;   // used by automated tests
+window.__setPlan = p => { plan = p; renderAll(); };
+window.__buildDeck = buildDeck;
+</script>
+</body>
+</html>

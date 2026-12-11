@@ -2,7 +2,7 @@
 
     python3 build_deck.py <folder-or-files...> -o 2027_Plan.pptx [--split]
 
-  <folder-or-files>  folder containing Category_*.xlsx, or the files themselves
+  <folder-or-files>  folder containing Category_*.xlsx / *.json, or the files themselves
   --split            also write one deck per category next to the combined deck
 """
 import argparse
@@ -89,7 +89,26 @@ def derive(key, r):
     return r
 
 
+def load_json(path):
+    """Answer file downloaded from Planning_2027.html."""
+    import json
+    with open(path, encoding="utf-8") as f:
+        d = json.load(f)
+    cat = dict(d["category"])
+    cat["file"] = os.path.basename(path)
+    if not text(cat.get("category")):
+        cat["category"] = os.path.splitext(os.path.basename(path))[0]
+    cat["tables"] = {}
+    for spec in SHEETS:
+        rows = [derive(spec["key"], {c[0]: r.get(c[0]) for c in spec["cols"]})
+                for r in d["tables"].get(spec["key"], []) if text(r.get(spec["cols"][0][0]))]
+        cat["tables"][spec["key"]] = rows
+    return cat
+
+
 def load_category(path):
+    if path.lower().endswith(".json"):
+        return load_json(path)
     wb = load_workbook(path, data_only=True)
     cat = {"file": os.path.basename(path)}
     ws = wb["Category"]
@@ -442,7 +461,7 @@ def main():
     a = ap.parse_args()
     files = []
     for x in a.inputs:
-        files += sorted(glob.glob(os.path.join(x, "*.xlsx"))) if os.path.isdir(x) else [x]
+        files += (sorted(glob.glob(os.path.join(x, "*.xlsx")) + glob.glob(os.path.join(x, "*.json"))) if os.path.isdir(x) else [x])
     files = [f for f in files if not os.path.basename(f).startswith(("~$", "Category_Planning_2027_TEMPLATE"))]
     if not files:
         sys.exit("no workbooks found")
