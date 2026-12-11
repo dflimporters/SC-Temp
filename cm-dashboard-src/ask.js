@@ -45,16 +45,16 @@ function askRender(){
   document.body.classList.toggle('askon',!!AK.open);
   if(!D||ERR){root.innerHTML='';return;}
   const val=AK.pre;
-  if(!AK.open){root.innerHTML=`<button type="button" class="adf" data-askopen="1" aria-label="Ask DFL"><i>✦</i>Ask DFL</button>`;return;}
+  if(!AK.open){root.innerHTML=`<button type="button" class="adf" data-askopen="1" aria-label="Ask DFL"><img src="/icon-192x192.png" alt=""><span class="sep"></span><b>Ask DFL</b></button>`;return;}
   const vk=viewKey(),chips=AK.msgs.length?[]:(ASK_CHIPS[vk]||ASK_CHIPS.today);
   const last=AK.msgs[AK.msgs.length-1],fu=last&&last.role==='assistant'&&last.followups&&!AK.busy?last.followups:chips;
   const body=AK.msgs.length?AK.msgs.map(m=>m.role==='user'?`<div class="me">${esc(m.content)}</div>`:`<div class="ai${m.err?' er':''}">${askFmt(m.content)}${m.links&&m.links.length?`<div class="lk">${m.links.map(askLinkBtn).join('')}</div>`:''}</div>`).join(''):
     `<div class="ai"><p>Hi. Ask me where something is in this dashboard, or what something you are looking at means. I can take you straight there.</p><p class="sm">I explain the dashboard, not the numbers. For a question about the sales data itself, the full Ask DFL page can look it up.</p></div>`;
-  root.innerHTML=`<div class="adp" role="dialog" aria-label="Ask DFL"><div class="h"><span class="lg">DFL</span><div><b>Ask DFL</b><small>Where things are and what they mean</small></div>${AK.msgs.length?'<button type="button" class="nw" data-asknew="1" title="Start a new chat">New chat</button>':''}<button type="button" class="x" data-askclose="1" aria-label="Close">✕</button></div>
+  root.innerHTML=`<div class="adp" role="dialog" aria-label="Ask DFL"><div class="h"><img class="lgi" src="/icon-192x192.png" alt=""><span class="sep"></span><div><b>Ask DFL</b><small>Help with this dashboard</small></div>${AK.msgs.length?'<button type="button" class="nw" data-asknew="1" title="Start a new chat">New chat</button>':''}<button type="button" class="x" data-askclose="1" aria-label="Close">✕</button></div>
    <div class="ctx">Looking at: <b>${esc(askLine())}</b></div>
    <div class="bd" id="askBd">${body}${AK.busy?'<div class="ai typ"><span></span><span></span><span></span></div>':''}${fu&&fu.length?`<div class="sg">${fu.map(q=>`<button type="button" data-askq="${esc(q)}">${esc(q)}</button>`).join('')}</div>`:''}</div>
    <form class="in" data-askform="1"><textarea id="askIn" rows="1" placeholder="Ask where something is, or what it means…" maxlength="1000">${esc(val)}</textarea><button type="submit" ${AK.busy?'disabled':''} aria-label="Send">➤</button></form>
-   <div class="ft">Answers about numbers on the full Ask DFL page can differ slightly from this dashboard.</div></div>`;
+   <div class="ft"><a class="full" href="/ask.html" target="_blank" rel="noopener">Open the full Ask DFL ↗</a><span>For questions about the sales data itself. Its numbers can differ slightly from this dashboard.</span></div></div>`;
   const bd=document.getElementById('askBd');if(bd)bd.scrollTop=bd.scrollHeight;
   const inp=document.getElementById('askIn');if(inp&&AK.focus){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);AK.focus=false;}
 }
