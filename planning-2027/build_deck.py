@@ -17,7 +17,7 @@ from pptx.dml.color import RGBColor
 from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 from pptx.util import Inches, Pt
 
-from spec import SHEETS, CATEGORY_FIELDS, HEADER_ROW, FIRST_ROW, LAST_ROW
+from spec import SHEETS, CATEGORY_FIELDS, HEADER_ROW, FIRST_ROW, LAST_ROW, JAN_NOTE
 
 NAVY = RGBColor(0x1F, 0x3A, 0x5F)
 TEAL = RGBColor(0x1B, 0x8A, 0x8F)
@@ -65,10 +65,9 @@ def derive(key, r):
         r["add_cust"] = max(0, round(t * a - b)) if None not in (t, a, b) else None
         r["add_rev"] = r["add_cust"] * rev if r["add_cust"] is not None and rev is not None else None
     elif key == "stock":
-        n, t, lead, saf = num(g("units_now")), num(g("units_27")), num(g("lead")), num(g("safety"))
+        n, t = num(g("units_now")), num(g("units_27"))
         r["lift"] = t / n - 1 if t is not None and n else None
         r["annual"] = t * 12 if t is not None else None
-        r["rop"] = round(t * 12 / 52 * (lead + saf)) if None not in (t, lead, saf) else None
     elif key == "gp":
         c, p, t = num(g("cost")), num(g("price")), pct(g("gp_tgt"))
         r["gp_now"] = (p - c) / p if c is not None and p else None
@@ -81,11 +80,8 @@ def derive(key, r):
         r["value"] = o * c if o is not None and c is not None else None
         r["months"] = o / rate if o is not None and rate else None
     elif key == "jan":
-        c, s, p, pn = num(g("cost")), pct(g("sup_pct")), num(g("price")), num(g("price_new"))
-        r["cost_new"] = c * (1 + s) if c is not None and s is not None else None
+        p, pn = num(g("price")), num(g("price_new"))
         r["price_pct"] = pn / p - 1 if p and pn is not None else None
-        r["gp_before"] = (p - c) / p if c is not None and p else None
-        r["gp_after"] = (pn - r["cost_new"]) / pn if pn and r["cost_new"] is not None else None
     return r
 
 
@@ -256,63 +252,62 @@ def no_entries(slide):
 
 
 # ----------------------------------------------------------------- per-question slides
+def footnote(slide, msg):
+    tb(slide, 0.6, 6.55, 12.1, 0.4, msg, 11, False, GREY)
+
+
 def slide_react(prs, cat, rows):
     pot = ssum(rows, "potential")
-    prior = ssum(rows, "prior_sales")
     for i, part in enumerate(chunks(rows)):
         s = blank(prs)
         header(s, f"{plural(len(rows), 'lapsed customer')} could add {money(pot)} in 2027" + (" (cont.)" if i else ""),
-               f"{cat['category']} · Reactivating large customers")
+               f"{cat['category']} · Reactivation")
         if i == 0:
-            kpis(s, [("Lapsed customers", str(len(rows))), ("Annual sales before drop-off", money(prior)),
+            kpis(s, [("Lapsed customers", str(len(rows))), ("Annual sales before drop-off", money(ssum(rows, "prior_sales"))),
                      ("2027 reactivation potential", money(pot))])
         if not rows:
             no_entries(s)
             continue
-        table(s, ["Customer", "Last order", "Prior sales", "Why they stopped", "Action", "Owner / date", "Potential"],
-              [[short(r["customer"], 40), text(r["last_order"]), money(r["prior_sales"]), short(r["reason"], 34),
-                short(r["action"], 90), short(f"{text(r['owner'])} {text(r['due'])}".strip(), 22),
-                money(r["potential"])] for r in part],
-              [2.0, 1.1, 1.1, 1.7, 3.8, 1.5, 0.9], y=2.85 if i == 0 else 1.7)
+        table(s, ["Customer", "Prior sales", "Why they stopped", "Action", "Target date", "Likelihood", "Potential"],
+              [[short(r["customer"], 40), money(r["prior_sales"]), short(r["reason"], 34), short(r["action"], 90),
+                text(r["due"]), text(r["likelihood"]) or "-", money(r["potential"])] for r in part],
+              [2.3, 1.2, 1.9, 3.4, 1.2, 1.0, 1.1], y=2.85 if i == 0 else 1.7)
 
 
 def slide_pen(prs, cat, rows):
     inc = ssum(rows, "add_rev")
     for i, part in enumerate(chunks(rows)):
         s = blank(prs)
-        header(s, f"Raising key product penetration is worth {money(inc)}" + (" (cont.)" if i else ""),
-               f"{cat['category']} · Key product penetration")
+        header(s, f"Penetration upside: {money(inc)}" + (" (cont.)" if i else ""), f"{cat['category']} · Penetration")
         if i == 0:
             kpis(s, [("Key products", str(len(rows))), ("Customers to add", n0(ssum(rows, "add_cust"))),
                      ("Incremental revenue", money(inc))])
         if not rows:
             no_entries(s)
             continue
-        table(s, ["Key product", "Penetration now", "Target 2027", "Customers to add", "Incremental revenue",
-                  "Why this is realistic"],
-              [[short(r["product"], 30), p(r["pen_now"], 0), p(pct(r["pen_tgt"]), 0), n0(r["add_cust"]),
-                money(r["add_rev"]), short(r["why"], 80)] for r in part],
+        table(s, ["Key product", "Penetration now", "Target 2027", "Customers to add", "Incremental revenue", "Why realistic"],
+              [[short(r["product"], 36), p(r["pen_now"], 0), p(pct(r["pen_tgt"]), 0), n0(r["add_cust"]),
+                money(r["add_rev"]), short(r["why"], 100)] for r in part],
               [2.6, 1.3, 1.2, 1.3, 1.5, 4.2], y=2.85 if i == 0 else 1.7)
 
 
 def slide_stock(prs, cat, rows):
-    outs = ssum(rows, "outs")
     for i, part in enumerate(chunks(rows)):
         s = blank(prs)
-        header(s, f"Procurement plan to end stock-outs: {n0(ssum(rows, 'annual'))} units to buy in 2027"
-               + (" (cont.)" if i else ""), f"{cat['category']} · Stock-outs and purchase volumes")
+        header(s, f"Stock-outs: buy {n0(ssum(rows, 'annual'))} units in 2027" + (" (cont.)" if i else ""),
+               f"{cat['category']} · Stock-outs")
         if i == 0:
-            kpis(s, [("Products on the list", str(len(rows))), ("Stock-outs last 12 months", n0(outs)),
-                     ("Annual units to buy 2027", n0(ssum(rows, "annual")))])
+            kpis(s, [("Products", str(len(rows))), ("Monthly units now", n0(ssum(rows, "units_now"))),
+                     ("Monthly units needed 2027", n0(ssum(rows, "units_27"))),
+                     ("Annual units to buy", n0(ssum(rows, "annual")))])
         if not rows:
             no_entries(s)
             continue
-        table(s, ["Product", "Stock-outs (12m)", "Main cause", "Monthly units now → 2027", "Annual units",
-                  "Reorder point", "Purchasing plan"],
-              [[short(r["product"], 26), n0(r["outs"]), short(r["cause"], 24),
-                f"{n0(r['units_now'])} → {n0(r['units_27'])}", n0(r["annual"]), n0(r["rop"]),
-                short(r["action"], 60)] for r in part],
-              [2.2, 1.0, 1.9, 1.6, 1.0, 1.0, 3.4], y=2.85 if i == 0 else 1.7)
+        table(s, ["Product", "Main cause", "Monthly units now → 2027", "Increase", "Annual units", "Purchasing plan"],
+              [[short(r["product"], 36), short(r["cause"], 30), f"{n0(r['units_now'])} → {n0(r['units_27'])}",
+                p(r["lift"], 0), n0(r["annual"]), short(r["action"], 80)] for r in part],
+              [2.4, 2.0, 1.9, 1.0, 1.1, 3.7], y=2.85 if i == 0 else 1.7)
+        footnote(s, "Lead time and safety stock to be added with Procurement.")
 
 
 def slide_gp(prs, cat, rows):
@@ -320,20 +315,18 @@ def slide_gp(prs, cat, rows):
            and r["gp_now"] < pct(r["gp_tgt"])]
     for i, part in enumerate(chunks(rows)):
         s = blank(prs)
-        header(s, f"{len(low)} of {len(rows)} key items are below target GP%" + (" (cont.)" if i else ""),
-               f"{cat['category']} · Improving GP% on key items")
+        header(s, f"{len(low)} of {len(rows)} key items below target GP%" + (" (cont.)" if i else ""),
+               f"{cat['category']} · GP%")
         if i == 0:
             gps = [r["gp_now"] for r in rows if r.get("gp_now") is not None]
-            kpis(s, [("Key items reviewed", str(len(rows))),
-                     ("Average GP% now", p(sum(gps) / len(gps)) if gps else "-"),
+            kpis(s, [("Key items", str(len(rows))), ("Average GP% now", p(sum(gps) / len(gps)) if gps else "-"),
                      ("Market can take increase", str(sum(1 for r in rows if text(r.get("market")) == "Yes")))])
         if not rows:
             no_entries(s)
             continue
-        table(s, ["Key item", "GP% now", "Target", "Market can take?", "Price rise needed", "OR supplier cost cut",
-                  "Action"],
-              [[short(r["item"], 28), p(r["gp_now"]), p(pct(r["gp_tgt"]), 0), text(r["market"]) or "-",
-                p(r["price_pct"]), p(r["cost_pct"]), short(r["action"], 55)] for r in part],
+        table(s, ["Key item", "GP% now", "Target", "Market can take?", "Price rise needed", "OR supplier cost cut", "Action"],
+              [[short(r["item"], 32), p(r["gp_now"]), p(pct(r["gp_tgt"]), 0), text(r["market"]) or "-",
+                p(r["price_pct"]), p(r["cost_pct"]), short(r["action"], 80)] for r in part],
               [2.4, 0.9, 0.9, 1.3, 1.3, 1.4, 3.9], y=2.85 if i == 0 else 1.7)
 
 
@@ -341,46 +334,38 @@ def slide_out(prs, cat, rows):
     val = ssum(rows, "value")
     for i, part in enumerate(chunks(rows)):
         s = blank(prs)
-        header(s, f"Phasing out {plural(len(rows), 'product')} frees {money(val)} of stock and space"
-               + (" (cont.)" if i else ""), f"{cat['category']} · Products to phase out")
+        header(s, f"Phase out {plural(len(rows), 'product')} to free {money(val)}" + (" (cont.)" if i else ""),
+               f"{cat['category']} · Phase-out")
         if i == 0:
-            kpis(s, [("Products to phase out", str(len(rows))), ("Stock value to release", money(val)),
-                     ("Replacement products named", str(sum(1 for r in rows if text(r.get('replace')))))])
+            kpis(s, [("Products", str(len(rows))), ("Stock value to release", money(val)),
+                     ("Replacements named", str(sum(1 for r in rows if text(r.get("replace")))))])
         if not rows:
             no_entries(s)
             continue
-        table(s, ["Product", "GP%", "Stock value", "Months of stock", "Exit plan", "Start → out by",
-                  "Replacement (GP%)"],
-              [[short(r["product"], 26), p(pct(r["gp"]), 0), money(r["value"]),
-                f"{num(r['months']):.1f}" if num(r["months"]) is not None else "-", short(r["exit"], 24),
+        table(s, ["Product", "GP%", "Stock value", "Months of stock", "Exit plan", "Start → out by", "Replacement (GP%)"],
+              [[short(r["product"], 30), p(pct(r["gp"]), 0), money(r["value"]),
+                f"{num(r['months']):.1f}" if num(r["months"]) is not None else "-", short(r["exit"], 28),
                 f"{text(r['start'])} → {text(r['end'])}".strip(" →"),
-                short(text(r["replace"]) + (f" ({p(pct(r['gp_new']), 0)})" if num(r["gp_new"]) is not None else ""), 38)]
+                short(text(r["replace"]) + (f" ({p(pct(r['gp_new']), 0)})" if num(r["gp_new"]) is not None else ""), 44)]
                for r in part],
               [2.2, 0.7, 1.1, 1.1, 2.0, 2.3, 2.7], y=2.85 if i == 0 else 1.7)
 
 
 def slide_jan(prs, cat, rows):
-    avg_sup = sum(pct(r["sup_pct"]) or 0 for r in rows) / len(rows) if rows else None
-    avg_cust = sum(r["price_pct"] or 0 for r in rows) / len(rows) if rows else None
-    eroded = [r for r in rows if r.get("gp_after") is not None and r.get("gp_before") is not None
-              and r["gp_after"] < r["gp_before"] - 1e-9]
+    avg = sum(r["price_pct"] or 0 for r in rows) / len(rows) if rows else None
     for i, part in enumerate(chunks(rows)):
         s = blank(prs)
-        header(s, f"January pricing: {plural(len(rows), 'increase')} passed on, {len(eroded)} with lower GP%"
-               + (" (cont.)" if i else ""), f"{cat['category']} · January price increases")
+        header(s, f"January price increases: {plural(len(rows), 'product')}" + (" (cont.)" if i else ""),
+               f"{cat['category']} · January prices")
         if i == 0:
-            kpis(s, [("Products with an increase", str(len(rows))), ("Avg supplier increase", p(avg_sup)),
-                     ("Avg customer price increase", p(avg_cust)),
-                     ("GP% eroded on", f"{len(eroded)} items")])
+            kpis(s, [("Products", str(len(rows))), ("Avg price increase", p(avg))])
         if not rows:
             no_entries(s)
             continue
-        table(s, ["Product", "Supplier ↑", "New cost", "New Jan price", "Price ↑", "GP% before → after",
-                  "Notified", "Key accounts at risk"],
-              [[short(r["product"], 26), p(pct(r["sup_pct"])), money2(r["cost_new"]), money2(r["price_new"]),
-                p(r["price_pct"]), f"{p(r['gp_before'])} → {p(r['gp_after'])}", text(r["notified"]) or "-",
-                short(r["risk"], 40)] for r in part],
-              [2.3, 0.9, 1.0, 1.1, 0.9, 1.7, 0.9, 3.3], y=2.85 if i == 0 else 1.7)
+        table(s, ["Product", "Current price", "New January price", "Increase", "Effective"],
+              [[short(r["product"], 40), money2(r["price"]), money2(r["price_new"]), p(r["price_pct"]), text(r["eff"])]
+               for r in part], [4.4, 1.9, 2.1, 1.5, 2.0], y=2.85 if i == 0 else 1.7)
+        footnote(s, "Supplier increases: " + " · ".join(JAN_NOTE["items"]))
 
 
 SLIDES = {"react": slide_react, "pen": slide_pen, "stock": slide_stock, "gp": slide_gp,
@@ -390,13 +375,10 @@ SLIDES = {"react": slide_react, "pen": slide_pen, "stock": slide_stock, "gp": sl
 # ----------------------------------------------------------------- category + roll-up
 def category_summary_row(cat):
     t = cat["tables"]
-    s26, s27 = num(cat.get("sales26")), num(cat.get("sales27"))
     jan = t["jan"]
     return {
-        "category": text(cat["category"]),
-        "s26": s26, "s27": s27,
-        "growth": s27 / s26 - 1 if s26 and s27 is not None else None,
-        "gp26": pct(cat.get("gp26")), "gp27": pct(cat.get("gp27")),
+        "category": text(cat["category"]), "manager": text(cat.get("manager")),
+        "answered": sum(1 for k in SLIDES if t[k]),
         "react": ssum(t["react"], "potential"),
         "pen": ssum(t["pen"], "add_rev"),
         "out": ssum(t["out"], "value"),
@@ -404,39 +386,27 @@ def category_summary_row(cat):
     }
 
 
-def add_category(prs, cat):
-    # divider / summary
-    s = blank(prs)
-    header(s, text(cat["category"]) + " - 2027 plan", f"Category plan · {text(cat.get('manager'))}")
-    row = category_summary_row(cat)
-    kpis(s, [("2026 net sales", money(row["s26"])), ("2027 target", money(row["s27"])),
-             ("Growth", p(row["growth"])), ("GP% 2026 → 2027", f"{p(row['gp26'])} → {p(row['gp27'])}")])
-    msgs = [text(cat.get(k)) for k in ("msg1", "msg2", "msg3") if text(cat.get(k))]
-    tb(s, 0.6, 2.9, 12, 0.4, "Key messages", 16, True, TEAL)
-    tb(s, 0.6, 3.35, 12, 3.4, [f"•  {m}" for m in msgs] or ["(none provided)"], 18, False, RGBColor(0x22, 0x22, 0x22))
+def add_category(prs, cat, divider=True):
+    if divider:
+        s = blank(prs)
+        rect(s, 0, 0, 13.333, 7.5, NAVY)
+        tb(s, 0.8, 2.9, 11.5, 1.0, text(cat["category"]), 44, True, WHITE)
+        tb(s, 0.8, 3.9, 11.5, 0.6, text(cat.get("manager")), 20, False, RGBColor(0xBF, 0xD7, 0xEA))
     for spec in SHEETS:
         SLIDES[spec["key"]](prs, cat, cat["tables"][spec["key"]])
-    if text(cat.get("support")):
-        s = blank(prs)
-        header(s, "What we need to deliver this plan", f"{text(cat['category'])} · Support needed")
-        tb(s, 0.6, 1.8, 12, 4.5, text(cat["support"]), 20, False, RGBColor(0x22, 0x22, 0x22))
 
 
 def add_rollup(prs, cats):
     rows = [category_summary_row(c) for c in cats]
     s = blank(prs)
-    header(s, "2027 plan by category", "Company roll-up")
-    body = [[r["category"], money(r["s26"]), money(r["s27"]), p(r["growth"]),
-             f"{p(r['gp26'])} → {p(r['gp27'])}", money(r["react"]), money(r["pen"]), money(r["out"]),
+    header(s, "2027 plan by category", "Roll-up")
+    body = [[r["category"], r["manager"], f"{r['answered']}/6", money(r["react"]), money(r["pen"]), money(r["out"]),
              p(r["jan"])] for r in rows]
-    tot26, tot27 = sum(r["s26"] or 0 for r in rows), sum(r["s27"] or 0 for r in rows)
-    body.append(["TOTAL", money(tot26), money(tot27), p(tot27 / tot26 - 1) if tot26 else "-", "",
-                 money(sum(r["react"] for r in rows)), money(sum(r["pen"] for r in rows)),
+    body.append(["TOTAL", "", "", money(sum(r["react"] for r in rows)), money(sum(r["pen"] for r in rows)),
                  money(sum(r["out"] for r in rows)), ""])
-    table(s, ["Category", "2026 sales", "2027 target", "Growth", "GP% 26 → 27", "Reactivation", "Penetration upside",
-              "Stock to exit", "Avg Jan price ↑"], body, [2.2, 1.2, 1.2, 0.9, 1.6, 1.3, 1.4, 1.2, 1.1], y=1.8, size=11)
-    tb(s, 0.6, 6.6, 12, 0.4, "Reactivation and penetration figures are 2027 revenue potential; "
-       "stock to exit is stock value at cost.", 10, False, GREY)
+    table(s, ["Category", "Manager", "Answered", "Reactivation potential", "Penetration upside", "Stock to exit",
+              "Avg Jan price ↑"], body, [2.3, 2.0, 1.1, 1.8, 1.7, 1.4, 1.5], y=1.8, size=12)
+    footnote(s, "Reactivation and penetration are 2027 revenue potential; stock to exit is stock value at cost.")
 
 
 def build(cats, out):
@@ -444,11 +414,12 @@ def build(cats, out):
     s = blank(prs)
     rect(s, 0, 0, 13.333, 7.5, NAVY)
     tb(s, 0.8, 2.5, 11.5, 1.2, "2027 Planning", 48, True, WHITE)
-    tb(s, 0.8, 3.7, 11.5, 0.8, "Category plans", 24, False, RGBColor(0xBF, 0xD7, 0xEA))
+    sub = (f"{text(cats[0]['category'])} · {text(cats[0].get('manager'))}" if len(cats) == 1 else "Category plans")
+    tb(s, 0.8, 3.7, 11.5, 0.8, sub, 24, False, RGBColor(0xBF, 0xD7, 0xEA))
     if len(cats) > 1:
         add_rollup(prs, cats)
     for c in cats:
-        add_category(prs, c)
+        add_category(prs, c, divider=len(cats) > 1)
     prs.save(out)
     return out
 

@@ -34,7 +34,7 @@ def build(path):
          "you do not need to build any slides.", Font(size=11)),
         ("", None),
         ("How to fill it in", Font(size=13, bold=True, color=NAVY)),
-        ("1.  'Category' tab: name, 2026 result, 2027 targets and your three key messages.", None),
+        ("1.  'Category' tab: your category and your name.", None),
         ("2.  Tabs 1-6: one tab per planning question we agreed with the MD. One row per customer / product. "
          "Use as many of the 20 rows as you need.", None),
         ("3.  Yellow cells = you type or pick from a dropdown.  Grey cells = formulas, leave them alone.", None),
@@ -79,14 +79,6 @@ def build(path):
             b.number_format = fmt
         g = ws.cell(row=i, column=3, value=guide)
         g.font = Font(italic=True, color="888888")
-    growth_row = 3 + len(CATEGORY_FIELDS)
-    ws.cell(row=growth_row, column=1, value="2027 sales growth (auto)").font = Font(bold=True)
-    g = ws.cell(row=growth_row, column=2, value='=IF(OR(B5="",B7="",B5=0),"",B7/B5-1)')
-    g.number_format = PCT
-    g.fill = CALC_FILL
-    g.border = BOX
-    for r in (9, 10, 11, 12):
-        ws.row_dimensions[r].height = 36 if r != 12 else 54
 
     # ---------------------------------------------------------------- data tabs
     for spec in SHEETS:
@@ -97,7 +89,8 @@ def build(path):
         ws["A1"].font = Font(size=15, bold=True, color=NAVY)
         ws["A2"] = spec["question"]
         ws["A2"].font = Font(bold=True)
-        ws["A3"] = spec["hint"]
+        note = spec.get("note")
+        ws["A3"] = spec["hint"] + (f"  {note['label']}: " + "; ".join(note["items"]) if note else "")
         ws["A3"].font = Font(italic=True, color="666666")
         for r in (2, 3):
             ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=min(ncol, 9))
@@ -135,12 +128,6 @@ def build(path):
         ws.freeze_panes = ws.cell(row=FIRST_ROW, column=2)
 
         # sheet-specific highlights
-        if spec["key"] == "jan":
-            rng = f"{letter['gp_after']}{FIRST_ROW}:{letter['gp_after']}{LAST_ROW}"
-            ws.conditional_formatting.add(rng, FormulaRule(
-                formula=[f'AND(ISNUMBER({letter["gp_after"]}{FIRST_ROW}),'
-                         f'{letter["gp_after"]}{FIRST_ROW}<{letter["gp_before"]}{FIRST_ROW})'],
-                font=Font(color="C00000", bold=True)))
         if spec["key"] == "gp":
             rng = f"{letter['gp_now']}{FIRST_ROW}:{letter['gp_now']}{LAST_ROW}"
             ws.conditional_formatting.add(rng, FormulaRule(

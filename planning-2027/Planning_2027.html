@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>2027 Category Plan</title>
+<meta name="claude:search" content="A slide-style planning form. Each slide asks one 2027 planning question and holds a table to fill in: lapsed customers, key product penetration, stock-outs and volumes, GP% on key items, phase-outs and January price increases. Several categories can be kept side by side, and the answers build into a PowerPoint deck. Also known as a planning questionnaire or fill-in presentation.">
 <style>
 :root{--navy:#1F3A5F;--teal:#1B8A8F;--light:#F2F4F8;--line:#D9DEE7;--red:#C00000;--ink:#1d2433;--grey:#667085;--yellow:#FFFBEA}
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.45 -apple-system,"Segoe UI",Roboto,Calibri,sans-serif;color:var(--ink);background:#E6EAF1}
 button{font:inherit}
-/* ---------- top bar */
 .topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:9px 18px;background:#fff;border-bottom:1px solid var(--line)}
 .brand{font-weight:700;color:var(--navy);font-size:17px}
-.chip{background:var(--light);border-radius:14px;padding:3px 12px;font-size:13px;color:var(--navy);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{background:var(--light);border:0;border-radius:14px;padding:4px 12px;font-size:13px;color:var(--navy);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
 .topbar .sp{flex:1}
 .msg{color:var(--grey);font-size:12px}
 .btn{padding:7px 13px;border-radius:6px;border:1px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer}
@@ -22,34 +22,34 @@ button{font:inherit}
 .btn.danger{border-color:var(--red);color:var(--red)}
 .btn:disabled{opacity:.45;cursor:default}
 .hide{display:none!important}
-/* ---------- layout */
 .layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:18px;padding:18px;max-width:1760px;margin:0 auto}
 .norail .layout{grid-template-columns:minmax(0,1fr)}
 .norail .rail{display:none}
 .rail{position:sticky;top:62px;align-self:start;max-height:calc(100vh - 78px);overflow:auto;padding-right:4px}
 .thumb{display:flex;align-items:center;gap:10px;padding:9px 10px;margin:0 0 8px;border-radius:9px;background:#fff;border:2px solid transparent;cursor:pointer;box-shadow:0 1px 3px rgba(20,35,60,.1)}
-.thumb:hover{border-color:#c5d3e6}
-.thumb.on{border-color:var(--teal)}
+.thumb:hover{border-color:#c5d3e6}.thumb.on{border-color:var(--teal)}
 .thumb .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--light);color:var(--navy);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
 .thumb.done .n{background:var(--teal);color:#fff}
 .thumb .l{font-size:13px;line-height:1.25;color:var(--navy);font-weight:600}
 .thumb .l small{display:block;color:var(--grey);font-weight:400}
-/* ---------- the slide */
 .stagewrap{min-width:0}
 .slide{position:relative;background:#fff;border-radius:10px;box-shadow:0 8px 28px rgba(20,35,60,.14);aspect-ratio:16/9;padding:36px 40px 26px;display:flex;flex-direction:column}
 .slide::before{content:"";position:absolute;left:0;right:0;top:0;height:9px;background:var(--navy);border-radius:10px 10px 0 0}
 .slide.dark{background:var(--navy);color:#fff}.slide.dark::before{background:var(--teal)}
 .kicker{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--teal)}
 .stitle{margin:2px 0 6px;font-size:29px;line-height:1.15;color:var(--navy)}
-.ask{margin:0 0 2px;font-weight:600;font-size:15px}
+.ask{margin:0 0 2px;font-weight:600;font-size:16px}
 .tip{margin:0 0 12px;color:var(--grey);font-size:13px}
+.note{margin:0 0 12px;padding:9px 14px;border-left:4px solid var(--teal);background:#E8F4F4;border-radius:0 8px 8px 0;font-size:14px}
+.note b{color:var(--navy);margin-right:6px}
+.note span{display:inline-block;margin:2px 4px 2px 0;padding:2px 10px;background:#fff;border-radius:12px;border:1px solid #bfdcdc;font-weight:600}
 .kpis{display:flex;gap:12px;margin:0 0 14px}
 .kpi{flex:1;background:var(--light);border-radius:8px;padding:8px 14px}
 .kpi b{display:block;font-size:22px;color:var(--navy);line-height:1.2}
 .kpi small{color:var(--grey);font-size:12px}
 .below{display:flex;align-items:center;gap:14px;margin-top:10px}
 .foot{margin-top:auto;padding-top:12px;font-size:11px;color:var(--grey);display:flex;justify-content:space-between}
-/* ---------- tables */
+.dark .foot{color:#9fb4cc}
 .tscroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
 table.t{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;font-size:13px}
 .t th{background:var(--navy);color:#fff;font-weight:600;padding:9px 8px;text-align:left;vertical-align:bottom;font-size:12px;line-height:1.25}
@@ -68,36 +68,45 @@ table.t{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;
 .t td:focus-within{outline:2px solid var(--teal);outline-offset:-2px;background:#fff;z-index:5}
 .t tfoot td{background:var(--light);font-weight:700;padding:8px;color:var(--navy);border-right:0}
 .sfx{position:relative}.sfx input{padding-right:22px}.sfx span{position:absolute;right:8px;top:8px;color:var(--grey)}
-/* ---------- title / numbers / finish slides */
-.titlebox{margin:auto 0}
-.big{font-size:56px;font-weight:700;line-height:1.05}
-.sub{font-size:24px;color:#BFD7EA;margin:6px 0 30px}
-.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:760px}
-.tgrid label{display:block;font-size:13px;color:#BFD7EA;margin-bottom:4px}
-.tgrid input{width:100%;padding:12px 14px;font-size:20px;border-radius:8px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff}
-.tgrid input:focus{outline:none;border-color:#fff;background:rgba(255,255,255,.18)}
-.tgrid input::placeholder{color:rgba(255,255,255,.45)}
-.hw{color:#BFD7EA;margin-top:24px;font-size:14px;max-width:640px}
-.lab{font-weight:700;color:var(--teal);margin:18px 0 6px;font-size:15px}
-.mrow{display:flex;gap:10px;align-items:center;margin:0 0 6px}
-.mrow span{width:26px;height:26px;border-radius:50%;background:var(--light);color:var(--navy);font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
-.mrow input,.supp{width:100%;padding:9px 11px;font:inherit;font-size:16px;border:1px solid #c3cad6;border-radius:6px;background:var(--yellow)}
-.supp{min-height:74px;resize:vertical}
+/* start slide */
+.big{font-size:52px;font-weight:700;line-height:1.05}
+.sub{font-size:22px;color:#BFD7EA;margin:4px 0 22px}
+.dark label{display:block;font-size:13px;color:#BFD7EA;margin-bottom:4px}
+.dark input{width:100%;padding:11px 13px;font-size:18px;border-radius:8px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font-family:inherit}
+.dark input:focus{outline:none;border-color:#fff;background:rgba(255,255,255,.18)}
+.dark input::placeholder{color:rgba(255,255,255,.45)}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:14px;align-items:end;max-width:900px}
+.dark .btn{border-color:#fff;background:transparent;color:#fff}.dark .btn:hover{background:rgba(255,255,255,.15)}
+.dark .btn.pri{background:var(--teal);border-color:var(--teal)}
+.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:8px 0 18px;max-width:1000px}
+.cat{background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.2);border-radius:10px;padding:12px 14px;cursor:pointer}
+.cat:hover{background:rgba(255,255,255,.18)}.cat.on{border-color:var(--teal);background:rgba(27,138,143,.25)}
+.cat b{display:block;font-size:17px}.cat small{color:#BFD7EA}
+.lab{font-weight:700;color:#BFD7EA;margin:12px 0 4px;font-size:14px}
+.save{margin-top:14px;font-size:13px;color:#BFD7EA;max-width:820px}
+/* review slide */
 .fin{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:26px;margin-top:6px}
 table.list{border-collapse:collapse;width:100%}
 table.list th,table.list td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;font-size:14px}
 table.list th{background:var(--navy);color:#fff}
-.ok{color:var(--teal);font-weight:700}
-.todo{color:#b26b00;font-weight:600}
+.ok{color:var(--teal);font-weight:700}.todo{color:#b26b00;font-weight:600}
 .actions{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
-.coord{margin-top:20px;border-top:2px dashed var(--line);padding-top:14px}
-.coord h3{margin:0 0 4px;color:var(--navy);font-size:16px}
+.actions .box{padding:10px 14px;background:#E8F4F4;border-radius:8px;font-size:14px}
+.coord{margin-top:18px;border-top:2px dashed var(--line);padding-top:12px}
+.coord h3{margin:0 0 2px;color:var(--navy);font-size:16px}
 .coord .hint{color:var(--grey);font-size:13px;margin:0 0 8px}
-/* ---------- pager */
+.coord textarea{width:100%;min-height:54px;font:12px/1.3 monospace;padding:6px;border:1px solid #c3cad6;border-radius:6px;background:var(--yellow)}
 .pager{display:flex;justify-content:center;align-items:center;gap:16px;margin:14px 0 0}
 .pager .pos{color:var(--grey);font-size:14px;min-width:70px;text-align:center}
-@media(max-width:1500px){.layout{padding:14px 14px}.slide{padding:32px 28px 22px}}
-@media(max-width:1000px){.layout{grid-template-columns:minmax(0,1fr)}.rail{display:none}.slide{padding:30px 20px 20px}.stitle{font-size:23px}.fin{grid-template-columns:1fr}}
+/* dialogs */
+.ov{position:fixed;inset:0;background:rgba(15,25,45,.5);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
+.dlg{background:#fff;border-radius:12px;padding:22px 24px;max-width:520px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.dlg h3{margin:0 0 8px;color:var(--navy)}.dlg p{margin:0 0 14px}
+.dlg textarea{width:100%;height:160px;font:12px/1.3 monospace;padding:8px;border:1px solid #c3cad6;border-radius:6px}
+.dlg .row{display:flex;gap:10px;justify-content:flex-end}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 18px;border-radius:8px;z-index:120;box-shadow:0 6px 20px rgba(0,0,0,.3);max-width:90vw}
+@media(max-width:1500px){.layout{padding:14px}.slide{padding:32px 28px 22px}}
+@media(max-width:1000px){.layout{grid-template-columns:minmax(0,1fr)}.rail{display:none}.slide{padding:30px 20px 20px}.stitle{font-size:23px}.fin,.srow{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -105,13 +114,10 @@ table.list th{background:var(--navy);color:#fff}
   <div class="topbar">
     <button class="btn" id="btnRail" title="Show / hide slide list">☰ Slides</button>
     <span class="brand">2027 Plan</span>
-    <span class="chip" id="catChip">New category</span>
+    <button class="chip" id="catChip" title="Change category">Choose category</button>
     <span class="sp"></span>
-    <span class="msg" id="saved">Auto-saves in this browser</span>
-    <button class="btn" id="btnLoad">Load answers…</button>
+    <span class="msg" id="saved"></span>
     <button class="btn" id="btnDeck">Preview my deck</button>
-    <button class="btn pri" id="btnSave">Download my answers</button>
-    <input type="file" id="fileLoad" accept=".json" class="hide">
   </div>
   <div class="layout">
     <nav class="rail" id="rail"></nav>
@@ -224,8 +230,10 @@ table.list th{background:var(--navy);color:#fff}
 //# sourceMappingURL=pptxgen.bundle.js.map
 </script>
 <script>
-const SPEC = {"category": [{"label": "Category", "key": "category", "fmt": "", "guide": "e.g. Dairy, Frozen, Dry Grocery"}, {"label": "Category manager", "key": "manager", "fmt": "", "guide": "Your name"}, {"label": "2026 net sales ($)", "key": "sales26", "fmt": "usd", "guide": "Full-year estimate is fine"}, {"label": "2026 GP %", "key": "gp26", "fmt": "pct", "guide": "Gross profit / net sales"}, {"label": "2027 net sales target ($)", "key": "sales27", "fmt": "usd", "guide": "What the plan below adds up to"}, {"label": "2027 GP % target", "key": "gp27", "fmt": "pct", "guide": ""}, {"label": "Key message 1", "key": "msg1", "fmt": "", "guide": "One sentence: the most important thing about your 2027 plan"}, {"label": "Key message 2", "key": "msg2", "fmt": "", "guide": "One sentence"}, {"label": "Key message 3", "key": "msg3", "fmt": "", "guide": "One sentence"}, {"label": "Support needed from MD / other departments", "key": "support", "fmt": "", "guide": "Budget, stock, sales help, systems, supplier support ... what do you need?"}], "sheets": [{"key": "react", "tab": "1 Reactivation", "title": "1. Lapsed large customers to reactivate", "question": "We reduced customer count while growing revenue. Review any LARGE customers that have dropped off and need reactivating.", "hint": "List every customer that was large and has stopped (or sharply slowed) ordering. Key / chain account managers: add what you know about why and what it would take.", "cols": [{"key": "customer", "header": "Customer", "kind": "in", "fmt": "", "options": null, "w": 30, "wide": false}, {"key": "am", "header": "Account manager", "kind": "in", "fmt": "", "options": null, "w": 18, "wide": false}, {"key": "last_order", "header": "Last order date", "kind": "in", "fmt": "date", "options": null, "w": 13, "wide": false}, {"key": "prior_sales", "header": "Annual sales before drop-off ($)", "kind": "in", "fmt": "usd", "options": null, "w": 16, "wide": false}, {"key": "reason", "header": "Why they stopped", "kind": "in", "fmt": "", "options": ["Price", "Service / stock-outs", "Lost to competitor", "Customer closed / sold", "Moved to another distributor", "Credit / terms", "Unknown - needs investigation"], "w": 26, "wide": false}, {"key": "action", "header": "Reactivation action", "kind": "in", "fmt": "", "options": null, "w": 38, "wide": true}, {"key": "owner", "header": "Owner", "kind": "in", "fmt": "", "options": null, "w": 14, "wide": false}, {"key": "due", "header": "Target date", "kind": "in", "fmt": "date", "options": null, "w": 12, "wide": false}, {"key": "likelihood", "header": "Likelihood", "kind": "in", "fmt": "", "options": ["High", "Medium", "Low"], "w": 12, "wide": false}, {"key": "potential", "header": "2027 revenue potential ($)", "kind": "in", "fmt": "usd", "options": null, "w": 16, "wide": false}]}, {"key": "pen", "tab": "2 Penetration", "title": "2. Key product penetration and realistic growth", "question": "What is your current key product penetration, and what growth could realistically be achieved?", "hint": "Penetration = customers buying the product / total active customers in your category. Enter your counts and the 2027 target; this page works out customers to add and the revenue.", "cols": [{"key": "product", "header": "Key product / product group", "kind": "in", "fmt": "", "options": null, "w": 32, "wide": false}, {"key": "buying", "header": "Customers buying now", "kind": "in", "fmt": "num", "options": null, "w": 13, "wide": false}, {"key": "active", "header": "Total active customers (category)", "kind": "in", "fmt": "num", "options": null, "w": 15, "wide": false}, {"key": "pen_now", "header": "Penetration now", "kind": "calc", "fmt": "pct", "options": null, "w": 12, "wide": false}, {"key": "pen_tgt", "header": "Target penetration 2027", "kind": "in", "fmt": "pct", "options": null, "w": 13, "wide": false}, {"key": "avg_rev", "header": "Avg annual $ per buying customer", "kind": "in", "fmt": "usd", "options": null, "w": 16, "wide": false}, {"key": "add_cust", "header": "Customers to add", "kind": "calc", "fmt": "num", "options": null, "w": 12, "wide": false}, {"key": "add_rev", "header": "Incremental revenue ($)", "kind": "calc", "fmt": "usd", "options": null, "w": 15, "wide": false}, {"key": "why", "header": "Why is this realistic? (basis / assumption)", "kind": "in", "fmt": "", "options": null, "w": 44, "wide": true}]}, {"key": "stock", "tab": "3 Stock-outs", "title": "3. Reducing stock-outs - what procurement needs to buy", "question": "Based on the penetration you need to achieve, how and what volumes would procurement need to purchase to stop running out?", "hint": "Monthly units needed in 2027 should reflect your penetration target from tab 2. This page calculates annual volume and a reorder point (weekly demand x (lead time + safety stock)).", "cols": [{"key": "product", "header": "Product / SKU", "kind": "in", "fmt": "", "options": null, "w": 32, "wide": false}, {"key": "supplier", "header": "Supplier", "kind": "in", "fmt": "", "options": null, "w": 20, "wide": false}, {"key": "outs", "header": "Stock-outs last 12 months (count)", "kind": "in", "fmt": "num", "options": null, "w": 14, "wide": false}, {"key": "cause", "header": "Main cause", "kind": "in", "fmt": "", "options": ["Supplier late / short-shipped", "Forecast too low", "Order placed too late", "Lead time too long", "Freight / port delay", "Quality hold", "Other"], "w": 26, "wide": false}, {"key": "units_now", "header": "Avg monthly units sold now", "kind": "in", "fmt": "num", "options": null, "w": 14, "wide": false}, {"key": "units_27", "header": "Monthly units needed 2027", "kind": "in", "fmt": "num", "options": null, "w": 14, "wide": false}, {"key": "lift", "header": "Increase vs now", "kind": "calc", "fmt": "pct", "options": null, "w": 11, "wide": false}, {"key": "lead", "header": "Lead time (weeks)", "kind": "in", "fmt": "num", "options": null, "w": 11, "wide": false}, {"key": "safety", "header": "Safety stock (weeks)", "kind": "in", "fmt": "num", "options": null, "w": 11, "wide": false}, {"key": "annual", "header": "Annual volume to buy (units)", "kind": "calc", "fmt": "num", "options": null, "w": 14, "wide": false}, {"key": "rop", "header": "Reorder point (units)", "kind": "calc", "fmt": "num", "options": null, "w": 13, "wide": false}, {"key": "action", "header": "Purchasing plan / ask of procurement", "kind": "in", "fmt": "", "options": null, "w": 44, "wide": true}]}, {"key": "gp", "tab": "4 GP% Improvement", "title": "4. Improving GP% on key items", "question": "How do we improve GP% on key items in your category? If the market can take an increase, what price? If not, what supplier cost is needed?", "hint": "GP% = (price - cost) / price. Enter unit cost, unit price and the target GP%; this page shows the price needed AND the supplier cost needed if the price cannot move.", "cols": [{"key": "item", "header": "Key item", "kind": "in", "fmt": "", "options": null, "w": 32, "wide": false}, {"key": "supplier", "header": "Supplier", "kind": "in", "fmt": "", "options": null, "w": 20, "wide": false}, {"key": "cost", "header": "Unit cost ($)", "kind": "in", "fmt": "usd2", "options": null, "w": 11, "wide": false}, {"key": "price", "header": "Unit selling price ($)", "kind": "in", "fmt": "usd2", "options": null, "w": 12, "wide": false}, {"key": "gp_now", "header": "GP% now", "kind": "calc", "fmt": "pct", "options": null, "w": 10, "wide": false}, {"key": "gp_tgt", "header": "Target GP%", "kind": "in", "fmt": "pct", "options": null, "w": 10, "wide": false}, {"key": "market", "header": "Can market take an increase?", "kind": "in", "fmt": "", "options": ["Yes", "Partial", "No"], "w": 15, "wide": false}, {"key": "price_need", "header": "Price needed for target ($)", "kind": "calc", "fmt": "usd2", "options": null, "w": 13, "wide": false}, {"key": "price_pct", "header": "Price increase needed", "kind": "calc", "fmt": "pct", "options": null, "w": 12, "wide": false}, {"key": "cost_need", "header": "Supplier cost needed at current price ($)", "kind": "calc", "fmt": "usd2", "options": null, "w": 15, "wide": false}, {"key": "cost_pct", "header": "Supplier cost reduction needed", "kind": "calc", "fmt": "pct", "options": null, "w": 14, "wide": false}, {"key": "action", "header": "Action / negotiation plan", "kind": "in", "fmt": "", "options": null, "w": 40, "wide": true}, {"key": "due", "header": "By when", "kind": "in", "fmt": "date", "options": null, "w": 11, "wide": false}]}, {"key": "out", "tab": "5 Phase-out", "title": "5. Products to phase out if a proper GP cannot be met", "question": "If a proper GP cannot be met - how and when can this product be phased out so storage and funds go to faster-moving, higher-GP existing or new products?", "hint": "Months of stock = units on hand / average monthly units sold. Name the replacement product so we can show where the freed-up cash and space go.", "cols": [{"key": "product", "header": "Product / SKU", "kind": "in", "fmt": "", "options": null, "w": 32, "wide": false}, {"key": "supplier", "header": "Supplier", "kind": "in", "fmt": "", "options": null, "w": 20, "wide": false}, {"key": "gp", "header": "Current GP%", "kind": "in", "fmt": "pct", "options": null, "w": 11, "wide": false}, {"key": "onhand", "header": "Units on hand", "kind": "in", "fmt": "num", "options": null, "w": 12, "wide": false}, {"key": "cost", "header": "Unit cost ($)", "kind": "in", "fmt": "usd2", "options": null, "w": 11, "wide": false}, {"key": "value", "header": "Stock value ($)", "kind": "calc", "fmt": "usd", "options": null, "w": 13, "wide": false}, {"key": "rate", "header": "Avg monthly units sold", "kind": "in", "fmt": "num", "options": null, "w": 13, "wide": false}, {"key": "months", "header": "Months of stock", "kind": "calc", "fmt": "num1", "options": null, "w": 11, "wide": false}, {"key": "exit", "header": "Exit plan", "kind": "in", "fmt": "", "options": ["Sell through - no reorder", "Clearance / promo", "Return to supplier", "Delist now - write off", "Transfer / other channel"], "w": 24, "wide": false}, {"key": "start", "header": "Phase-out start", "kind": "in", "fmt": "date", "options": null, "w": 12, "wide": false}, {"key": "end", "header": "Fully out by", "kind": "in", "fmt": "date", "options": null, "w": 12, "wide": false}, {"key": "replace", "header": "Replacement (faster / higher GP)", "kind": "in", "fmt": "", "options": null, "w": 30, "wide": false}, {"key": "gp_new", "header": "Replacement GP%", "kind": "in", "fmt": "pct", "options": null, "w": 12, "wide": false}]}, {"key": "jan", "tab": "6 Jan Price Increases", "title": "6. January price increases passing on supplier increases", "question": "What price increases are you implementing in January based on the supplier increases for your category?", "hint": "Enter the supplier increase % and your new January price. This page shows the customer price increase and whether GP% is protected (red = GP% falls).", "cols": [{"key": "product", "header": "Product / SKU", "kind": "in", "fmt": "", "options": null, "w": 32, "wide": false}, {"key": "supplier", "header": "Supplier", "kind": "in", "fmt": "", "options": null, "w": 20, "wide": false}, {"key": "sup_pct", "header": "Supplier increase %", "kind": "in", "fmt": "pct", "options": null, "w": 12, "wide": false}, {"key": "cost", "header": "Current unit cost ($)", "kind": "in", "fmt": "usd2", "options": null, "w": 12, "wide": false}, {"key": "cost_new", "header": "New unit cost ($)", "kind": "calc", "fmt": "usd2", "options": null, "w": 12, "wide": false}, {"key": "price", "header": "Current price ($)", "kind": "in", "fmt": "usd2", "options": null, "w": 12, "wide": false}, {"key": "price_new", "header": "New January price ($)", "kind": "in", "fmt": "usd2", "options": null, "w": 13, "wide": false}, {"key": "price_pct", "header": "Customer price increase", "kind": "calc", "fmt": "pct", "options": null, "w": 12, "wide": false}, {"key": "gp_before", "header": "GP% before", "kind": "calc", "fmt": "pct", "options": null, "w": 10, "wide": false}, {"key": "gp_after", "header": "GP% after", "kind": "calc", "fmt": "pct", "options": null, "w": 10, "wide": false}, {"key": "eff", "header": "Effective date", "kind": "in", "fmt": "date", "options": null, "w": 12, "wide": false}, {"key": "notified", "header": "Customers notified?", "kind": "in", "fmt": "", "options": ["Yes", "Planned", "No"], "w": 12, "wide": false}, {"key": "risk", "header": "Key accounts at risk / comment", "kind": "in", "fmt": "", "options": null, "w": 40, "wide": true}]}]};
-/* ---------------------------------------------------------------- helpers */
+const SPEC = {"category": [{"label": "Category", "key": "category", "fmt": "", "guide": "e.g. Dairy, Frozen, Dry Grocery"}, {"label": "Category manager", "key": "manager", "fmt": "", "guide": "Your name"}], "sheets": [{"key": "react", "tab": "1 Reactivation", "title": "1. Lapsed customers", "question": "Which large customers have dropped off and need reactivating?", "hint": "List each one, why they stopped, and how we win them back.", "note": null, "cols": [{"key": "customer", "header": "Customer", "kind": "in", "fmt": "", "options": null, "w": 30, "wide": false}, {"key": "prior_sales", "header": "Annual sales before drop-off ($)", "kind": "in", "fmt": "usd", "options": null, "w": 16, "wide": false}, {"key": "reason", "header": "Why they stopped", "kind": "in", "fmt": "", "options": ["Price", "Service / stock-outs", "Lost to competitor", "Customer closed / sold", "Moved to another distributor", "Credit / terms", "Unknown - needs investigation"], "w": 26, "wide": false}, {"key": "action", "header": "Reactivation action", "kind": "in", "fmt": "", "options": null, "w": 38, "wide": true}, {"key": "due", "header": "Target reactivation date", "kind": "in", "fmt": "date", "options": null, "w": 14, "wide": false}, {"key": "likelihood", "header": "Likelihood", "kind": "in", "fmt": "", "options": ["High", "Medium", "Low"], "w": 12, "wide": false}, {"key": "potential", "header": "2027 revenue potential ($)", "kind": "in", "fmt": "usd", "options": null, "w": 16, "wide": false}]}, {"key": "pen", "tab": "2 Penetration", "title": "2. Key product penetration", "question": "What is penetration today, and what growth is realistic?", "hint": "Penetration = customers buying ÷ total active customers.", "note": null, "cols": [{"key": "product", "header": "Key product / product group", "kind": "in", "fmt": "", "options": null, "w": 32, "wide": false}, {"key": "buying", "header": "Customers buying now", "kind": "in", "fmt": "num", "options": null, "w": 13, "wide": false}, {"key": "active", "header": "Total active customers (category)", "kind": "in", "fmt": "num", "options": null, "w": 15, "wide": false}, {"key": "pen_now", "header": "Penetration now", "kind": "calc", "fmt": "pct", "options": null, "w": 12, "wide": false}, {"key": "pen_tgt", "header": "Target penetration 2027", "kind": "in", "fmt": "pct", "options": null, "w": 13, "wide": false}, {"key": "avg_rev", "header": "Avg annual $ per buying customer", "kind": "in", "fmt": "usd", "options": null, "w": 16, "wide": false}, {"key": "add_cust", "header": "Customers to add", "kind": "calc", "fmt": "num", "options": null, "w": 12, "wide": false}, {"key": "add_rev", "header": "Incremental revenue ($)", "kind": "calc", "fmt": "usd", "options": null, "w": 15, "wide": false}, {"key": "why", "header": "Why is this realistic?", "kind": "in", "fmt": "", "options": null, "w": 44, "wide": true}]}, {"key": "stock", "tab": "3 Stock-outs", "title": "3. Stock-outs and volumes", "question": "What volumes must procurement buy to reach your penetration targets?", "hint": "Base volumes on your Question 2 targets. Lead time and safety stock are added with Procurement.", "note": null, "cols": [{"key": "product", "header": "Product / SKU", "kind": "in", "fmt": "", "options": null, "w": 32, "wide": false}, {"key": "cause", "header": "Main cause of stock-outs", "kind": "in", "fmt": "", "options": ["Supplier late / short-shipped", "Forecast too low", "Order placed too late", "Lead time too long", "Freight / port delay", "Quality hold", "Other"], "w": 26, "wide": false}, {"key": "units_now", "header": "Avg monthly units sold now", "kind": "in", "fmt": "num", "options": null, "w": 14, "wide": false}, {"key": "units_27", "header": "Monthly units needed 2027", "kind": "in", "fmt": "num", "options": null, "w": 14, "wide": false}, {"key": "lift", "header": "Increase vs now", "kind": "calc", "fmt": "pct", "options": null, "w": 11, "wide": false}, {"key": "annual", "header": "Annual volume to buy (units)", "kind": "calc", "fmt": "num", "options": null, "w": 14, "wide": false}, {"key": "action", "header": "Purchasing plan / ask of procurement", "kind": "in", "fmt": "", "options": null, "w": 44, "wide": true}]}, {"key": "gp", "tab": "4 GP% Improvement", "title": "4. GP% on key items", "question": "How do we lift GP% on key items?", "hint": "Price needed if the market can take it; supplier cost needed if not.", "note": null, "cols": [{"key": "item", "header": "Key item", "kind": "in", "fmt": "", "options": null, "w": 32, "wide": false}, {"key": "cost", "header": "Unit cost ($)", "kind": "in", "fmt": "usd2", "options": null, "w": 11, "wide": false}, {"key": "price", "header": "Unit selling price ($)", "kind": "in", "fmt": "usd2", "options": null, "w": 12, "wide": false}, {"key": "gp_now", "header": "GP% now", "kind": "calc", "fmt": "pct", "options": null, "w": 10, "wide": false}, {"key": "gp_tgt", "header": "Target GP%", "kind": "in", "fmt": "pct", "options": null, "w": 10, "wide": false}, {"key": "market", "header": "Can market take an increase?", "kind": "in", "fmt": "", "options": ["Yes", "Partial", "No"], "w": 15, "wide": false}, {"key": "price_need", "header": "Price needed for target ($)", "kind": "calc", "fmt": "usd2", "options": null, "w": 13, "wide": false}, {"key": "price_pct", "header": "Price increase needed", "kind": "calc", "fmt": "pct", "options": null, "w": 12, "wide": false}, {"key": "cost_need", "header": "Supplier cost needed at current price ($)", "kind": "calc", "fmt": "usd2", "options": null, "w": 15, "wide": false}, {"key": "cost_pct", "header": "Supplier cost reduction needed", "kind": "calc", "fmt": "pct", "options": null, "w": 14, "wide": false}, {"key": "action", "header": "Action / negotiation plan", "kind": "in", "fmt": "", "options": null, "w": 40, "wide": true}, {"key": "due", "header": "By when", "kind": "in", "fmt": "date", "options": null, "w": 11, "wide": false}]}, {"key": "out", "tab": "5 Phase-out", "title": "5. Phase-out", "question": "Which low-GP products can we phase out to free space and cash?", "hint": "Name the faster-moving, higher-GP replacement.", "note": null, "cols": [{"key": "product", "header": "Product / SKU", "kind": "in", "fmt": "", "options": null, "w": 32, "wide": false}, {"key": "gp", "header": "Current GP%", "kind": "in", "fmt": "pct", "options": null, "w": 11, "wide": false}, {"key": "onhand", "header": "Units on hand", "kind": "in", "fmt": "num", "options": null, "w": 12, "wide": false}, {"key": "cost", "header": "Unit cost ($)", "kind": "in", "fmt": "usd2", "options": null, "w": 11, "wide": false}, {"key": "value", "header": "Stock value ($)", "kind": "calc", "fmt": "usd", "options": null, "w": 13, "wide": false}, {"key": "rate", "header": "Avg monthly units sold", "kind": "in", "fmt": "num", "options": null, "w": 13, "wide": false}, {"key": "months", "header": "Months of stock", "kind": "calc", "fmt": "num1", "options": null, "w": 11, "wide": false}, {"key": "exit", "header": "Exit plan", "kind": "in", "fmt": "", "options": ["Sell through - no reorder", "Clearance / promo", "Return to supplier", "Delist now - write off", "Transfer / other channel"], "w": 24, "wide": false}, {"key": "start", "header": "Phase-out start", "kind": "in", "fmt": "date", "options": null, "w": 12, "wide": false}, {"key": "end", "header": "Fully out by", "kind": "in", "fmt": "date", "options": null, "w": 12, "wide": false}, {"key": "replace", "header": "Replacement (faster / higher GP)", "kind": "in", "fmt": "", "options": null, "w": 30, "wide": false}, {"key": "gp_new", "header": "Replacement GP%", "kind": "in", "fmt": "pct", "options": null, "w": 12, "wide": false}]}, {"key": "jan", "tab": "6 January Prices", "title": "6. January price increases", "question": "What price increases are you making in January?", "hint": "Enter the current and new price for each product.", "note": {"label": "Reminder: supplier increases for January", "items": ["Ecocup – 5%", "Ecobox – 5%", "Termopac CPs – 8%", "Plastic 9\" & 6\" plates – 8%", "Meat Trays – 12%", "Foil – 12%"]}, "cols": [{"key": "product", "header": "Product / SKU", "kind": "in", "fmt": "", "options": null, "w": 32, "wide": false}, {"key": "price", "header": "Current price ($)", "kind": "in", "fmt": "usd2", "options": null, "w": 13, "wide": false}, {"key": "price_new", "header": "New January price ($)", "kind": "in", "fmt": "usd2", "options": null, "w": 14, "wide": false}, {"key": "price_pct", "header": "Price increase", "kind": "calc", "fmt": "pct", "options": null, "w": 12, "wide": false}, {"key": "eff", "header": "Effective date", "kind": "in", "fmt": "date", "options": null, "w": 13, "wide": false}]}]};
+
+/* ================================================================ helpers */
+const $ = s => document.querySelector(s);
 const nz = v => (v === "" || v == null || isNaN(+v)) ? null : +v;
 const txt = v => (v == null ? "" : String(v).trim());
 const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + "s")}`;
@@ -239,10 +247,11 @@ const n0 = v => { v = nz(v); return v == null ? "-" : Math.round(v).toLocaleStri
 const fdate = v => { v = txt(v); if (!v) return ""; const d = new Date(v + "T00:00:00"); return isNaN(d) ? v :
   d.toLocaleDateString("en-GB", {day: "2-digit", month: "short", year: "numeric"}); };
 const ssum = (rows, k) => rows.reduce((a, r) => a + (nz(r[k]) || 0), 0);
+const slug = s => txt(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "category";
+const safe = s => (txt(s) || "Category").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
 const fmtVal = (fmt, v) => ({pct: () => pc(v), usd: () => money(v), usd2: () => money2(v), num: () => n0(v),
   num1: () => (nz(v) == null ? "-" : nz(v).toFixed(1))}[fmt] || (() => txt(v) || "-"))();
 
-/* ------------------------------------------------- derived (formula) columns */
 function derive(key, r) {
   const o = {...r}, n = nz;
   if (key === "pen") {
@@ -251,10 +260,9 @@ function derive(key, r) {
     o.add_cust = (t != null && a != null && b != null) ? Math.max(0, Math.round(t * a - b)) : null;
     o.add_rev = (o.add_cust != null && rev != null) ? o.add_cust * rev : null;
   } else if (key === "stock") {
-    const nw = n(r.units_now), t = n(r.units_27), lead = n(r.lead), saf = n(r.safety);
+    const nw = n(r.units_now), t = n(r.units_27);
     o.lift = (t != null && nw) ? t / nw - 1 : null;
     o.annual = t != null ? t * 12 : null;
-    o.rop = (t != null && lead != null && saf != null) ? Math.round(t * 12 / 52 * (lead + saf)) : null;
   } else if (key === "gp") {
     const c = n(r.cost), p = n(r.price), t = n(r.gp_tgt);
     o.gp_now = (c != null && p) ? (p - c) / p : null;
@@ -267,39 +275,33 @@ function derive(key, r) {
     o.value = (oh != null && c != null) ? oh * c : null;
     o.months = (oh != null && rate) ? oh / rate : null;
   } else if (key === "jan") {
-    const c = n(r.cost), s = n(r.sup_pct), p = n(r.price), pn = n(r.price_new);
-    o.cost_new = (c != null && s != null) ? c * (1 + s) : null;
+    const p = n(r.price), pn = n(r.price_new);
     o.price_pct = (p && pn != null) ? pn / p - 1 : null;
-    o.gp_before = (c != null && p) ? (p - c) / p : null;
-    o.gp_after = (pn && o.cost_new != null) ? (pn - o.cost_new) / pn : null;
   }
   return o;
 }
-const liveRows = (plan, sh) => (plan.tables[sh.key] || []).filter(r => txt(r[sh.cols[0].key])).map(r => derive(sh.key, r));
+const liveRows = (p, sh) => ((p.tables || {})[sh.key] || []).filter(r => txt(r[sh.cols[0].key])).map(r => derive(sh.key, r));
 
-/* ---------------------------------------------------------------- state */
-const MAX_ROWS = 20, MIN_ROWS = 3, STORE = "plan2027_v1";
-const $ = s => document.querySelector(s);
-const NUMF = ["pct", "usd", "usd2", "num"];
-const blankPlan = () => ({version: 1, category: {}, tables: Object.fromEntries(SPEC.sheets.map(s => [s.key, []]))});
-function pad(p) {
-  SPEC.sheets.forEach(s => { p.tables[s.key] = p.tables[s.key] || []; while (p.tables[s.key].length < MIN_ROWS) p.tables[s.key].push({}); });
-  return p;
+/* ================================================================ dialogs */
+function toast(msg) {
+  const t = h("div", {class: "toast"}, msg); document.body.append(t); setTimeout(() => t.remove(), 3800);
 }
-let plan = blankPlan();
-try { const s = JSON.parse(localStorage.getItem(STORE) || "null"); if (s && s.tables && s.category) plan = s; } catch (e) {}
-pad(plan);
-let saveTimer = null;
-function saveNow() {
-  clearTimeout(saveTimer); saveTimer = null;
-  try { localStorage.setItem(STORE, JSON.stringify(plan)); $("#saved").textContent = "Saved " + new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}); }
-  catch (e) { $("#saved").textContent = "Could not auto-save - use Download my answers"; }
+function dialog(title, body, buttons, extra) {
+  return new Promise(res => {
+    const ov = h("div", {class: "ov"});
+    const close = v => { ov.remove(); res(v); };
+    ov.append(h("div", {class: "dlg"}, h("h3", {}, title), body ? h("p", {}, body) : "", extra || "",
+      h("div", {class: "row"}, buttons.map(([label, val, cls]) => h("button", {class: "btn " + (cls || ""), onclick: () => close(val)}, label)))));
+    document.body.append(ov);
+  });
 }
-function persist() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300); }
-addEventListener("pagehide", () => { if (saveTimer) saveNow(); });
-document.addEventListener("visibilitychange", () => { if (document.hidden && saveTimer) saveNow(); });
+const confirmDlg = (title, body, ok) => dialog(title, body, [["Cancel", false], [ok || "OK", true, "pri"]]);
+function textDlg(title, body, text) {
+  const ta = h("textarea", {readonly: true}); ta.value = text;
+  const p = dialog(title, body, [["Close", true, "pri"]], ta); setTimeout(() => { ta.focus(); ta.select(); }, 50); return p;
+}
 
-/* ---------------------------------------------------------------- dom helpers */
+/* ================================================================ dom helpers */
 function h(tag, attrs, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -310,6 +312,7 @@ function h(tag, attrs, ...kids) {
   return e;
 }
 const autosize = t => { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; };
+const NUMF = ["pct", "usd", "usd2", "num"];
 function inputFor(col, obj, onchange, attrs = {}) {
   const val = obj[col.key];
   let inp;
@@ -336,14 +339,14 @@ function inputFor(col, obj, onchange, attrs = {}) {
 function toISO(s) {
   s = s.trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  let m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+  const m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
   if (m) { let [, a, b, y] = m; a = +a; b = +b; y = y.length === 2 ? "20" + y : y;
-    const [mo, d] = a > 12 ? [b, a] : [a, b];     // month/day unless the first number can only be a day
+    const [mo, d] = a > 12 ? [b, a] : [a, b];
     return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`; }
   const d = new Date(s);
   return isNaN(d) ? "" : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
-function coerce(col, s) {   // text pasted from Excel -> the value stored for this column
+function coerce(col, s) {   // text pasted from Excel -> value stored for this column
   s = (s || "").trim(); if (!s) return "";
   if (col.options) { const l = s.toLowerCase(); return col.options.find(o => o.toLowerCase() === l) || col.options.find(o => o.toLowerCase().startsWith(l)) || ""; }
   if (col.fmt === "date") return toISO(s);
@@ -356,12 +359,138 @@ function coerce(col, s) {   // text pasted from Excel -> the value stored for th
 const minw = c => c.options ? Math.min(165, Math.max(90, Math.max(...c.options.map(o => o.length)) * 6.4 + 26))
   : c.fmt === "date" ? 110 : c.fmt === "pct" ? 76 : (c.fmt === "usd" || c.fmt === "usd2") ? 86 : (c.fmt === "num" || c.fmt === "num1") ? 82
   : c.wide ? 175 : c.first ? 165 : 100;
-const TOTALS = {react: ["prior_sales", "potential"], pen: ["add_cust", "add_rev"], stock: ["outs", "annual"], gp: [], out: ["value"], jan: []};
+const TOTALS = {react: ["prior_sales", "potential"], pen: ["add_cust", "add_rev"], stock: ["units_now", "units_27", "annual"], gp: [], out: ["value"], jan: []};
+const MAX_ROWS = 20, MIN_ROWS = 3;
 
-/* ---------------------------------------------------------------- slides */
+/* ================================================================ storage: this browser + shared plan */
+const LS2 = "plan2027_v2", LS1 = "plan2027_v1";
+let store = {current: null, manager: "", plans: {}};
+let plan = null;
+const blankTables = () => Object.fromEntries(SPEC.sheets.map(s => [s.key, []]));
+function pad(p) {
+  p.tables = p.tables || blankTables();
+  SPEC.sheets.forEach(s => { p.tables[s.key] = p.tables[s.key] || []; while (p.tables[s.key].length < MIN_ROWS) p.tables[s.key].push({}); });
+  return p;
+}
+function newPlan(name, manager) {
+  let id = slug(name), k = 2;
+  while (store.plans[id] || remoteDocs[id]) id = slug(name) + "-" + k++;
+  return pad({version: 2, id, category: {category: name, manager}, tables: blankTables(), updated: Date.now()});
+}
+function normalize(p) {      // accept answer files from any version
+  if (!p || !p.tables || !p.category) throw new Error("not a plan file");
+  p.category = {category: txt(p.category.category), manager: txt(p.category.manager)};
+  p.id = p.id || slug(p.category.category);
+  return p;
+}
+function loadLocal() {
+  try { const s = JSON.parse(localStorage.getItem(LS2) || "null"); if (s && s.plans) store = s; } catch (e) {}
+  if (!Object.keys(store.plans).length) {
+    try { const o = JSON.parse(localStorage.getItem(LS1) || "null");
+      if (o && o.category && txt(o.category.category)) { const p = pad(normalize({version: 2, ...o})); store.plans[p.id] = p; store.manager = p.category.manager; }
+    } catch (e) {}
+  }
+  Object.values(store.plans).forEach(pad);
+  if (store.current && store.plans[store.current]) plan = store.plans[store.current]; else store.current = null;
+}
+let saveTimer = null;
+function saveLocalNow() {
+  clearTimeout(saveTimer); saveTimer = null;
+  try { localStorage.setItem(LS2, JSON.stringify(store)); if (!remote) setStatus("Saved on this computer"); }
+  catch (e) { setStatus("Could not save here - use Download or Copy"); }
+}
+function setStatus(m) { $("#saved").textContent = m; }
+function persist() {
+  if (plan) plan.updated = Date.now();
+  clearTimeout(saveTimer); saveTimer = setTimeout(saveLocalNow, 300);
+  queueRemote();
+}
+addEventListener("pagehide", () => { if (saveTimer) saveLocalNow(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && saveTimer) saveLocalNow(); });
+
+/* ---- shared plan (only when this page is hosted with the shared-data capability) ---- */
+let remote = null, dl = null, remoteDocs = {}, rTimer = null, rBusy = false;
+const dirty = new Set();
+const counts = p => Object.fromEntries(SPEC.sheets.map(s => [s.key, liveRows(p, s).length]));
+const docOf = p => ({id: p.id, category: p.category.category, manager: p.category.manager, counts: counts(p),
+  updated: p.updated || Date.now(), json: JSON.stringify(p)});
+function queueRemote() {
+  if (!remote || !plan) return;
+  dirty.add(plan.id); clearTimeout(rTimer); rTimer = setTimeout(flushRemote, 1500);
+}
+async function flushRemote() {
+  if (!remote || rBusy || !dirty.size) return;
+  rBusy = true;
+  const ids = [...dirty]; dirty.clear();
+  try {
+    for (const id of ids) if (store.plans[id]) await remote.doc("plans/" + id).set(docOf(store.plans[id]));
+    setStatus("Saved to shared plan " + new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}));
+  } catch (e) {
+    ids.forEach(i => dirty.add(i)); setStatus("Shared save failed - retrying"); clearTimeout(rTimer); rTimer = setTimeout(flushRemote, 5000);
+  }
+  rBusy = false;
+  if (dirty.size && !rTimer) rTimer = setTimeout(flushRemote, 1500);
+}
+async function initRemote() {
+  try {
+    if (!window.claude || !claude.use) return;
+    claude.use("downloads").then(d => { dl = d; }, () => {});
+    const db = await claude.use("db");
+    if (!db) return;
+    remote = db;
+    remote.collection("plans").onSnapshot(snap => {
+      const m = {};
+      snap.docs.forEach(d => { const x = d.data(); if (x && x.id) m[x.id] = x; });
+      remoteDocs = m; if (!/^Saved/.test($("#saved").textContent)) setStatus("Connected to shared plan"); if (current.repaint) current.repaint();
+    }, () => setStatus("Shared plan unavailable - saving on this computer"));
+  } catch (e) { remote = null; }
+}
+function allCategories() {
+  const ids = new Set([...Object.keys(store.plans), ...Object.keys(remoteDocs)]);
+  return [...ids].map(id => {
+    const l = store.plans[id], r = remoteDocs[id];
+    const c = (l && counts(l)) || (r && r.counts) || {};
+    return {id, name: (l ? l.category.category : r.category), manager: (l ? l.category.manager : r.manager), done: Object.values(c).filter(n => n > 0).length,
+            shared: !!r, local: !!l};
+  }).sort((a, b) => a.name.localeCompare(b.name));
+}
+function openCategory(id) {
+  const l = store.plans[id], r = remoteDocs[id];
+  let p = l;
+  if (r && r.json) { try { const rp = pad(normalize(JSON.parse(r.json))); if (!l || (r.updated || 0) > (l.updated || 0)) p = rp; } catch (e) {} }
+  if (!p) return;
+  store.plans[id] = p; store.current = id; plan = p; saveLocalNow(); go(1);
+}
+
+/* ---- files / clipboard ---- */
+async function saveFile(name, data, mime) {
+  const blob = data instanceof Blob ? data : new Blob([data], {type: mime || "application/octet-stream"});
+  if (dl) {
+    try { await dl.save({filename: name, data: blob}); return true; }
+    catch (e1) { try { await dl.save({filename: name, data: await blob.arrayBuffer()}); return true; }
+      catch (e2) { if (/cancel|declin|denied|dismiss/i.test(String((e2 && e2.message) || e2))) return false; } }
+  }
+  try { const a = h("a", {href: URL.createObjectURL(blob), download: name}); document.body.append(a); a.click(); a.remove(); return true; }
+  catch (e) { return false; }
+}
+async function copyText(text, what) {
+  try { await navigator.clipboard.writeText(text); toast("Copied " + what); }
+  catch (e) { await textDlg("Copy " + what, "Select all, copy, then paste it into your email.", text); }
+}
+function cleanPlan(p) {
+  const out = {version: 2, id: p.id, saved: new Date().toISOString(), category: p.category, tables: {}};
+  SPEC.sheets.forEach(s => out.tables[s.key] = (p.tables[s.key] || []).filter(r => txt(r[s.cols[0].key])));
+  return out;
+}
+function parsePlanText(t) {
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a < 0 || b < a) throw new Error("not a plan file");
+  return pad(normalize(JSON.parse(t.slice(a, b + 1))));
+}
+
+/* ================================================================ slides */
 const SLIDES = [
-  {id: "title", label: "Title"},
-  {id: "cat", label: "Your numbers"},
+  {id: "start", label: "Categories"},
   ...SPEC.sheets.map(s => ({id: s.key, label: s.tab.replace(/^\d /, ""), sheet: s})),
   {id: "finish", label: "Review & send"},
 ];
@@ -369,25 +498,28 @@ let cur = 0, current = {};
 const rowsOf = sh => liveRows(plan, sh);
 function isDone(i) {
   const s = SLIDES[i];
-  if (s.id === "title") return !!(txt(plan.category.category) && txt(plan.category.manager));
-  if (s.id === "cat") return nz(plan.category.sales26) != null && nz(plan.category.sales27) != null && !!txt(plan.category.msg1);
+  if (s.id === "start") return !!plan;
+  if (!plan) return false;
   if (s.sheet) return rowsOf(s.sheet).length > 0;
-  if (s.id === "finish") return SLIDES.slice(0, -1).every((_, k) => isDone(k));
+  return SLIDES.slice(1, -1).every((_, k) => isDone(k + 1));
 }
 function renderRail() {
   $("#rail").replaceChildren(...SLIDES.map((s, i) => h("div", {class: "thumb" + (i === cur ? " on" : "") + (isDone(i) ? " done" : ""), onclick: () => go(i)},
     h("span", {class: "n"}, isDone(i) ? "✓" : String(i + 1)),
-    h("span", {class: "l"}, s.label, s.sheet ? h("small", {}, plural(rowsOf(s.sheet).length, "entry", "entries")) : ""))));
-  $("#catChip").textContent = txt(plan.category.category) || "New category";
+    h("span", {class: "l"}, s.label, s.sheet && plan ? h("small", {}, plural(rowsOf(s.sheet).length, "entry", "entries")) : ""))));
+  $("#catChip").textContent = plan ? plan.category.category : "Choose category";
 }
 function onEdit() { persist(); if (current.refresh) current.refresh(); renderRail(); }
 
 function go(i) {
-  cur = Math.max(0, Math.min(SLIDES.length - 1, i));
+  i = Math.max(0, Math.min(SLIDES.length - 1, i));
+  if (i > 0 && !plan) { toast("Add or open a category first"); i = 0; }
+  if (current.leave) current.leave();
+  cur = i;
   const s = SLIDES[cur], el = $("#slide");
-  el.className = "slide" + (s.id === "title" ? " dark" : "");
+  el.className = "slide" + (s.id === "start" ? " dark" : "");
   current = {};
-  el.replaceChildren(...(s.id === "title" ? titleSlide() : s.id === "cat" ? catSlide() : s.id === "finish" ? finishSlide() : sheetSlide(s.sheet)));
+  el.replaceChildren(...(s.id === "start" ? startSlide() : s.id === "finish" ? finishSlide() : sheetSlide(s.sheet)));
   el.append(h("div", {class: "foot"}, h("span", {}, "2027 Planning"), h("span", {}, `${cur + 1} / ${SLIDES.length}`)));
   if (current.refresh) current.refresh();
   el.querySelectorAll("textarea").forEach(autosize);
@@ -397,46 +529,43 @@ function go(i) {
   window.scrollTo({top: 0});
 }
 
-function titleSlide() {
-  const f = (label, key, ph) => h("div", {}, h("label", {}, label),
-    inputFor({key, fmt: ""}, plan.category, () => { persist(); renderRail(); }, {placeholder: ph}));
-  return [h("div", {class: "titlebox"},
-    h("div", {class: "big"}, "2027 Planning"), h("div", {class: "sub"}, "Category plan"),
-    h("div", {class: "tgrid"}, f("Category", "category", "e.g. Dairy"), f("Category manager", "manager", "Your name")),
-    h("p", {class: "hw"}, "Each slide is one of the planning questions. Type straight into the table, add rows as you need them, " +
-      "and press Next. Your answers save automatically. On the last slide, download your answers and send them back."))];
-}
-
-function catSlide() {
-  const kick = h("div", {class: "kicker"}, "Your numbers"), title = h("h2", {class: "stitle"});
-  const cols = [{key: "sales26", header: "2026 net sales ($)", fmt: "usd"}, {key: "gp26", header: "2026 GP %", fmt: "pct"},
-                {key: "sales27", header: "2027 sales target ($)", fmt: "usd"}, {key: "gp27", header: "2027 GP % target", fmt: "pct"}];
-  const growth = h("td", {class: "calc"});
-  const tr = h("tr", {}, cols.map(c => h("td", {}, inputFor(c, plan.category, onEdit))), growth);
-  const table = h("table", {class: "t"}, h("thead", {}, h("tr", {}, [...cols.map(c => c.header), "2027 growth (auto)"].map(x => h("th", {}, x)))), h("tbody", {}, tr));
-  const msgs = [1, 2, 3].map(n => h("div", {class: "mrow"}, h("span", {}, String(n)),
-    inputFor({key: "msg" + n, fmt: ""}, plan.category, onEdit, {placeholder: n === 1 ? "The most important thing about your 2027 plan" : "One sentence"})));
-  const supp = h("textarea", {class: "supp", placeholder: "Budget, stock, sales help, systems, supplier support…"});
-  supp.value = plan.category.support || "";
-  supp.oninput = () => { plan.category.support = supp.value; autosize(supp); onEdit(); };
-  current.refresh = () => {
-    const a = nz(plan.category.sales26), b = nz(plan.category.sales27), g = a && b != null ? b / a - 1 : null;
-    growth.textContent = g == null ? "" : pc(g);
-    title.textContent = a != null && b != null ? `${txt(plan.category.category) || "Category"}: ${money(a)} → ${money(b)} in 2027 (${pc(g)})` : "Your 2027 headline numbers";
+function startSlide() {
+  const me = h("input", {type: "text", placeholder: "Your name", value: store.manager || ""});
+  me.oninput = () => { store.manager = me.value; if (plan) plan.category.manager = me.value; persist(); };
+  const nm = h("input", {type: "text", placeholder: "e.g. Dairy"});
+  const list = h("div", {class: "cats"});
+  const add = async () => {
+    const name = txt(nm.value); if (!name) { toast("Type a category name first"); nm.focus(); return; }
+    if (!txt(me.value)) { toast("Please add your name"); me.focus(); return; }
+    const exists = allCategories().find(c => slug(c.name) === slug(name));
+    if (exists) { toast("That category already exists - opening it"); openCategory(exists.id); return; }
+    const p = newPlan(name, txt(me.value)); store.plans[p.id] = p; store.manager = txt(me.value);
+    store.current = p.id; plan = p; persist(); saveLocalNow(); queueRemote(); go(1);
   };
-  return [kick, title, h("p", {class: "tip"}, "Full-year estimates are fine. GP % = (price − cost) ÷ price."),
-    h("div", {class: "tscroll"}, table), h("div", {class: "lab"}, "Your three key messages"), ...msgs,
-    h("div", {class: "lab"}, "Support you need from the MD / other departments"), supp];
+  nm.onkeydown = e => { if (e.key === "Enter") add(); };
+  current.repaint = () => {
+    const cats = allCategories();
+    list.replaceChildren(...cats.map(c => h("div", {class: "cat" + (c.id === store.current ? " on" : ""), onclick: () => openCategory(c.id)},
+      h("b", {}, c.name), h("small", {}, `${c.manager || "-"} · ${c.done}/${SPEC.sheets.length} answered${c.shared ? " · shared" : ""}`))));
+    if (!cats.length) list.replaceChildren(h("small", {style: "color:#BFD7EA"}, "No categories yet - add your first below."));
+  };
+  current.repaint();
+  return [h("div", {class: "big"}, "2027 Planning"), h("div", {class: "sub"}, "Category plans"),
+    h("div", {class: "lab"}, "Your categories"), list,
+    h("div", {class: "srow"}, h("div", {}, h("label", {}, "Your name"), me), h("div", {}, h("label", {}, "Add a category"), nm),
+      h("button", {class: "btn pri", onclick: add}, "+ Add")),
+    h("p", {class: "save"}, remote ? "Your answers save automatically to the shared plan. You can add more than one category and come back to this link any time."
+      : "Your answers save automatically on this computer. You can add more than one category. When finished, send your answers from the last slide.")];
 }
 
 function sheetSlide(sh) {
   const cfg = SECTION[sh.key], rows = plan.tables[sh.key];
   const inCols = sh.cols.filter(c => c.kind === "in");
   const idx = Object.fromEntries(inCols.map((c, i) => [c.key, i]));
-  const kicker = h("div", {class: "kicker"}, `Question ${sh.tab.replace(/^(\d) /, "$1 · ")}`), title = h("h2", {class: "stitle"});
+  const kicker = h("div", {class: "kicker"}, `${plan.category.category} · Question ${sh.tab.charAt(0)}`), title = h("h2", {class: "stitle"});
   const kp = h("div", {class: "kpis"}), wrap = h("div", {class: "tscroll"}), count = h("span", {class: "msg"});
   const add = h("button", {class: "btn", type: "button", onclick: () => {
-    if (rows.length >= MAX_ROWS) return alert("Maximum " + MAX_ROWS + " rows per slide.");
+    if (rows.length >= MAX_ROWS) return toast("Maximum " + MAX_ROWS + " rows");
     rows.push({}); build(); focusCell(rows.length - 1, 0); refresh(); }}, "+ Add row");
   let table;
   const focusCell = (r, c) => { const e = wrap.querySelector(`[data-r="${r}"][data-c="${c}"]`); if (e) e.focus(); };
@@ -494,11 +623,9 @@ function sheetSlide(sh) {
     title.textContent = live.length ? cfg.title(live) : sh.title.replace(/^\d\.\s*/, "");
     kp.replaceChildren(...(live.length ? cfg.kpis(live) : []).map(([label, v]) => h("div", {class: "kpi"}, h("b", {}, String(v)), h("small", {}, label))));
     table.querySelectorAll("td.calc").forEach(td => {
-      const d = derive(sh.key, rows[+td.dataset.r]), c = sh.cols.find(x => x.key === td.dataset.k), v = d[c.key];
+      const row = rows[+td.dataset.r], d = derive(sh.key, row), c = sh.cols.find(x => x.key === td.dataset.k), v = d[c.key];
       td.textContent = nz(v) == null ? "" : fmtVal(c.fmt, v);
-      const bad = (sh.key === "jan" && c.key === "gp_after" && nz(d.gp_after) != null && nz(d.gp_before) != null && d.gp_after < d.gp_before - 1e-9) ||
-                  (sh.key === "gp" && c.key === "gp_now" && nz(d.gp_now) != null && nz(rows[+td.dataset.r].gp_tgt) != null && d.gp_now < rows[+td.dataset.r].gp_tgt);
-      td.classList.toggle("bad", !!bad);
+      td.classList.toggle("bad", sh.key === "gp" && c.key === "gp_now" && nz(d.gp_now) != null && nz(row.gp_tgt) != null && d.gp_now < row.gp_tgt);
     });
     table.querySelectorAll("td[data-sum]").forEach(td => {
       const c = sh.cols.find(x => x.key === td.dataset.sum); td.textContent = live.length ? fmtVal(c.fmt, ssum(live, c.key)) : "";
@@ -508,87 +635,81 @@ function sheetSlide(sh) {
   build();
   current.refresh = refresh;
   return [kicker, title, h("p", {class: "ask"}, sh.question),
-    h("p", {class: "tip"}, sh.hint + " Tip: you can paste a block of cells straight from Excel - click the first cell and press Ctrl+V."),
+    h("p", {class: "tip"}, sh.hint + " Tip: paste cells straight from Excel."),
+    sh.note ? h("div", {class: "note"}, h("b", {}, sh.note.label + ":"), sh.note.items.map(i => h("span", {}, i))) : "",
     kp, wrap, h("div", {class: "below"}, add, count)];
 }
 
-/* ---------------------------------------------------------------- files / combine */
-function download(name, text, type) {
-  const a = h("a", {href: URL.createObjectURL(new Blob([text], {type: type || "application/json"})), download: name});
-  document.body.append(a); a.click(); a.remove();
-}
-const safe = s => (txt(s) || "Category").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
-function cleanPlan(p) {   // drop blank rows before saving / sending
-  const out = {version: 1, saved: new Date().toISOString(), category: p.category, tables: {}};
-  SPEC.sheets.forEach(s => out.tables[s.key] = (p.tables[s.key] || []).filter(r => txt(r[s.cols[0].key])));
-  return out;
-}
-function readJson(file) {
-  return file.text().then(t => { const p = JSON.parse(t); if (!p.tables || !p.category) throw new Error("not a plan file");
-    SPEC.sheets.forEach(s => { p.tables[s.key] = p.tables[s.key] || []; }); return p; });
-}
-function needName() { if (txt(plan.category.category)) return false; alert("Please enter your category name on the first slide."); go(0); return true; }
-$("#btnSave").onclick = () => { if (!needName()) download(`Category_${safe(plan.category.category)}_2027.json`, JSON.stringify(cleanPlan(plan), null, 1)); };
-$("#btnDeck").onclick = () => buildDeck([cleanPlan(plan)], `Preview_${safe(plan.category.category)}_2027.pptx`);
-$("#btnLoad").onclick = () => $("#fileLoad").click();
-$("#fileLoad").onchange = async e => {
-  try { plan = pad(await readJson(e.target.files[0])); go(cur); persist(); } catch (err) { alert("Could not read that file: " + err.message); }
-  e.target.value = "";
-};
-
-let combined = [];
-function combinePanel() {
-  const box = h("div"), list = h("div"), btn = h("button", {class: "btn pri", disabled: true}, "Build combined deck");
-  const inp = h("input", {type: "file", accept: ".json", multiple: true});
+/* ---- review & send, coordinator ---- */
+let imported = [];       // plans added from a file or pasted text
+function coordinatorPanel() {
+  const box = h("details", {class: "coord"}), list = h("div"), btn = h("button", {class: "btn pri"}, "Build combined deck");
+  const sources = () => {
+    const m = new Map();
+    Object.keys(remoteDocs).forEach(id => { try { m.set(id, pad(normalize(JSON.parse(remoteDocs[id].json)))); } catch (e) {} });
+    imported.forEach(p => m.set(p.id, p));
+    return [...m.values()].sort((a, b) => a.category.category.localeCompare(b.category.category));
+  };
   const paint = () => {
-    list.replaceChildren();
-    if (combined.length) {
+    const src = sources(); list.replaceChildren();
+    if (src.length) {
       const body = h("tbody");
-      combined.forEach((p, i) => body.append(h("tr", {}, h("td", {}, txt(p.category.category) || "(no name)"), h("td", {}, txt(p.category.manager)),
+      src.forEach(p => body.append(h("tr", {}, h("td", {}, p.category.category), h("td", {}, p.category.manager),
         SPEC.sheets.map(s => { const n = liveRows(p, s).length; return h("td", {class: n ? "ok" : "todo"}, String(n)); }),
-        h("td", {}, h("button", {class: "btn link", onclick: () => { combined.splice(i, 1); paint(); }}, "Remove"),
+        h("td", {}, imported.includes(p) ? h("button", {class: "btn link", onclick: () => { imported = imported.filter(x => x !== p); paint(); }}, "Remove") : "",
           h("button", {class: "btn link", onclick: () => buildDeck([cleanPlan(p)], `Deck_${safe(p.category.category)}_2027.pptx`)}, "Deck")))));
       list.append(h("table", {class: "list"}, h("thead", {}, h("tr", {}, ["Category", "Manager", ...SPEC.sheets.map(s => s.tab.replace(/^\d /, "")), ""].map(x => h("th", {}, x)))), body),
-        h("p", {class: "msg"}, "An orange 0 means that question has not been answered - its slide will say so."));
-    }
-    btn.disabled = !combined.length;
+        h("p", {class: "msg"}, "An orange 0 means that question is not answered yet - its slide will say so."));
+    } else list.append(h("p", {class: "msg"}, remote ? "No categories shared yet." : "No answer files added yet."));
+    btn.disabled = !src.length;
   };
-  inp.onchange = async e => { for (const f of e.target.files) { try { combined.push(await readJson(f)); } catch (err) { alert(f.name + ": " + err.message); } } e.target.value = ""; paint(); };
-  btn.onclick = () => buildDeck(combined.map(cleanPlan), "2027_Plan.pptx");
-  box.append(h("div", {class: "coord"}, h("h3", {}, "Coordinator: combine everyone's plans"),
-    h("p", {class: "hint"}, "Add the answer files returned by each category manager, then build one deck with a company roll-up."),
-    inp, list, h("p", {}, btn, " ", h("button", {class: "btn", onclick: () => { combined.push(cleanPlan(plan)); paint(); }}, "Add the plan open here"))));
+  current.repaint = paint;
+  const file = h("input", {type: "file", accept: ".json,.txt", multiple: true});
+  file.onchange = async e => { for (const f of e.target.files) { try { imported.push(parsePlanText(await f.text())); } catch (err) { toast(f.name + ": " + err.message); } } e.target.value = ""; paint(); };
+  const paste = h("textarea", {placeholder: "…or paste answers copied from an email here, then click Add pasted answers"});
+  btn.onclick = () => buildDeck(sources().map(cleanPlan), "2027_Plan.pptx");
+  box.append(h("summary", {style: "cursor:pointer;font-weight:700;color:#1F3A5F"}, "For the coordinator: combine everyone's plans into one deck"),
+    h("p", {class: "hint"}, remote ? "All categories saved to the shared plan appear below, live. Build one deck for everyone." : "Add the answer files or pasted answers sent back by each category manager, then build one deck."),
+    list, h("p", {}, btn), h("p", {class: "hint"}, "Add answers from a file or pasted text:"), file, paste,
+    h("p", {}, h("button", {class: "btn", onclick: () => { try { imported.push(parsePlanText(paste.value)); paste.value = ""; paint(); } catch (err) { toast("Could not read that: " + err.message); } }}, "Add pasted answers")));
   paint();
   return box;
 }
-
 function finishSlide() {
   const body = h("tbody");
   SPEC.sheets.forEach((s, k) => { const n = rowsOf(s).length;
-    body.append(h("tr", {}, h("td", {}, s.title), h("td", {}, String(n)), h("td", {class: n ? "ok" : "todo"}, n ? "✓ Done" : "Not answered"),
-      h("td", {}, h("button", {class: "btn link", onclick: () => go(k + 2)}, "Go to slide")))); });
-  return [h("div", {class: "kicker"}, "Last step"), h("h2", {class: "stitle"}, "Review and send"),
+    body.append(h("tr", {}, h("td", {}, s.title.replace(/^\d\.\s*/, "")), h("td", {}, String(n)), h("td", {class: n ? "ok" : "todo"}, n ? "✓ Done" : "Not answered"),
+      h("td", {}, h("button", {class: "btn link", onclick: () => go(k + 1)}, "Go to slide")))); });
+  const mine = cleanPlan(plan);
+  const fname = `Category_${safe(plan.category.category)}_2027.json`;
+  return [h("div", {class: "kicker"}, plan.category.category), h("h2", {class: "stitle"}, "Review and send"),
     h("div", {class: "fin"},
       h("table", {class: "list"}, h("thead", {}, h("tr", {}, ["Question", "Entries", "Status", ""].map(x => h("th", {}, x)))), body),
       h("div", {class: "actions"},
-        h("p", {class: "ask"}, "When every question is answered:"),
-        h("button", {class: "btn pri", onclick: () => $("#btnSave").click()}, "1. Download my answers"),
-        h("p", {class: "tip"}, "Send the downloaded file (Category_…_2027.json) to the planning coordinator."),
-        h("button", {class: "btn", onclick: () => $("#btnDeck").click()}, "Preview my slides as PowerPoint"),
-        h("button", {class: "btn link danger", onclick: () => { if (confirm("Clear everything you have entered?")) { plan = pad(blankPlan()); go(0); persist(); } }}, "Clear everything"))),
-    combinePanel()];
+        remote ? h("div", {class: "box"}, "✓ Saved to the shared plan automatically. Nothing to send.")
+               : h("div", {class: "box"}, "Send your answers to the planning coordinator:"),
+        h("button", {class: remote ? "btn" : "btn pri", onclick: async () => { if (await saveFile(fname, JSON.stringify(cleanPlan(plan), null, 1), "application/json")) toast("Answers file saved"); }}, "Download answers file"),
+        h("button", {class: "btn", onclick: () => copyText(JSON.stringify(cleanPlan(plan)), "your answers")}, "Copy answers (to paste in an email)"),
+        h("button", {class: "btn", onclick: () => $("#btnDeck").click()}, "Preview my slides"),
+        h("button", {class: "btn link", onclick: () => go(0)}, "Add or switch category"),
+        h("button", {class: "btn link danger", onclick: async () => {
+          if (await confirmDlg("Clear answers?", `This removes everything entered for ${plan.category.category}.`, "Clear")) {
+            plan.tables = blankTables(); pad(plan); persist(); go(cur); } }}, "Clear this category's answers"))),
+    coordinatorPanel()];
 }
 
-/* ---------------------------------------------------------------- wiring */
+/* ================================================================ wiring */
 $("#prev").onclick = () => go(cur - 1);
 $("#next").onclick = () => go(cur + 1);
 $("#btnRail").onclick = () => $("#app").classList.toggle("norail");
+$("#catChip").onclick = () => go(0);
+$("#btnDeck").onclick = () => { if (!plan) return toast("Add or open a category first"); buildDeck([cleanPlan(plan)], `Preview_${safe(plan.category.category)}_2027.pptx`); };
 document.addEventListener("keydown", e => {
   if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); go(cur + 1); }
   if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); go(cur - 1); }
 });
 
-/* ---------------------------------------------------------------- deck */
+/* ================================================================ deck */
 const C = {navy: "1F3A5F", teal: "1B8A8F", light: "F2F4F8", grey: "666666", white: "FFFFFF", ink: "222222", line: "D9DEE7"};
 const FONT = "Calibri", ROWS_PER_SLIDE = 6;
 
@@ -614,71 +735,64 @@ function table(pptx, s, heads, rows, widths, y) {
   s.addTable(data, {x: 0.6, y, w: widths.reduce((a, b) => a + b, 0), colW: widths, rowH: 0.42,
     border: {type: "solid", pt: 0.5, color: C.line}, margin: [0.04, 0.08, 0.04, 0.08]});
 }
+const note = (pptx, s, msg) => s.addText(msg, {x: 0.6, y: 6.5, w: 12.1, h: 0.45, fontSize: 11, color: C.grey, fontFace: FONT, margin: 0, valign: "top"});
 const chunks = rows => { const out = []; for (let i = 0; i < rows.length; i += ROWS_PER_SLIDE) out.push(rows.slice(i, i + ROWS_PER_SLIDE)); return out.length ? out : [[]]; };
 
 const SECTION = {
-  react: {kicker: "Reactivating large customers",
+  react: {kicker: "Reactivation",
     title: rows => `${plural(rows.length, "lapsed customer")} could add ${money(ssum(rows, "potential"))} in 2027`,
     kpis: rows => [["Lapsed customers", rows.length], ["Annual sales before drop-off", money(ssum(rows, "prior_sales"))], ["2027 reactivation potential", money(ssum(rows, "potential"))]],
-    heads: ["Customer", "Last order", "Prior sales", "Why they stopped", "Action", "Owner / date", "Potential"],
-    widths: [2.0, 1.2, 1.1, 1.7, 3.6, 1.5, 1.0],
-    row: r => [short(r.customer, 40), fdate(r.last_order), money(r.prior_sales), short(r.reason, 34), short(r.action, 90),
-               short(`${txt(r.owner)} ${fdate(r.due)}`.trim(), 24), money(r.potential)]},
-  pen: {kicker: "Key product penetration",
-    title: rows => `Raising key product penetration is worth ${money(ssum(rows, "add_rev"))}`,
+    heads: ["Customer", "Prior sales", "Why they stopped", "Action", "Target date", "Likelihood", "Potential"],
+    widths: [2.3, 1.2, 1.9, 3.4, 1.2, 1.0, 1.1],
+    row: r => [short(r.customer, 40), money(r.prior_sales), short(r.reason, 34), short(r.action, 90), fdate(r.due), txt(r.likelihood) || "-", money(r.potential)]},
+  pen: {kicker: "Penetration",
+    title: rows => `Penetration upside: ${money(ssum(rows, "add_rev"))}`,
     kpis: rows => [["Key products", rows.length], ["Customers to add", n0(ssum(rows, "add_cust"))], ["Incremental revenue", money(ssum(rows, "add_rev"))]],
-    heads: ["Key product", "Penetration now", "Target 2027", "Customers to add", "Incremental revenue", "Why this is realistic"],
+    heads: ["Key product", "Penetration now", "Target 2027", "Customers to add", "Incremental revenue", "Why realistic"],
     widths: [2.6, 1.3, 1.2, 1.3, 1.5, 4.2],
     row: r => [short(r.product, 36), pc(r.pen_now, 0), pc(r.pen_tgt, 0), n0(r.add_cust), money(r.add_rev), short(r.why, 100)]},
-  stock: {kicker: "Stock-outs and purchase volumes",
-    title: rows => `Procurement plan to end stock-outs: ${n0(ssum(rows, "annual"))} units to buy in 2027`,
-    kpis: rows => [["Products on the list", rows.length], ["Stock-outs last 12 months", n0(ssum(rows, "outs"))], ["Annual units to buy 2027", n0(ssum(rows, "annual"))]],
-    heads: ["Product", "Stock-outs (12m)", "Main cause", "Monthly units now → 2027", "Annual units", "Reorder point", "Purchasing plan"],
-    widths: [2.1, 1.0, 1.9, 1.6, 1.0, 1.0, 3.5],
-    row: r => [short(r.product, 30), n0(r.outs), short(r.cause, 30), `${n0(r.units_now)} → ${n0(r.units_27)}`, n0(r.annual), n0(r.rop), short(r.action, 80)]},
-  gp: {kicker: "Improving GP% on key items",
-    title: rows => `${rows.filter(r => nz(r.gp_now) != null && nz(r.gp_tgt) != null && r.gp_now < r.gp_tgt).length} of ${rows.length} key items are below target GP%`,
+  stock: {kicker: "Stock-outs", foot: "Lead time and safety stock to be added with Procurement.",
+    title: rows => `Stock-outs: buy ${n0(ssum(rows, "annual"))} units in 2027`,
+    kpis: rows => [["Products", rows.length], ["Monthly units now", n0(ssum(rows, "units_now"))], ["Monthly units needed 2027", n0(ssum(rows, "units_27"))], ["Annual units to buy", n0(ssum(rows, "annual"))]],
+    heads: ["Product", "Main cause", "Monthly units now → 2027", "Increase", "Annual units", "Purchasing plan"],
+    widths: [2.4, 2.0, 1.9, 1.0, 1.1, 3.7],
+    row: r => [short(r.product, 36), short(r.cause, 30), `${n0(r.units_now)} → ${n0(r.units_27)}`, pc(r.lift, 0), n0(r.annual), short(r.action, 80)]},
+  gp: {kicker: "GP%",
+    title: rows => `${rows.filter(r => nz(r.gp_now) != null && nz(r.gp_tgt) != null && r.gp_now < r.gp_tgt).length} of ${rows.length} key items below target GP%`,
     kpis: rows => { const g = rows.map(r => nz(r.gp_now)).filter(v => v != null);
-      return [["Key items reviewed", rows.length], ["Average GP% now", g.length ? pc(g.reduce((a, b) => a + b, 0) / g.length) : "-"],
+      return [["Key items", rows.length], ["Average GP% now", g.length ? pc(g.reduce((a, b) => a + b, 0) / g.length) : "-"],
               ["Market can take increase", rows.filter(r => r.market === "Yes").length]]; },
     heads: ["Key item", "GP% now", "Target", "Market can take?", "Price rise needed", "OR supplier cost cut", "Action"],
     widths: [2.4, 0.9, 0.9, 1.3, 1.3, 1.4, 3.9],
     row: r => [short(r.item, 32), pc(r.gp_now), pc(r.gp_tgt, 0), txt(r.market) || "-", pc(r.price_pct), pc(r.cost_pct), short(r.action, 80)]},
-  out: {kicker: "Products to phase out",
-    title: rows => `Phasing out ${plural(rows.length, "product")} frees ${money(ssum(rows, "value"))} of stock and space`,
-    kpis: rows => [["Products to phase out", rows.length], ["Stock value to release", money(ssum(rows, "value"))], ["Replacement products named", rows.filter(r => txt(r.replace)).length]],
+  out: {kicker: "Phase-out",
+    title: rows => `Phase out ${plural(rows.length, "product")} to free ${money(ssum(rows, "value"))}`,
+    kpis: rows => [["Products", rows.length], ["Stock value to release", money(ssum(rows, "value"))], ["Replacements named", rows.filter(r => txt(r.replace)).length]],
     heads: ["Product", "GP%", "Stock value", "Months of stock", "Exit plan", "Start → out by", "Replacement (GP%)"],
     widths: [2.2, 0.7, 1.1, 1.1, 2.0, 2.3, 2.7],
     row: r => [short(r.product, 30), pc(r.gp, 0), money(r.value), nz(r.months) == null ? "-" : nz(r.months).toFixed(1), short(r.exit, 28),
-               [fdate(r.start), fdate(r.end)].filter(Boolean).join(" → "),
-               short(txt(r.replace) + (nz(r.gp_new) != null ? ` (${pc(r.gp_new, 0)})` : ""), 44)]},
-  jan: {kicker: "January price increases",
-    title: rows => { const e = rows.filter(r => nz(r.gp_after) != null && nz(r.gp_before) != null && r.gp_after < r.gp_before - 1e-9).length;
-      return `January pricing: ${plural(rows.length, "increase")} passed on, ${e} with lower GP%`; },
-    kpis: rows => { const e = rows.filter(r => nz(r.gp_after) != null && nz(r.gp_before) != null && r.gp_after < r.gp_before - 1e-9).length;
-      const avg = k => rows.length ? rows.reduce((a, r) => a + (nz(r[k]) || 0), 0) / rows.length : null;
-      return [["Products with an increase", rows.length], ["Avg supplier increase", pc(avg("sup_pct"))], ["Avg customer price increase", pc(avg("price_pct"))], ["GP% eroded on", `${e} items`]]; },
-    heads: ["Product", "Supplier ↑", "New cost", "New Jan price", "Price ↑", "GP% before → after", "Notified", "Key accounts at risk"],
-    widths: [2.3, 0.9, 1.0, 1.1, 0.9, 1.7, 0.9, 3.3],
-    row: r => [short(r.product, 30), pc(r.sup_pct), money2(r.cost_new), money2(r.price_new), pc(r.price_pct), `${pc(r.gp_before)} → ${pc(r.gp_after)}`, txt(r.notified) || "-", short(r.risk, 50)]},
+               [fdate(r.start), fdate(r.end)].filter(Boolean).join(" → "), short(txt(r.replace) + (nz(r.gp_new) != null ? ` (${pc(r.gp_new, 0)})` : ""), 44)]},
+  jan: {kicker: "January prices",
+    title: rows => `January price increases: ${plural(rows.length, "product")}`,
+    kpis: rows => [["Products", rows.length], ["Avg price increase", pc(rows.length ? rows.reduce((a, r) => a + (nz(r.price_pct) || 0), 0) / rows.length : null)]],
+    heads: ["Product", "Current price", "New January price", "Increase", "Effective"],
+    widths: [4.4, 1.9, 2.1, 1.5, 2.0],
+    row: r => [short(r.product, 40), money2(r.price), money2(r.price_new), pc(r.price_pct), fdate(r.eff)]},
 };
 
 function categoryRow(p) {
-  const T = Object.fromEntries(SPEC.sheets.map(s => [s.key, liveRows(p, s)]));
-  const s26 = nz(p.category.sales26), s27 = nz(p.category.sales27), jan = T.jan;
-  return {name: txt(p.category.category), s26, s27, growth: s26 && s27 != null ? s27 / s26 - 1 : null,
-    gp26: nz(p.category.gp26), gp27: nz(p.category.gp27), react: ssum(T.react, "potential"), pen: ssum(T.pen, "add_rev"),
-    out: ssum(T.out, "value"), jan: jan.length ? jan.reduce((a, r) => a + (nz(r.price_pct) || 0), 0) / jan.length : null, T};
+  const T = Object.fromEntries(SPEC.sheets.map(s => [s.key, liveRows(p, s)])), jan = T.jan;
+  return {name: txt(p.category.category), manager: txt(p.category.manager), answered: SPEC.sheets.filter(s => T[s.key].length).length,
+    react: ssum(T.react, "potential"), pen: ssum(T.pen, "add_rev"), out: ssum(T.out, "value"),
+    jan: jan.length ? jan.reduce((a, r) => a + (nz(r.price_pct) || 0), 0) / jan.length : null, T};
 }
-function addCategory(pptx, p) {
+function addCategory(pptx, p, divider) {
   const c = categoryRow(p), name = c.name || "Category";
-  let s = pptx.addSlide();
-  chrome(pptx, s, `${name} - 2027 plan`, `Category plan · ${txt(p.category.manager)}`);
-  kpis(pptx, s, [["2026 net sales", money(c.s26)], ["2027 target", money(c.s27)], ["Growth", pc(c.growth)], ["GP% 2026 → 2027", `${pc(c.gp26)} → ${pc(c.gp27)}`]]);
-  const msgs = ["msg1", "msg2", "msg3"].map(k => txt(p.category[k])).filter(Boolean);
-  s.addText("Key messages", {x: 0.6, y: 2.9, w: 12, h: 0.4, fontSize: 16, bold: true, color: C.teal, fontFace: FONT, margin: 0});
-  s.addText(msgs.length ? msgs.map(m => ({text: m, options: {bullet: true, breakLine: true}})) : "(none provided)",
-    {x: 0.6, y: 3.4, w: 12, h: 3.2, fontSize: 18, color: C.ink, fontFace: FONT, valign: "top", paraSpaceAfter: 8, margin: 0});
+  if (divider) {
+    const s = pptx.addSlide(); s.background = {color: C.navy};
+    s.addText(name, {x: 0.8, y: 2.9, w: 11.5, h: 1.0, fontSize: 44, bold: true, color: C.white, fontFace: FONT, margin: 0});
+    s.addText(c.manager, {x: 0.8, y: 3.95, w: 11.5, h: 0.6, fontSize: 20, color: "BFD7EA", fontFace: FONT, margin: 0});
+  }
   SPEC.sheets.forEach(sh => {
     const cfg = SECTION[sh.key], rows = c.T[sh.key];
     chunks(rows).forEach((part, i) => {
@@ -687,25 +801,20 @@ function addCategory(pptx, p) {
       if (i === 0) kpis(pptx, sl, cfg.kpis(rows));
       if (!rows.length) sl.addText("No entries submitted for this question.", {x: 0.6, y: 3.2, w: 12, h: 0.6, fontSize: 18, color: C.grey, fontFace: FONT, margin: 0});
       else table(pptx, sl, cfg.heads, part.map(cfg.row), cfg.widths, i === 0 ? 2.85 : 1.7);
+      const f = cfg.foot || (sh.note ? "Supplier increases for January: " + sh.note.items.join(" · ") : "");
+      if (f) note(pptx, sl, f);
     });
   });
-  if (txt(p.category.support)) {
-    s = pptx.addSlide();
-    chrome(pptx, s, "What we need to deliver this plan", `${name} · Support needed`);
-    s.addText(txt(p.category.support), {x: 0.6, y: 1.8, w: 12, h: 4.5, fontSize: 20, color: C.ink, fontFace: FONT, valign: "top", margin: 0});
-  }
 }
 function addRollup(pptx, plans) {
   const rows = plans.map(categoryRow), s = pptx.addSlide();
-  chrome(pptx, s, "2027 plan by category", "Company roll-up");
-  const t26 = rows.reduce((a, r) => a + (r.s26 || 0), 0), t27 = rows.reduce((a, r) => a + (r.s27 || 0), 0);
-  const body = rows.map(r => [r.name, money(r.s26), money(r.s27), pc(r.growth), `${pc(r.gp26)} → ${pc(r.gp27)}`, money(r.react), money(r.pen), money(r.out), pc(r.jan)]);
-  body.push(["TOTAL", money(t26), money(t27), t26 ? pc(t27 / t26 - 1) : "-", "", money(rows.reduce((a, r) => a + r.react, 0)),
-             money(rows.reduce((a, r) => a + r.pen, 0)), money(rows.reduce((a, r) => a + r.out, 0)), ""]);
-  table(pptx, s, ["Category", "2026 sales", "2027 target", "Growth", "GP% 26 → 27", "Reactivation", "Penetration upside", "Stock to exit", "Avg Jan price ↑"],
-    body, [2.2, 1.2, 1.2, 0.9, 1.6, 1.3, 1.4, 1.2, 1.1], 1.8);
-  s.addText("Reactivation and penetration figures are 2027 revenue potential; stock to exit is stock value at cost.",
-    {x: 0.6, y: 6.6, w: 12, h: 0.4, fontSize: 10, color: C.grey, fontFace: FONT, margin: 0});
+  chrome(pptx, s, "2027 plan by category", "Roll-up");
+  const sum = k => rows.reduce((a, r) => a + r[k], 0);
+  const body = rows.map(r => [r.name, r.manager, `${r.answered}/${SPEC.sheets.length}`, money(r.react), money(r.pen), money(r.out), pc(r.jan)]);
+  body.push(["TOTAL", "", "", money(sum("react")), money(sum("pen")), money(sum("out")), ""]);
+  table(pptx, s, ["Category", "Manager", "Answered", "Reactivation potential", "Penetration upside", "Stock to exit", "Avg Jan price ↑"],
+    body, [2.3, 2.0, 1.1, 1.8, 1.7, 1.4, 1.5], 1.8);
+  note(pptx, s, "Reactivation and penetration are 2027 revenue potential; stock to exit is stock value at cost.");
 }
 async function buildDeck(plans, fileName) {
   if (!plans.length) return;
@@ -714,19 +823,20 @@ async function buildDeck(plans, fileName) {
   const t = pptx.addSlide();
   t.background = {color: C.navy};
   t.addText("2027 Planning", {x: 0.8, y: 2.5, w: 11.5, h: 1.2, fontSize: 48, bold: true, color: C.white, fontFace: FONT, margin: 0});
-  t.addText("Category plans", {x: 0.8, y: 3.7, w: 11.5, h: 0.8, fontSize: 24, color: "BFD7EA", fontFace: FONT, margin: 0});
+  t.addText(plans.length === 1 ? `${txt(plans[0].category.category)} · ${txt(plans[0].category.manager)}` : "Category plans",
+    {x: 0.8, y: 3.7, w: 11.5, h: 0.8, fontSize: 24, color: "BFD7EA", fontFace: FONT, margin: 0});
   if (plans.length > 1) addRollup(pptx, plans);
-  plans.forEach(p => addCategory(pptx, p));
-  await pptx.writeFile({fileName});
+  plans.forEach(p => addCategory(pptx, p, plans.length > 1));
+  const blob = await pptx.write({outputType: "blob"});
+  if (await saveFile(fileName, blob, "application/vnd.openxmlformats-officedocument.presentationml.presentation")) toast("Deck saved: " + fileName);
 }
 
-
+/* ================================================================ start */
+loadLocal();
 if (innerWidth < 1500) $("#app").classList.add("norail");
 go(0);
-window.__plan = () => plan;
-window.__setPlan = p => { plan = pad(p); go(cur); };
-window.__go = go;
-window.__buildDeck = buildDeck;
+initRemote();
+window.__t = {go, store: () => store, plan: () => plan, buildDeck, allCategories, remoteDocs: () => remoteDocs};
 </script>
 </body>
 </html>

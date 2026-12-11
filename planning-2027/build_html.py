@@ -25,7 +25,7 @@ def build(out=None):
         "category": [dict(label=l, key=k, fmt=fmt_of(f), guide=g) for l, k, f, g in spec.CATEGORY_FIELDS],
         "sheets": [
             dict(key=s["key"], tab=s["tab"], title=s["title"], question=s["question"],
-                 hint=s["hint"].replace("The sheet", "This page").replace("the sheet", "this page"),
+                 hint=s["hint"], note=s.get("note"),
                  cols=[dict(key=c[0], header=c[1], kind=c[3], fmt=fmt_of(c[4]), options=c[6] or None, w=c[2],
                             wide=(c[3] == "in" and c[2] >= WIDE_MIN and i > 0 and not c[6]))
                        for i, c in enumerate(s["cols"])])

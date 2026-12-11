@@ -32,45 +32,35 @@ NOTIFIED = ["Yes", "Planned", "No"]
 CATEGORY_FIELDS = [  # (label, key, number_format, guidance)
     ("Category", "category", None, "e.g. Dairy, Frozen, Dry Grocery"),
     ("Category manager", "manager", None, "Your name"),
-    ("2026 net sales ($)", "sales26", USD, "Full-year estimate is fine"),
-    ("2026 GP %", "gp26", PCT, "Gross profit / net sales"),
-    ("2027 net sales target ($)", "sales27", USD, "What the plan below adds up to"),
-    ("2027 GP % target", "gp27", PCT, ""),
-    ("Key message 1", "msg1", None, "One sentence: the most important thing about your 2027 plan"),
-    ("Key message 2", "msg2", None, "One sentence"),
-    ("Key message 3", "msg3", None, "One sentence"),
-    ("Support needed from MD / other departments", "support", None,
-     "Budget, stock, sales help, systems, supplier support ... what do you need?"),
 ]
+
+JAN_NOTE = dict(
+    label="Reminder: supplier increases for January",
+    items=["Ecocup – 5%", "Ecobox – 5%", "Termopac CPs – 8%", "Plastic 9\" & 6\" plates – 8%",
+           "Meat Trays – 12%", "Foil – 12%"],
+)
 
 SHEETS = [
     dict(
         key="react", tab="1 Reactivation",
-        title="1. Lapsed large customers to reactivate",
-        question=("We reduced customer count while growing revenue. Review any LARGE customers that have "
-                  "dropped off and need reactivating."),
-        hint=("List every customer that was large and has stopped (or sharply slowed) ordering. "
-              "Key / chain account managers: add what you know about why and what it would take."),
+        title="1. Lapsed customers",
+        question="Which large customers have dropped off and need reactivating?",
+        hint="List each one, why they stopped, and how we win them back.",
         cols=[
             ("customer", "Customer", 30, "in", None, None, None),
-            ("am", "Account manager", 18, "in", None, None, None),
-            ("last_order", "Last order date", 13, "in", DATE, None, None),
             ("prior_sales", "Annual sales before drop-off ($)", 16, "in", USD, None, None),
             ("reason", "Why they stopped", 26, "in", None, None, REASONS),
             ("action", "Reactivation action", 38, "in", None, None, None),
-            ("owner", "Owner", 14, "in", None, None, None),
-            ("due", "Target date", 12, "in", DATE, None, None),
+            ("due", "Target reactivation date", 14, "in", DATE, None, None),
             ("likelihood", "Likelihood", 12, "in", None, None, LIKELIHOOD),
             ("potential", "2027 revenue potential ($)", 16, "in", USD, None, None),
         ],
     ),
     dict(
         key="pen", tab="2 Penetration",
-        title="2. Key product penetration and realistic growth",
-        question=("What is your current key product penetration, and what growth could realistically "
-                  "be achieved?"),
-        hint=("Penetration = customers buying the product / total active customers in your category. "
-              "Enter your counts and the 2027 target; the sheet works out customers to add and the revenue."),
+        title="2. Key product penetration",
+        question="What is penetration today, and what growth is realistic?",
+        hint="Penetration = customers buying ÷ total active customers.",
         cols=[
             ("product", "Key product / product group", 32, "in", None, None, None),
             ("buying", "Customers buying now", 13, "in", NUM, None, None),
@@ -83,44 +73,33 @@ SHEETS = [
              '=IF(OR({pen_tgt}="",{active}="",{buying}=""),"",MAX(0,ROUND({pen_tgt}*{active}-{buying},0)))', None),
             ("add_rev", "Incremental revenue ($)", 15, "calc", USD,
              '=IF(OR({add_cust}="",{avg_rev}=""),"",{add_cust}*{avg_rev})', None),
-            ("why", "Why is this realistic? (basis / assumption)", 44, "in", None, None, None),
+            ("why", "Why is this realistic?", 44, "in", None, None, None),
         ],
     ),
     dict(
         key="stock", tab="3 Stock-outs",
-        title="3. Reducing stock-outs - what procurement needs to buy",
-        question=("Based on the penetration you need to achieve, how and what volumes would procurement "
-                  "need to purchase to stop running out?"),
-        hint=("Monthly units needed in 2027 should reflect your penetration target from tab 2. "
-              "The sheet calculates annual volume and a reorder point (weekly demand x (lead time + safety stock))."),
+        title="3. Stock-outs and volumes",
+        question="What volumes must procurement buy to reach your penetration targets?",
+        hint="Base volumes on your Question 2 targets. Lead time and safety stock are added with Procurement.",
         cols=[
             ("product", "Product / SKU", 32, "in", None, None, None),
-            ("supplier", "Supplier", 20, "in", None, None, None),
-            ("outs", "Stock-outs last 12 months (count)", 14, "in", NUM, None, None),
-            ("cause", "Main cause", 26, "in", None, None, CAUSES),
+            ("cause", "Main cause of stock-outs", 26, "in", None, None, CAUSES),
             ("units_now", "Avg monthly units sold now", 14, "in", NUM, None, None),
             ("units_27", "Monthly units needed 2027", 14, "in", NUM, None, None),
             ("lift", "Increase vs now", 11, "calc", PCT,
              '=IF(OR({units_now}="",{units_27}="",{units_now}=0),"",{units_27}/{units_now}-1)', None),
-            ("lead", "Lead time (weeks)", 11, "in", NUM, None, None),
-            ("safety", "Safety stock (weeks)", 11, "in", NUM, None, None),
             ("annual", "Annual volume to buy (units)", 14, "calc", NUM,
              '=IF({units_27}="","",{units_27}*12)', None),
-            ("rop", "Reorder point (units)", 13, "calc", NUM,
-             '=IF(OR({units_27}="",{lead}="",{safety}=""),"",ROUND({units_27}*12/52*({lead}+{safety}),0))', None),
             ("action", "Purchasing plan / ask of procurement", 44, "in", None, None, None),
         ],
     ),
     dict(
         key="gp", tab="4 GP% Improvement",
-        title="4. Improving GP% on key items",
-        question=("How do we improve GP% on key items in your category? If the market can take an "
-                  "increase, what price? If not, what supplier cost is needed?"),
-        hint=("GP% = (price - cost) / price. Enter unit cost, unit price and the target GP%; the sheet shows "
-              "the price needed AND the supplier cost needed if the price cannot move."),
+        title="4. GP% on key items",
+        question="How do we lift GP% on key items?",
+        hint="Price needed if the market can take it; supplier cost needed if not.",
         cols=[
             ("item", "Key item", 32, "in", None, None, None),
-            ("supplier", "Supplier", 20, "in", None, None, None),
             ("cost", "Unit cost ($)", 11, "in", USD2, None, None),
             ("price", "Unit selling price ($)", 12, "in", USD2, None, None),
             ("gp_now", "GP% now", 10, "calc", PCT,
@@ -141,14 +120,11 @@ SHEETS = [
     ),
     dict(
         key="out", tab="5 Phase-out",
-        title="5. Products to phase out if a proper GP cannot be met",
-        question=("If a proper GP cannot be met - how and when can this product be phased out so storage "
-                  "and funds go to faster-moving, higher-GP existing or new products?"),
-        hint=("Months of stock = units on hand / average monthly units sold. "
-              "Name the replacement product so we can show where the freed-up cash and space go."),
+        title="5. Phase-out",
+        question="Which low-GP products can we phase out to free space and cash?",
+        hint="Name the faster-moving, higher-GP replacement.",
         cols=[
             ("product", "Product / SKU", 32, "in", None, None, None),
-            ("supplier", "Supplier", 20, "in", None, None, None),
             ("gp", "Current GP%", 11, "in", PCT, None, None),
             ("onhand", "Units on hand", 12, "in", NUM, None, None),
             ("cost", "Unit cost ($)", 11, "in", USD2, None, None),
@@ -165,29 +141,18 @@ SHEETS = [
         ],
     ),
     dict(
-        key="jan", tab="6 Jan Price Increases",
-        title="6. January price increases passing on supplier increases",
-        question="What price increases are you implementing in January based on the supplier increases for your category?",
-        hint=("Enter the supplier increase % and your new January price. The sheet shows the customer price "
-              "increase and whether GP% is protected (red = GP% falls)."),
+        key="jan", tab="6 January Prices",
+        title="6. January price increases",
+        question="What price increases are you making in January?",
+        hint="Enter the current and new price for each product.",
+        note=JAN_NOTE,
         cols=[
             ("product", "Product / SKU", 32, "in", None, None, None),
-            ("supplier", "Supplier", 20, "in", None, None, None),
-            ("sup_pct", "Supplier increase %", 12, "in", PCT, None, None),
-            ("cost", "Current unit cost ($)", 12, "in", USD2, None, None),
-            ("cost_new", "New unit cost ($)", 12, "calc", USD2,
-             '=IF(OR({cost}="",{sup_pct}=""),"",{cost}*(1+{sup_pct}))', None),
-            ("price", "Current price ($)", 12, "in", USD2, None, None),
-            ("price_new", "New January price ($)", 13, "in", USD2, None, None),
-            ("price_pct", "Customer price increase", 12, "calc", PCT,
+            ("price", "Current price ($)", 13, "in", USD2, None, None),
+            ("price_new", "New January price ($)", 14, "in", USD2, None, None),
+            ("price_pct", "Price increase", 12, "calc", PCT,
              '=IF(OR({price}="",{price_new}="",{price}=0),"",{price_new}/{price}-1)', None),
-            ("gp_before", "GP% before", 10, "calc", PCT,
-             '=IF(OR({cost}="",{price}="",{price}=0),"",({price}-{cost})/{price})', None),
-            ("gp_after", "GP% after", 10, "calc", PCT,
-             '=IF(OR({cost_new}="",{price_new}="",{price_new}=0),"",({price_new}-{cost_new})/{price_new})', None),
-            ("eff", "Effective date", 12, "in", DATE, None, None),
-            ("notified", "Customers notified?", 12, "in", None, None, NOTIFIED),
-            ("risk", "Key accounts at risk / comment", 40, "in", None, None, None),
+            ("eff", "Effective date", 13, "in", DATE, None, None),
         ],
     ),
 ]
