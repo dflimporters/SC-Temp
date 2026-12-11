@@ -11,14 +11,14 @@ const bad = (status: number, message: string): R => ({ status, ok: false, data: 
 
 class Sim implements Acu {
   calls: string[] = [];
-  approvalRequired = true; approveWorks = true; paymentForbidden = false; confirmFails = false; invoiceBalance = 1_000_000; rcHoldActionFails = false; blankCmDesc = false; autoApply = false; needsWriteOffCode = false; blankPayFields = false;
+  approvalRequired = true; approveWorks = true; paymentForbidden = false; confirmFails = false; invoiceBalance = 1_000_000; rcHoldActionFails = false; blankCmDesc = false; autoApply = false; needsWriteOffCode = false; blankPayFields = false; shipViaBlank = false;
   rc = { id: 'rc-1', nbr: 'C100', status: 'On Hold', wh: '71' };
   lines = [{ no: 1, item: 'A', qty: 5, price: 100 }, { no: 2, item: 'B', qty: 2, price: 0 }, { no: 3, item: 'C', qty: 3, price: 50 }];
   ships: any[] = []; cms: any[] = []; applied: any[] = [];
   get writes() { return this.calls.filter(c => !c.startsWith('GET')); }
 
   private shipObj(s: any) {
-    return { id: s.id, ShipmentNbr: w(s.nbr), Status: w(s.status), Hold: w(s.hold), ControlQty: w(s.control), ShippedQty: w(s.details.reduce((t: number, d: any) => t + d.shipped, 0)),
+    return { id: s.id, ShipmentNbr: w(s.nbr), Status: w(s.status), Hold: w(s.hold), ShipVia: s.via ? w(s.via) : (this.shipViaBlank ? {} : w('PICKUPTRK01')), ControlQty: w(s.control), ShippedQty: w(s.details.reduce((t: number, d: any) => t + d.shipped, 0)),
       Details: s.details.map((d: any) => ({ id: d.id, LineNbr: w(d.no), OrderLineNbr: w(d.no), OrderNbr: w('C100'), OrderType: w('RC'), ShippedQty: w(d.shipped) })) };
   }
   private cmObj(c: any) {
@@ -57,6 +57,7 @@ class Sim implements Acu {
       if (body.Hold) { s.hold = body.Hold.value; if (!s.hold && s.status === 'On Hold') s.status = 'Open'; }
       for (const d of body.Details ?? []) { const row = s.details.find((x: any) => x.id === d.id); if (row) row.shipped = d.ShippedQty.value; }
       if (body.ControlQty) s.control = body.ControlQty.value;
+      if (body.ShipVia) s.via = body.ShipVia.value;
       return ok(this.shipObj(s));
     }
     if (clean === '/SalesInvoice') {
@@ -92,6 +93,7 @@ class Sim implements Acu {
     const ship = this.ships.find(s => s.id === id);
     if (path === '/Shipment/ConfirmShipment') {
       if (this.confirmFails) return bad(422, 'Control quantity does not match');
+      if (this.shipViaBlank && !ship?.via) return bad(500, 'Error in action invocation:\nShip Via is required');
       if (!ship || ship.status !== 'Open') return bad(409, 'shipment not open');
       const total = ship.details.reduce((t: number, d: any) => t + d.shipped, 0);
       if (ship.control !== total) return bad(422, 'Control Quantity does not equal Shipped Quantity');
@@ -121,6 +123,20 @@ const FULL: [number, number][] = [[1, 5], [2, 2], [3, 3]];   // all lines: 5*100
 const FULL_EST = 747.5;
 const live = (o: Partial<Opts> = {}): Opts => ({ live: true, maxTotal: 10_000, approveEndpoint: 'DFL/24.200.001', ...o });
 const stepStatuses = (o: { steps: { step: string; status: string }[] }) => Object.fromEntries(o.steps.map(s => [s.step, s.status]));
+
+describe('a shipment with no Ship Via', () => {
+  test('gets the pickup truck, then confirms, and the rest carries on', async () => {
+    const sim = new Sim(); sim.shipViaBlank = true;
+    const out = await runProcess(sim, ctxFor(FULL, FULL_EST), live());
+    expect(out.status).toBe('complete');
+    expect(out.steps.find(s => s.step === 'confirm_shipment')!.detail).toContain('Ship Via set to PICKUPTRK01');
+    expect(sim.ships[0].via).toBe('PICKUPTRK01');
+  });
+  test('a shipment that already has one is left alone', async () => {
+    const sim = new Sim(); const out = await runProcess(sim, ctxFor(FULL, FULL_EST), live());
+    expect(out.steps.find(s => s.step === 'confirm_shipment')!.detail).not.toContain('Ship Via');
+  });
+});
 
 describe('happy path', () => {
   test('runs every step in order and ends with the credit applied', async () => {

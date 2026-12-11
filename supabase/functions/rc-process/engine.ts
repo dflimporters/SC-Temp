@@ -46,7 +46,7 @@ export type StepLog = { step: StepKey; label: string; status: 'pending' | 'done'
 export type Outcome = { status: 'complete' | 'waiting' | 'stopped' | 'failed' | 'preview' | 'refused'; message: string; steps: StepLog[]; refs: Ctx['refs']; total_ms: number };
 
 type Rc = { id: string; status: string; hold: boolean };
-type Ship = { id: string; nbr: string; status: string; hold: boolean; controlQty: number; shippedQty: number; details: { id: string; line: number; orderLine: number; orderNbr: string; orderType: string | null; shipped: number }[] };
+type Ship = { id: string; nbr: string; status: string; hold: boolean; shipVia?: string; controlQty: number; shippedQty: number; details: { id: string; line: number; orderLine: number; orderNbr: string; orderType: string | null; shipped: number }[] };
 type Cm = { id: string; ref: string; customer: string; status: string; amount: number; balance: number; description: string; shipments: string[]; orders: string[] };
 type State = { rc: Rc | null; ship: Ship | null; cm: Cm | null };
 
@@ -74,6 +74,9 @@ class Waiting extends Error {}
 
 // The only writes the live connection may make. Anything else is refused in code, whatever the engine asks for.
 export const ALLOWED_ACTIONS = ['/SalesOrder/OpenSalesOrder', '/SalesOrder/SalesOrderCreateReceipt', '/Shipment/ConfirmShipment', '/Shipment/PrepareInvoice', '/SalesInvoice/ReleaseSalesInvoice', '/Payment/ReleasePayment'];
+// Returns are collected by our own pickup truck. An RC whose Acumatica order has no Ship Via (Acumatica then refuses to confirm the shipment) gets this one;
+// 1,193 of the last ~1,230 RCs already use it.
+export const RC_DEFAULT_SHIP_VIA = 'PICKUPTRK01';
 export const ALLOWED_PUTS = ['/SalesOrder', '/Shipment', '/SalesInvoice', '/Payment'];
 export function writeAllowed(kind: 'put' | 'action', path: string, approveEndpoint: string | null): boolean {
   const clean = path.split('?')[0];
@@ -96,6 +99,7 @@ async function readRc(acu: Acu, ctx: Ctx, details = false): Promise<(Rc & { ware
 }
 const mapShip = (o: any): Ship => ({
   id: o.id, nbr: V(o, 'ShipmentNbr'), status: V(o, 'Status'), hold: V(o, 'Hold') === true,
+  shipVia: 'ShipVia' in o ? String(V(o, 'ShipVia') ?? '') : undefined,   // '' = blank in Acumatica; undefined = the field was not returned
   controlQty: Number(V(o, 'ControlQty') ?? 0), shippedQty: Number(V(o, 'ShippedQty') ?? 0),
   details: (o.Details ?? []).map((d: any) => ({ id: d.id, line: V(d, 'LineNbr'), orderLine: V(d, 'OrderLineNbr'), orderNbr: V(d, 'OrderNbr'), orderType: V(d, 'OrderType'), shipped: Number(V(d, 'ShippedQty') ?? 0) })),
 });
@@ -291,12 +295,20 @@ async function doStep(key: StepKey, acu: Acu, ctx: Ctx, opts: Opts, st: State): 
       return `shipped ${ship.shippedQty}`;
     }
     case 'confirm_shipment': {
-      const ship = need(st.ship, 'the shipment');
+      let ship = need(st.ship, 'the shipment');
+      let viaNote = '';
+      if (ship.shipVia === '') {          // Acumatica will not confirm a shipment without a Ship Via
+        const rv = await acu.put('/Shipment', { ShipmentNbr: w(ship.nbr), ShipVia: w(RC_DEFAULT_SHIP_VIA) });
+        if (!rv.ok) throw new Error(`the shipment has no Ship Via and ${RC_DEFAULT_SHIP_VIA} could not be set (${errText(rv)})`);
+        ship = need(await findShip(acu, ctx, []), 'the shipment');
+        if (ship.shipVia === '') throw new Error(`the shipment still has no Ship Via after setting ${RC_DEFAULT_SHIP_VIA}`);
+        st.ship = ship; viaNote = `Ship Via set to ${RC_DEFAULT_SHIP_VIA}, `;
+      }
       const r = await acu.action('/Shipment/ConfirmShipment', { entity: { id: ship.id } });
       if (!r.ok) throw new Error(`could not confirm the shipment (${errText(r)})`);
       st.ship = need(await findShip(acu, ctx, []), 'the shipment');
       if (!SHIP_CONFIRMED.includes(st.ship.status)) throw new Error(`the shipment is ${st.ship.status} after Confirm`);
-      return `now ${st.ship.status}`;
+      return `${viaNote}now ${st.ship.status}`;
     }
     case 'prepare_invoice': {
       const ship = need(st.ship, 'the shipment');
