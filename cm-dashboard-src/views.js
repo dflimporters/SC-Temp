@@ -40,6 +40,11 @@ function entities(dim,per){
     D.cust.filter(r=>cats.has(r.c)).forEach(r=>{const k=lc(r[key]||'Unassigned'),cid=r.cid;if(N(r[fl[0]])>0)(A.get(k)||A.set(k,new Set()).get(k)).add(cid);if(N(r[fl[1]])>0)(B.get(k)||B.set(k,new Set()).get(k)).add(cid);});
     M.forEach((o,id)=>{o.bo=(A.get(id)||new Set()).size;o.bt=(B.get(id)||new Set()).size;});
   }
+  /* Everyone and All categories: a rep's row is their whole monthly target and whole sales (every category, same as the Rep Tracker), not only the categories that have a manager. Target so far is re-spread over the dashboard's own working days. */
+  if(mode==='bud'&&dim==='rep'&&S.cat==='All'&&S.mgr==='All'&&D.repTot&&D.repTot.size){
+    const wt=N(D.meta.wd_total),fr=wt?Math.min(1,N(D.meta.wd_elapsed)/wt):1;
+    M.forEach((o,id)=>{const t=D.repTot.get(id);if(t&&N(t.budget_full)>0){o.a=N(t.actual_mtd);o.full=N(t.budget_full);o.b=o.full*fr;}});
+  }
   const sub=(m,id)=>[...(m.get(id)||new Map()).entries()].sort((x,y)=>y[1]-x[1]).slice(0,3).map(x=>x[0]);
   const budReps=dim==='rep'&&D.hasCat?new Set(D.cr.map(r=>lc(r.rep))):null; // the reps who carry a budget, so the list is the same for every period
   const out=[...M.values()].filter(o=>mode==='bud'?(o.a||o.b):(o.act>0&&(o.a||o.b)&&(!budReps||budReps.has(lc(o.k)))));
@@ -161,6 +166,7 @@ function vReps(){
   const hdr=`<div class="xr xr1 h"><span></span>${th('rep','Rep')}${th('st','Status','c')}${th('ach',bud?'Achieved':'Of last year')}${th('a','Actual','n ctr',1)}${th('b',bud?'Target':'Last year','n ctr',1)}${th('gap',bud?'Gap':'Change','n ctr',1)}${th('gpp','Margin','n ctr',1)}${th('cu','Customers','n ctr',1)}</div>`;
   return`<div class="hcard sal xpage" style="--acc:${COL.blue}"><header><div class="ht">${hic(COL.blue,'users')}<div><h2>Reps</h2><p>One line per rep for ${esc(scopeName())}. Tap a rep for the full picture and to send their brief.</p></div></div></header>
    ${xbar(perBar(),search('reps_q',u.q,'Search rep'),ddS('rarea','Area','ui.reps.area',areas.map(a=>[a,a==='All'?'All areas':a]),u.area),ddS('rshow','Show','ui.reps.show',[['all','All reps'],['behind','Behind only']],u.show))}
+   ${bud&&S.cat==='All'&&S.mgr==='All'&&D.repTot&&D.repTot.size?`<p class="note" style="margin:0 22px 8px">Each rep's target and sales are for the whole month and every category, the same as the Rep Tracker. Pick a category or a manager above to see only those categories.</p>`:''}
    ${bud&&early()?`<p class="sum"><b>Early in the month.</b> Target so far is a small number, so one order moves a rep a long way either way.</p>`:''}
    ${list.length?`<div class="xbox"><div class="xvh" style="--cc:${COL.blue}"><span class="vi">RP</span><div><h3>Reps</h3><p>${bud?'This month against target so far':`${SPN[per][0].toUpperCase()+SPN[per].slice(1)} against the same time last year`}</p></div><div class="xr2"><span><small>${bud?'Total gap':'Total change'}</small><b>${SJ(tot)}</b></span></div></div><div class="xscroll">${hdr}${sortedR.map(line).join('')}</div></div>`:`<div class="empty" style="margin:6px 22px 0">No reps match.</div>`}</div>${extraModal()}`;
 }
