@@ -912,3 +912,12 @@ table.calm tr:not(.subr):hover td{background:#F7FAFE}
 .xtipb .tl{gap:5px}.xtipb .tr b{font-family:inherit;font-weight:600;color:var(--ink2,#3D4B6B)}
 .xtipb .tr>span:first-child{color:var(--ink)}
 .xtipb li::marker{color:#9AA7C7}
+/* Giveaways */
+.xr2g{grid-template-columns:minmax(170px,1.3fr) 120px 110px 140px 90px 130px 110px}
+.xr2g .n{text-align:center}.xr2g .n small{display:block;font-size:11px;font-weight:700}.xr2g .n small.up{color:#1A8F4C}.xr2g .n small.dn{color:#D63B3B}.xr2g .n small.g{color:var(--ink3);font-weight:500}
+.xr2g .nm small{display:block;color:var(--ink3);font-size:11px}
+.gvg{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 22px}
+.gvc{color:#fff;border-radius:16px;padding:14px 16px}.gvc small{font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;font-weight:700;opacity:.9}
+.gvc b{display:block;font-family:var(--head);font-weight:800;font-size:22px;margin:4px 0 2px}.gvc div{font-size:12px;opacity:.92;margin-top:2px}
+.gvc p{margin:8px 0 0;font-size:11.5px;opacity:.85;border-top:1px solid rgba(255,255,255,.3);padding-top:6px}
+@media (max-width:900px){.gvg{grid-template-columns:repeat(2,1fr);margin:16px 14px}}

@@ -93,6 +93,7 @@ async function loadAll(){
     R.keyc=await rest('customers','select=customer_id,segment&segment=in.(Key,Chain)');
     R.dept=await rest('rpc/cmd_departed_reps','select=name').catch(()=>[]); // salespeople who have left
     R.reas=await rest('rpc/cmd_rep_reassign','select=cid,rep').catch(()=>[]); // who those stores belong to now
+    R.give=await rest('cmd_give','select=*').catch(()=>[]); // giveaway accounts by type and category
     R.inact=await rest('rpc/cmd_inactive_cust','select=cid').catch(()=>[]); // customers that are no longer active in Acumatica
     // budget-pace caches already used by the old dashboard; optional, the page still works without them
     const fp=String(Number(String(R.meta.maxdate).slice(0,4))*100+Number(String(R.meta.maxdate).slice(5,7)));R.fp=fp;
@@ -116,7 +117,7 @@ function prep(R){
   d.mtdBy=new Map(R.mtd.map(r=>[r.c,r]));
   d.bud=new Map(); R.budget.forEach(r=>{(d.bud.get(r.c)||d.bud.set(r.c,{}).get(r.c))[r.month_number]=N(r.budget);});
   d.cmOf=new Map(); R.cm.forEach(r=>d.cmOf.set(r.cls,r.manager)); d.cmSort=new Map(R.cm.map(r=>[r.manager,r.sort]));
-  d.skuBy=new Map(R.sku.map(s=>[s.sku,s]));d.rs=R.rs||[];
+  d.give=R.give||[];d.skuBy=new Map(R.sku.map(s=>[s.sku,s]));d.rs=R.rs||[];
   /* Only active customers and active products are listed anywhere on the dashboard. Money totals (cmd_month, cmd_sku_month) still
      include everything that was sold, so they match Acumatica. skuAll keeps every product for the GP bridge, which adds up to those totals. */
   DEPT=new Set((R.dept||[]).map(r=>r.name));REAS=new Map((R.reas||[]).map(r=>[r.cid,r.rep]));
