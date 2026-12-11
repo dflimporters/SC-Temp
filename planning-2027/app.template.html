@@ -626,7 +626,7 @@ const FONT = "Calibri", ROWS_PER_SLIDE = 6;
 
 function chrome(pptx, s, title, kicker) {
   s.addShape(pptx.ShapeType.rect, {x: 0, y: 0, w: 13.333, h: 0.12, fill: {color: C.navy}, line: {color: C.navy, width: 0}});
-  s.addImage({data: LOGO.color, x: 11.55, y: 0.25, w: 1.2, h: 1.2 * 245 / 700});
+  s.addImage({data: LOGO.color, x: 11.55, y: 0.25, w: 1.2, h: 1.2 * 343 / 800});
   s.addText(kicker.toUpperCase(), {x: 0.6, y: 0.28, w: 10.7, h: 0.3, fontSize: 11, bold: true, color: C.teal, fontFace: FONT, margin: 0});
   s.addText(title, {x: 0.6, y: 0.6, w: 10.7, h: 0.9, fontSize: 26, bold: true, color: C.navy, fontFace: FONT, valign: "top", margin: 0});
   s.addText("2027 Planning", {x: 0.6, y: 7.05, w: 6, h: 0.3, fontSize: 9, color: C.grey, fontFace: FONT, margin: 0});
