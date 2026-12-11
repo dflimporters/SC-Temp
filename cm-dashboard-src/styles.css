@@ -962,10 +962,10 @@ table.calm tr:not(.subr):hover td{background:#F7FAFE}
 .adp .sg button:hover{border-color:#326BD3;color:#326BD3}
 .adp .typ{display:flex;gap:5px;padding:14px}.adp .typ span{width:7px;height:7px;border-radius:50%;background:#B7C2DA;animation:askb 1s infinite ease-in-out}.adp .typ span:nth-child(2){animation-delay:.15s}.adp .typ span:nth-child(3){animation-delay:.3s}
 @keyframes askb{0%,80%,100%{opacity:.3}40%{opacity:1}}
-.adp .in{padding:12px 18px 8px;border-top:1px solid #EEF1F7;display:flex;gap:8px;align-items:flex-end}
-.adp .in textarea{flex:1;border:1px solid #DCE3F0;border-radius:14px;padding:10px 14px;font:13.5px var(--body);color:var(--ink);resize:none;outline:none;max-height:120px}
+.adp .in{padding:14px 18px 10px;border-top:1px solid #EEF1F7;display:flex;gap:8px;align-items:flex-end}
+.adp .in textarea{flex:1;border:1px solid #DCE3F0;border-radius:14px;padding:12px 14px;font:14px/1.4 var(--body);color:var(--ink);resize:none;outline:none;min-height:68px;max-height:140px;box-sizing:border-box}
 .adp .in textarea:focus{border-color:#326BD3}
-.adp .in button{width:42px;height:40px;border:0;border-radius:14px;background:#326BD3;color:#fff;cursor:pointer;flex:none}
+.adp .in button{width:44px;height:44px;border:0;border-radius:14px;background:#326BD3;color:#fff;cursor:pointer;flex:none}
 .adp .in button:disabled{opacity:.5;cursor:default}
 .adp .ft{padding:0 18px 12px;font-size:11px;color:var(--ink3);display:flex;flex-direction:column;gap:4px}
 .adp .ft .full{align-self:flex-start;font:700 12.5px var(--body);color:#326BD3;text-decoration:none;border:1px solid #D9E2F3;border-radius:999px;padding:6px 12px}

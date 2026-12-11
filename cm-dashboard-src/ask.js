@@ -46,17 +46,18 @@ function askRender(){
   if(!D||ERR){root.innerHTML='';return;}
   const val=AK.pre;
   if(!AK.open){root.innerHTML=`<button type="button" class="adf" data-askopen="1" aria-label="Ask DFL"><img src="/icon-192x192.png" alt=""><span class="sep"></span><b>Ask DFL</b></button>`;return;}
-  const vk=viewKey(),chips=AK.msgs.length?[]:(ASK_CHIPS[vk]||ASK_CHIPS.today);
+  const vk=viewKey(),kd=askKind(),chips=AK.msgs.length?[]:(kd?[`What does this ${kd==='item'?'pop-up':kd+' pop-up'} show?`,'What should I look at first?',...(ASK_CHIPS[vk]||[]).slice(0,1)]:(ASK_CHIPS[vk]||ASK_CHIPS.today));
   const last=AK.msgs[AK.msgs.length-1],fu=last&&last.role==='assistant'&&last.followups&&!AK.busy?last.followups:chips;
   const body=AK.msgs.length?AK.msgs.map(m=>m.role==='user'?`<div class="me">${esc(m.content)}</div>`:`<div class="ai${m.err?' er':''}">${askFmt(m.content)}${m.links&&m.links.length?`<div class="lk">${m.links.map(askLinkBtn).join('')}</div>`:''}</div>`).join(''):
     `<div class="ai"><p>Hi. Ask me where something is in this dashboard, or what something you are looking at means. I can take you straight there.</p><p class="sm">I explain the dashboard, not the numbers. For a question about the sales data itself, the full Ask DFL page can look it up.</p></div>`;
   root.innerHTML=`<div class="adp" role="dialog" aria-label="Ask DFL"><div class="h"><img class="lgi" src="/icon-192x192.png" alt=""><span class="sep"></span><div><b>Ask DFL</b><small>Help with this dashboard</small></div>${AK.msgs.length?'<button type="button" class="nw" data-asknew="1" title="Start a new chat">New chat</button>':''}<button type="button" class="x" data-askclose="1" aria-label="Close">✕</button></div>
    <div class="ctx">Looking at: <b>${esc(askLine())}</b></div>
    <div class="bd" id="askBd">${body}${AK.busy?'<div class="ai typ"><span></span><span></span><span></span></div>':''}${fu&&fu.length?`<div class="sg">${fu.map(q=>`<button type="button" data-askq="${esc(q)}">${esc(q)}</button>`).join('')}</div>`:''}</div>
-   <form class="in" data-askform="1"><textarea id="askIn" rows="1" placeholder="Ask where something is, or what it means…" maxlength="1000">${esc(val)}</textarea><button type="submit" ${AK.busy?'disabled':''} aria-label="Send">➤</button></form>
+   <form class="in" data-askform="1"><textarea id="askIn" rows="2" placeholder="Ask where something is, or what it means…" maxlength="1000">${esc(val)}</textarea><button type="submit" ${AK.busy?'disabled':''} aria-label="Send">➤</button></form>
    <div class="ft"><a class="full" href="/ask.html" target="_blank" rel="noopener">Open the full Ask DFL ↗</a><span>For questions about the sales data itself. Its numbers can differ slightly from this dashboard.</span></div></div>`;
   const bd=document.getElementById('askBd');if(bd)bd.scrollTop=bd.scrollHeight;
-  const inp=document.getElementById('askIn');if(inp&&AK.focus){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);AK.focus=false;}
+  const inp=document.getElementById('askIn');if(inp&&inp.value){inp.style.height='auto';inp.style.height=Math.min(140,inp.scrollHeight)+'px';}
+  if(inp&&AK.focus){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);AK.focus=false;}
 }
 async function askSend(q){
   q=String(q||'').trim();if(!q||AK.busy)return;
@@ -85,7 +86,7 @@ document.addEventListener('click',e=>{
   if(d.askclose!=null){AK.open=false;askRender();return;}
   if(d.asknew!=null){AK.msgs=[];AK.pre='';AK.focus=true;askRender();return;}
   if(d.askq!=null){askSend(d.askq);return;}
-  if(d.askthis!=null){askOpen(`What does this ${d.askthis==='item'?'pop-up':d.askthis+' pop-up'} show, and what should I look at first?`);return;}
+  if(d.askthis!=null){askOpen('');return;}
   if(d.asklink!=null){const id=d.asklink;
     if(id.startsWith('ext:')){const e2=ASK_EXT[id.slice(4)];let u=e2[0];const m=String(UI.modal||'').split('|');if(id==='ext:customer'&&(m[0]==='st'||m[0]==='sc')&&m[1])u+='?id='+encodeURIComponent(m[1]);window.open(u,'_blank','noopener');return;}
     const[t,s]=id.includes('.')?id.split('.'):[id,''];AK.open=false;jump(t,s||undefined);askRender();return;}
@@ -95,4 +96,4 @@ document.addEventListener('keydown',e=>{
   if(e.target&&e.target.id==='askIn'){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();askSend(e.target.value);}e.stopPropagation();return;}
   if(e.key==='Escape'&&AK.open&&!UI.modal){AK.open=false;askRender();}
 },true);
-document.addEventListener('input',e=>{if(e.target&&e.target.id==='askIn'){AK.pre=e.target.value;e.target.style.height='auto';e.target.style.height=Math.min(120,e.target.scrollHeight)+'px';}});
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='askIn'){AK.pre=e.target.value;e.target.style.height='auto';e.target.style.height=Math.min(140,e.target.scrollHeight)+'px';}});
