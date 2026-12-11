@@ -38,6 +38,7 @@ function render(){
   const vk=viewKey(),mk=String(UI.modal||'')+'|'+UI.mtab,SCS='.mback,.mback .modal,.mback .mbd,.mback .mcol';
   const pre={y:window.scrollY,els:[...document.querySelectorAll(SCS)].map(e=>e.scrollTop),vk:window.__vk,mk:window.__mk};
   app.innerHTML=html;
+  askDecorate();
   if(pre.vk===vk&&pre.y)window.scrollTo(0,pre.y);
   if(pre.mk===mk&&UI.modal){document.querySelectorAll(SCS).forEach((e,i)=>{if(pre.els[i])e.scrollTop=pre.els[i];});}
   window.__vk=vk;window.__mk=mk;

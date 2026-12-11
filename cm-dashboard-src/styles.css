@@ -931,3 +931,41 @@ table.calm tr:not(.subr):hover td{background:#F7FAFE}
 /* v80: card footer on a pale grey tint, slate-blue target */
 .ccard{padding-bottom:0}
 .ccf2{background:#ECEFF6;border-top:1px solid #DFE5F0;padding:11px 16px 12px}
+
+/* v84: Ask DFL help assistant (button + side panel) */
+.adf{position:fixed;right:22px;bottom:22px;z-index:900;display:flex;align-items:center;gap:8px;background:var(--navy);color:#fff;border:0;border-radius:999px;padding:12px 18px 12px 14px;font:700 14px var(--head);cursor:pointer;box-shadow:0 8px 24px rgba(13,27,62,.25)}
+.adf i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#326BD3;font-style:normal;font-size:13px}
+.adf:hover{background:var(--navy2)}
+.adp{position:fixed;top:0;right:0;bottom:0;width:min(400px,100vw);z-index:950;background:#fff;border-left:1px solid #E3E8F2;box-shadow:-12px 0 40px rgba(13,27,62,.12);display:flex;flex-direction:column;border-radius:18px 0 0 18px;font-family:var(--body)}
+.adp .h{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid #EEF1F7}
+.adp .h .lg{width:34px;height:34px;border-radius:10px;background:var(--navy);color:#fff;display:grid;place-items:center;font:800 13px var(--head)}
+.adp .h b{display:block;font:800 15px var(--head);color:var(--ink)}.adp .h small{color:var(--ink3);font-size:12px}
+.adp .h .x{margin-left:auto;width:30px;height:30px;border:0;border-radius:50%;background:#EEF1F7;color:var(--ink2);cursor:pointer;flex:none}
+.adp .h .nw{margin-left:auto;white-space:nowrap;flex:none;border:1px solid #D9E2F3;background:#fff;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700;color:var(--ink2);cursor:pointer}
+.adp .h .nw+.x{margin-left:0}
+.adp .ctx{margin:12px 18px 0;background:#F3F5FA;border-radius:10px;padding:8px 12px;font-size:12px;color:var(--ink2)}.adp .ctx b{color:var(--ink)}
+.adp .bd{flex:1;overflow:auto;padding:14px 18px;display:flex;flex-direction:column;gap:12px}
+.adp .me{align-self:flex-end;max-width:85%;background:#326BD3;color:#fff;border-radius:16px 16px 4px 16px;padding:10px 14px;font-size:13.5px;white-space:pre-wrap}
+.adp .ai{align-self:flex-start;max-width:94%;background:#F6F8FC;border:1px solid #E7ECF5;border-radius:16px 16px 16px 4px;padding:12px 14px;font-size:13.5px;color:var(--ink);line-height:1.5}
+.adp .ai.er{background:#FDF1F1;border-color:#F3D3D3}
+.adp .ai p{margin:0 0 8px}.adp .ai p:last-child{margin:0}.adp .ai p.sm{font-size:12px;color:var(--ink3)}
+.adp .ai ul{margin:0 0 8px;padding-left:18px}.adp .ai li{margin:2px 0}
+.adp .lk{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.adp .alk{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #D9E2F3;border-radius:12px;padding:8px 12px;font:700 12.5px var(--body);color:#326BD3;cursor:pointer;text-align:left}
+.adp .alk small{margin-left:auto;white-space:nowrap;font-weight:600;color:var(--ink3);font-size:11px;text-align:right}
+.adp .alk.out{color:var(--ink2)}
+.adp .alk:hover{border-color:#326BD3;background:#F5F8FE}
+.adp .sg{display:flex;flex-wrap:wrap;gap:6px}.adp .sg button{border:1px solid #D9E2F3;border-radius:999px;padding:6px 12px;font-size:12px;color:var(--ink2);background:#fff;cursor:pointer;text-align:left}
+.adp .sg button:hover{border-color:#326BD3;color:#326BD3}
+.adp .typ{display:flex;gap:5px;padding:14px}.adp .typ span{width:7px;height:7px;border-radius:50%;background:#B7C2DA;animation:askb 1s infinite ease-in-out}.adp .typ span:nth-child(2){animation-delay:.15s}.adp .typ span:nth-child(3){animation-delay:.3s}
+@keyframes askb{0%,80%,100%{opacity:.3}40%{opacity:1}}
+.adp .in{padding:12px 18px 8px;border-top:1px solid #EEF1F7;display:flex;gap:8px;align-items:flex-end}
+.adp .in textarea{flex:1;border:1px solid #DCE3F0;border-radius:14px;padding:10px 14px;font:13.5px var(--body);color:var(--ink);resize:none;outline:none;max-height:120px}
+.adp .in textarea:focus{border-color:#326BD3}
+.adp .in button{width:42px;height:40px;border:0;border-radius:14px;background:#326BD3;color:#fff;cursor:pointer;flex:none}
+.adp .in button:disabled{opacity:.5;cursor:default}
+.adp .ft{padding:0 18px 12px;font-size:11px;color:var(--ink3)}
+body.askon .mback{padding-right:min(430px,100vw)}
+.askthis{margin-top:8px}.askthis .lnk i{font-style:normal;color:#326BD3;margin-right:6px}
+@media print{.adf,.adp{display:none}}
+@media(max-width:640px){.adp{border-radius:0}body.askon .mback{padding-right:20px}}
