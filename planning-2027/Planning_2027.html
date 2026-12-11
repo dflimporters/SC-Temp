@@ -655,15 +655,12 @@ function finishSlide() {
     body.append(h("tr", {}, h("td", {}, s.title.replace(/^\d\.\s*/, "")), h("td", {}, String(n)), h("td", {class: n ? "ok" : "todo"}, n ? "✓ Done" : "Not answered"),
       h("td", {}, h("button", {class: "btn link", onclick: () => go(k + 1)}, "Go to slide")))); });
   const fname = `Category_${safe(plan.category.category)}_answers_backup.json`;
-  const mine = Object.values(store.plans);
-  const dlDeck = plans => buildDeck(plans.map(cleanPlan), plans.length === 1 ? `2027_Plan_${safe(plans[0].category.category)}.pptx` : "2027_Plan_all_categories.pptx");
   return [h("div", {class: "kicker"}, plan.category.category), h("h2", {class: "stitle"}, "Review and send"),
     h("div", {class: "fin"},
       h("table", {class: "list"}, h("thead", {}, h("tr", {}, ["Question", "Entries", "Status", ""].map(x => h("th", {}, x)))), body),
       h("div", {class: "actions"},
-        h("div", {class: "box"}, remote ? "✓ Saved to the shared plan. You can also download your slides:" : "Download your slides, then email the PowerPoint back:"),
-        h("button", {class: "btn pri", onclick: () => dlDeck([plan])}, "Download PowerPoint"),
-        mine.length > 1 ? h("button", {class: "btn", onclick: () => dlDeck(mine)}, `Download all ${mine.length} categories (one PowerPoint)`) : null,
+        h("div", {class: "box"}, remote ? "✓ Saved to the shared plan. You can also download your slides:" : "Download this category's PowerPoint and email it back. Switch category to do the next one:"),
+        h("button", {class: "btn pri", onclick: () => $("#btnDeck").click()}, "Download PowerPoint"),
         h("button", {class: "btn link", onclick: () => go(0)}, "Add or switch category"),
         h("button", {class: "btn link", onclick: async () => { if (await saveFile(fname, JSON.stringify(cleanPlan(plan), null, 1), "application/json")) toast("Backup saved"); }}, "Save a backup of my answers"),
         h("button", {class: "btn link danger", onclick: async () => {
