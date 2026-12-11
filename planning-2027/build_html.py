@@ -35,6 +35,10 @@ def build(out=None):
     tpl = open(os.path.join(HERE, "app.template.html"), encoding="utf-8").read()
     lib = open(os.path.join(HERE, "vendor", "pptxgen.bundle.js"), encoding="utf-8").read()
     assert "</script" not in lib.lower()
+    import base64
+    for key, fn in (("__LOGO_WHITE__", "logo_white.png"), ("__LOGO_COLOR__", "logo_color.png"), ("__LOGO_ICON__", "icon.png")):
+        with open(os.path.join(HERE, "assets", fn), "rb") as fh:
+            tpl = tpl.replace(key, base64.b64encode(fh.read()).decode("ascii"))
     html = tpl.replace("__SPEC_JSON__", json.dumps(data, ensure_ascii=False)).replace("__PPTX_LIB__", lib)
     out = out or os.path.join(HERE, "Planning_2027.html")
     with open(out, "w", encoding="utf-8") as f:

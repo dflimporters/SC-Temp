@@ -11,7 +11,7 @@ from openpyxl.utils import get_column_letter
 
 from spec import SHEETS, CATEGORY_FIELDS, HEADER_ROW, FIRST_ROW, LAST_ROW, PCT
 
-NAVY = "1F3A5F"
+NAVY = "1D2B80"
 INPUT_FILL = PatternFill("solid", fgColor="FFF8DC")     # pale yellow = type here
 CALC_FILL = PatternFill("solid", fgColor="E7E9EE")      # grey = formula
 HEAD_FILL = PatternFill("solid", fgColor=NAVY)

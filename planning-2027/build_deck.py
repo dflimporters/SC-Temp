@@ -19,8 +19,9 @@ from pptx.util import Inches, Pt
 
 from spec import SHEETS, CATEGORY_FIELDS, HEADER_ROW, FIRST_ROW, LAST_ROW, JAN_NOTE
 
-NAVY = RGBColor(0x1F, 0x3A, 0x5F)
-TEAL = RGBColor(0x1B, 0x8A, 0x8F)
+NAVY = RGBColor(0x1D, 0x2B, 0x80)   # DFL navy
+TEAL = RGBColor(0x2D, 0x68, 0xD2)   # DFL blue
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 LIGHT = RGBColor(0xF2, 0xF4, 0xF8)
 GREY = RGBColor(0x66, 0x66, 0x66)
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)
@@ -200,8 +201,9 @@ def rect(slide, x, y, w, h, fill):
 
 def header(slide, title, kicker, page=None):
     rect(slide, 0, 0, 13.333, 0.12, NAVY)
-    tb(slide, 0.6, 0.3, 12.1, 0.3, kicker.upper(), 11, True, TEAL)
-    tb(slide, 0.6, 0.6, 12.1, 0.9, title, 26, True, NAVY)
+    slide.shapes.add_picture(os.path.join(ASSETS, "logo_color.png"), Inches(11.55), Inches(0.25), width=Inches(1.2))
+    tb(slide, 0.6, 0.3, 10.7, 0.3, kicker.upper(), 11, True, TEAL)
+    tb(slide, 0.6, 0.6, 10.7, 0.9, title, 26, True, NAVY)
     tb(slide, 0.6, 7.05, 8, 0.3, "2027 Planning", 9, False, GREY)
 
 
@@ -338,17 +340,16 @@ def slide_out(prs, cat, rows):
                f"{cat['category']} · Phase-out")
         if i == 0:
             kpis(s, [("Products", str(len(rows))), ("Stock value to release", money(val)),
-                     ("Replacements named", str(sum(1 for r in rows if text(r.get("replace")))))])
+                     ("Avg months of stock", f"{sum(num(r['months']) or 0 for r in rows) / len(rows):.1f}" if rows else "-")])
         if not rows:
             no_entries(s)
             continue
-        table(s, ["Product", "GP%", "Stock value", "Months of stock", "Exit plan", "Start → out by", "Replacement (GP%)"],
+        table(s, ["Product", "GP%", "Stock value", "Months of stock", "Exit plan", "Start → out by"],
               [[short(r["product"], 30), p(pct(r["gp"]), 0), money(r["value"]),
                 f"{num(r['months']):.1f}" if num(r["months"]) is not None else "-", short(r["exit"], 28),
-                f"{text(r['start'])} → {text(r['end'])}".strip(" →"),
-                short(text(r["replace"]) + (f" ({p(pct(r['gp_new']), 0)})" if num(r["gp_new"]) is not None else ""), 44)]
+                f"{text(r['start'])} → {text(r['end'])}".strip(" →")]
                for r in part],
-              [2.2, 0.7, 1.1, 1.1, 2.0, 2.3, 2.7], y=2.85 if i == 0 else 1.7)
+              [3.0, 0.9, 1.5, 1.5, 2.6, 2.6], y=2.85 if i == 0 else 1.7)
 
 
 def slide_jan(prs, cat, rows):
@@ -391,7 +392,8 @@ def add_category(prs, cat, divider=True):
         s = blank(prs)
         rect(s, 0, 0, 13.333, 7.5, NAVY)
         tb(s, 0.8, 2.9, 11.5, 1.0, text(cat["category"]), 44, True, WHITE)
-        tb(s, 0.8, 3.9, 11.5, 0.6, text(cat.get("manager")), 20, False, RGBColor(0xBF, 0xD7, 0xEA))
+        tb(s, 0.8, 3.9, 11.5, 0.6, text(cat.get("manager")), 20, False, RGBColor(0xC9, 0xD6, 0xF5))
+        s.shapes.add_picture(os.path.join(ASSETS, "logo_white.png"), Inches(0.8), Inches(0.8), width=Inches(2.4))
     for spec in SHEETS:
         SLIDES[spec["key"]](prs, cat, cat["tables"][spec["key"]])
 
@@ -415,7 +417,9 @@ def build(cats, out):
     rect(s, 0, 0, 13.333, 7.5, NAVY)
     tb(s, 0.8, 2.5, 11.5, 1.2, "2027 Planning", 48, True, WHITE)
     sub = (f"{text(cats[0]['category'])} · {text(cats[0].get('manager'))}" if len(cats) == 1 else "Category plans")
-    tb(s, 0.8, 3.7, 11.5, 0.8, sub, 24, False, RGBColor(0xBF, 0xD7, 0xEA))
+    tb(s, 0.8, 3.7, 11.5, 0.8, sub, 24, False, RGBColor(0xC9, 0xD6, 0xF5))
+    s.shapes.add_picture(os.path.join(ASSETS, "logo_white.png"), Inches(0.8), Inches(0.8), width=Inches(3.4))
+    tb(s, 0.8, 6.6, 6, 0.4, "The Team That Cares", 14, False, RGBColor(0xC9, 0xD6, 0xF5))
     if len(cats) > 1:
         add_rollup(prs, cats)
     for c in cats:

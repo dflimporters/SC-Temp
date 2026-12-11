@@ -122,7 +122,7 @@ SHEETS = [
         key="out", tab="5 Phase-out",
         title="5. Phase-out",
         question="Which low-GP products can we phase out to free space and cash?",
-        hint="Name the faster-moving, higher-GP replacement.",
+        hint="List each product, how it exits and by when.",
         cols=[
             ("product", "Product / SKU", 32, "in", None, None, None),
             ("gp", "Current GP%", 11, "in", PCT, None, None),
@@ -136,8 +136,6 @@ SHEETS = [
             ("exit", "Exit plan", 24, "in", None, None, EXITS),
             ("start", "Phase-out start", 12, "in", DATE, None, None),
             ("end", "Fully out by", 12, "in", DATE, None, None),
-            ("replace", "Replacement (faster / higher GP)", 30, "in", None, None, None),
-            ("gp_new", "Replacement GP%", 12, "in", PCT, None, None),
         ],
     ),
     dict(
