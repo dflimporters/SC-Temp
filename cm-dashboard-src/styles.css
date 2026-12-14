@@ -981,3 +981,9 @@ body.askon .mback{padding-right:min(430px,100vw)}
 .xr1 .n small.by{display:block;font-size:11px;font-weight:600;color:var(--ink3)}
 
 .xr1 .n b.up{color:#1A8F4C}
+
+/* v93: Refresh sits on the "day x of y" line so the title and the search / filters stay on one row */
+.asrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}.asrow .asofline{margin:0}
+.tctl{flex-wrap:nowrap}.tctl .search{flex:1 1 260px}
+@media(max-width:900px){.tctl{flex-wrap:wrap}}
+.topbar{align-items:center}
