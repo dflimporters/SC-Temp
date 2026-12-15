@@ -107,7 +107,7 @@ async function loadAll(){
     }catch(e){R.crep=R.ccust=R.cny=R.csum=null;}
     D=prep(R);indexDim();QI=null;
   }catch(e){ERR=e;D=null;}
-  LOADING=false;render();
+  LOADING=false;if(typeof LASTLOAD!=='undefined')LASTLOAD=Date.now();render();
 }
 
 /* ===== derived data ===== */
