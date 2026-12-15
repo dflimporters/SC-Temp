@@ -90,7 +90,7 @@ async function loadAll(){
       job('retl','cmd_ret_line','select=*'),rest('cmd_rep_sku','select=*').then(rows=>{R.rs=rows;step(`Loading ${++n} of ${tot}…`);}).catch(()=>{R.rs=[];step(`Loading ${++n} of ${tot}…`);}),job('budget','cmd_budget','select=*'),job('mtd','cmd_mtd','select=*'),
       rest('rpc/cmd_open_orders',`select=${OPEN_COLS}`).then(rows=>{R.open=rows;step(`Loading ${++n} of ${tot}…`);})
     ]);
-    R.keyc=await rest('customers','select=customer_id,segment&segment=in.(Key,Chain)');
+    R.keyc=await rest('customers','select=customer_id,segment&segment=in.(Key,Chain)').catch(()=>[]);
     R.dept=await rest('rpc/cmd_departed_reps','select=name').catch(()=>[]); // salespeople who have left
     R.reas=await rest('rpc/cmd_rep_reassign','select=cid,rep').catch(()=>[]); // who those stores belong to now
     R.give=await rest('cmd_give','select=*').catch(()=>[]); // giveaway accounts by type and category

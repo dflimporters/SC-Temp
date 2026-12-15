@@ -46,7 +46,7 @@ function render(){
 }
 function errHtml(){
   const e=ERR||{};
-  if(e.status==='noaccess')return`<div class="card" style="max-width:720px;margin:30px auto"><h2>This dashboard is not open to your account yet</h2><p class="lead">It is limited to one person while it is being checked. It will be opened to the category managers once it has been tested.</p></div>`;const missing=e.status==='empty'||/PGRST20[25]|relation "[^"]*cmd_[a-z_]*" does not exist|schema cache/i.test(e.body||'');
+  if(e.status==='noaccess')return`<div class="card" style="max-width:720px;margin:30px auto"><h2>This dashboard is not open to your account yet</h2><p class="lead">It is open to the category managers and the people they work with. If you should have access, ask Scott to add you.</p></div>`;const missing=e.status==='empty'||/PGRST20[25]|relation "[^"]*cmd_[a-z_]*" does not exist|schema cache/i.test(e.body||'');
   return`<div class="card" style="max-width:720px;margin:30px auto"><h2>${missing?'The category caches are not set up yet':'Could not load the data'}</h2>
   <p class="lead">${missing?'This dashboard reads the cmd_* cache tables. They are created by the category_manager_dashboard migration and filled by <code>select cmd_refresh();</code>.':`The data service answered with an error (${esc(e.message||e.status||'unknown')}). This is usually temporary.`}</p>
   <p><button type="button" class="btn pri" data-reload="1">Try again</button></p></div>`;
