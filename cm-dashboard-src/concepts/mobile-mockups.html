@@ -1,0 +1,83 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{background:#DDE3EE;font-family:'Open Sans',system-ui,sans-serif;color:#1A2340;padding:28px 24px 24px;display:flex;gap:26px;align-items:flex-start;width:max-content}
+.col{display:flex;flex-direction:column;gap:12px;width:390px}
+.cap{font:700 15px 'Montserrat',system-ui,sans-serif;color:#0D1B3E}.cap small{display:block;font:400 12.5px 'Open Sans',system-ui;color:#4A5578;margin-top:2px}
+.ph{width:390px;height:780px;background:#F5F7FA;border-radius:34px;border:9px solid #0D1B3E;overflow:hidden;position:relative}
+.in{padding:16px;height:100%;overflow:hidden}
+h1{font:800 21px 'Montserrat',system-ui,sans-serif;color:#0D1B3E;letter-spacing:-.01em}
+.sub{color:#8A95B0;font-size:12.5px;margin-top:2px}
+.srch{margin-top:12px;background:#fff;border:1px solid #E1E6EF;border-radius:12px;padding:11px 14px;color:#8A95B0;font-size:14px;display:flex;justify-content:space-between}
+.chips{display:flex;gap:8px;margin-top:10px}
+.chip{white-space:nowrap;background:#fff;border:1px solid #D9E2F3;border-radius:999px;padding:8px 12px;font-size:12.5px;font-weight:600;color:#0D1B3E;display:flex;gap:6px;align-items:center}
+.chip.blue{background:#E8F0FC;color:#326BD3;border-color:#C9DAF8}
+.tabs{margin-top:12px;background:#E6EAF2;border-radius:12px;padding:4px;display:flex;gap:2px;font:700 13px 'Montserrat',system-ui;color:#6A7694}
+.tabs span{padding:9px 12px;border-radius:9px;white-space:nowrap}.tabs .on{background:#fff;color:#0D1B3E;box-shadow:0 1px 3px #0001}
+.card{background:#fff;border-radius:16px;padding:14px;margin-top:12px;border:1px solid #E8ECF4}
+.rep{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center}
+.av{width:40px;height:40px;border-radius:50%;color:#fff;font:800 13px 'Montserrat';display:grid;place-items:center}
+.nm{font:700 15px 'Montserrat',system-ui}.ar{font-size:12px;color:#8A95B0}
+.pill{font:800 10.5px 'Montserrat',system-ui;letter-spacing:.04em;padding:5px 10px;border-radius:999px;text-transform:uppercase;white-space:nowrap}
+.bad{background:#FDE4E4;color:#C03030}.mid{background:#FDF0D5;color:#B7791F}.ok{background:#DDF3E4;color:#1E8E4E}.nt{background:#EEF1F7;color:#4A5578}
+.bar{height:9px;background:#E8ECF4;border-radius:9px;position:relative;margin:12px 0 8px}.bar b{position:absolute;left:0;top:0;bottom:0;border-radius:9px}.bar s{position:absolute;top:-4px;bottom:-4px;width:3px;background:#51648C;border-radius:2px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);font-size:12px;color:#8A95B0}.nums div:nth-child(2){text-align:center}.nums div:nth-child(3){text-align:right}.nums b{display:block;font:700 14px 'Montserrat';color:#1A2340}.nums b.r{color:#C03030}
+.sortrow{display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:12.5px;color:#4A5578}
+.adf{position:absolute;right:14px;bottom:14px;width:54px;height:54px;border-radius:50%;background:#fff;border:1px solid #D9E2F3;box-shadow:0 8px 24px #0D1B3E33;display:grid;place-items:center}
+.adf i{width:26px;height:12px;border:3px solid #326BD3;border-radius:3px;transform:skewX(-20deg)}
+.tile{border-radius:14px;padding:12px;color:#fff}.tile small{display:block;font-size:11.5px;opacity:.85}.tile b{font:800 20px 'Montserrat'}
+.tg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.hd{display:flex;align-items:center;gap:12px}.hd .x{margin-left:auto;width:34px;height:34px;border-radius:50%;background:#EEF1F7;display:grid;place-items:center;color:#4A5578;font-size:15px}
+.sheet{position:absolute;left:0;right:0;bottom:0;top:42px;background:#fff;border-radius:22px 22px 0 0;padding:16px;overflow:hidden;box-shadow:0 -10px 30px #0D1B3E33}
+.dim{position:absolute;inset:0;background:#0D1B3E55}
+.stab{display:flex;gap:18px;border-bottom:1px solid #E1E6EF;margin-top:14px;font:700 13.5px 'Montserrat';color:#6A7694}.stab span{padding:9px 0}.stab .on{color:#326BD3;border-bottom:3px solid #326BD3}
+.ord{display:flex;justify-content:space-between;align-items:center}.ord .id{font:800 16px 'Montserrat'}
+.meta{font-size:12.5px;color:#4A5578;margin-top:4px}.flag{display:inline-block;margin-top:8px;font-size:11.5px;font-weight:700;color:#C03030;background:#FDE4E4;border-radius:8px;padding:3px 8px}
+.btnrow{display:flex;gap:8px;margin-top:12px}.btn{flex:1;text-align:center;background:#fff;border:1px solid #D9E2F3;border-radius:11px;padding:10px;font-weight:700;font-size:13px;color:#326BD3}
+</style></head><body>
+
+<div class="col"><div class="cap">1 · Home screen, tidier header<small>Search + one "Filters" button instead of two stacked drop-downs. Refresh becomes a small icon. Ask DFL shrinks to a round logo button.</small></div>
+<div class="ph"><div class="in">
+<div style="display:flex;justify-content:space-between;align-items:flex-start"><div><h1>Category Manager Dashboard</h1><div class="sub">Tue 15 Dec · history refreshed 7:09pm</div></div></div>
+<div class="srch"><span>Look up order, customer, product, rep</span><span>/</span></div>
+<div class="chips"><div class="chip blue">⚙ Filters</div><div class="chip">Everyone</div><div class="chip">All categories</div><div class="chip" style="margin-left:auto;padding:8px 11px">↺</div></div>
+<div class="tabs"><span class="on">Today</span><span>Orders</span><span>Sales</span><span>Stock</span><span>GP margin</span></div>
+<div class="sub" style="margin-top:12px">Day 11 of 17 working days, 6 left</div>
+<div class="card" style="padding:0;overflow:hidden;border-top:4px solid #326BD3"><div style="background:linear-gradient(135deg,#2F62C8,#27479A);color:#fff;padding:14px;display:flex;justify-content:space-between;align-items:center"><div><b style="font:800 16px Montserrat">PLASTIC</b><div style="font-size:12.5px;opacity:.85">Rejene Henry</div></div><span class="pill" style="background:#fff;color:#27479A">6 to review</span></div>
+<div style="padding:14px;display:grid;grid-template-columns:90px 1fr;gap:14px;align-items:center"><div style="width:84px;height:84px;border-radius:50%;border:9px solid #E8ECF4;border-top-color:#1E8E4E;border-right-color:#1E8E4E;display:grid;place-items:center;font:800 18px Montserrat">27%</div><div style="font-size:12.5px;color:#4A5578;line-height:2"><div style="display:flex;justify-content:space-between">Dec target<b style="color:#1A2340">J$76.0M</b></div><div style="display:flex;justify-content:space-between">MTD sales<b style="color:#1A2340">J$20.5M</b></div><div style="display:flex;justify-content:space-between">Projected finish<b style="color:#1E8E4E">J$90.3M</b></div></div></div></div>
+<div class="card" style="padding:0;overflow:hidden"><div style="background:linear-gradient(135deg,#7A4BD0,#573A9E);color:#fff;padding:14px;display:flex;justify-content:space-between"><div><b style="font:800 16px Montserrat">PAPER</b><div style="font-size:12.5px;opacity:.85">Rejene Henry</div></div><span class="pill" style="background:#fff;color:#573A9E">4 to review</span></div></div>
+<div class="adf"><i></i></div></div></div></div>
+
+<div class="col"><div class="cap">2 · Reps as cards, not a wide table<small>Name, status, sold against the full month target with the "by now" marker, and the gap, all in view without sideways scrolling.</small></div>
+<div class="ph"><div class="in">
+<h1>Reps</h1><div class="sub">Sold so far against the full month target. The line marks where they should be by now.</div>
+<div class="tabs" style="margin-top:12px"><span class="on">This month</span><span>Last 90 days</span><span>Year to date</span></div>
+<div class="sortrow"><span>Sorted by: furthest behind pace</span><b style="color:#326BD3">Change ▾</b></div>
+<div class="card"><div class="rep"><div class="av" style="background:#326BD3">GB</div><div><div class="nm">Garreth Brown</div><div class="ar">South East</div></div><span class="pill bad">Follow up</span></div>
+<div class="bar"><b style="width:19%;background:#D64545"></b><s style="left:51%"></s></div>
+<div class="nums"><div>Sold<b>J$4.1M</b></div><div>Target<b>J$21.9M</b></div><div>Gap<b class="r">−J$17.8M</b></div></div></div>
+<div class="card"><div class="rep"><div class="av" style="background:#7A4BD0">YD</div><div><div class="nm">Yanique Desouza</div><div class="ar">South Central</div></div><span class="pill bad">Follow up</span></div>
+<div class="bar"><b style="width:33%;background:#D64545"></b><s style="left:51%"></s></div>
+<div class="nums"><div>Sold<b>J$6.8M</b></div><div>Target<b>J$20.6M</b></div><div>Gap<b class="r">−J$13.8M</b></div></div></div>
+<div class="card"><div class="rep"><div class="av" style="background:#C0267A">AS</div><div><div class="nm">Andrea Skelton</div><div class="ar">Kingston</div></div><span class="pill mid">Slightly behind</span></div>
+<div class="bar"><b style="width:46%;background:#E0A030"></b><s style="left:51%"></s></div>
+<div class="nums"><div>Sold<b>J$9.1M</b></div><div>Target<b>J$19.8M</b></div><div>Gap<b class="r">−J$10.7M</b></div></div></div>
+<div class="adf"><i></i></div></div></div></div>
+
+<div class="col"><div class="cap">3 · Pop-up that fits<small>Opens as a bottom sheet. The name and close button sit on one line; status pills move below. Tiles in two columns, tabs scroll.</small></div>
+<div class="ph"><div class="in"><h1>Reps</h1><div class="card" style="height:140px"></div></div><div class="dim"></div>
+<div class="sheet"><div class="hd"><div class="av" style="background:#326BD3;width:44px;height:44px">GB</div><div><div class="nm" style="font-size:17px">Garreth Brown</div><div class="ar">South East</div></div><div class="x">✕</div></div>
+<div style="display:flex;gap:6px;margin-top:10px"><span class="pill nt">Rep overview</span><span class="pill bad">Behind budget</span></div>
+<div class="btnrow"><div class="btn">Send to rep</div><div class="btn">Copy as text</div></div><div class="btn" style="margin-top:8px;background:#E8F0FC;border-color:#C9DAF8">✦ Ask about this rep</div>
+<div class="stab"><span class="on">Overview</span><span>Categories</span><span>Customers</span><span>Products</span></div>
+<div class="tg"><div class="tile" style="background:linear-gradient(135deg,#2F62C8,#27479A)"><small>Actual</small><b>J$4.1M</b><small>of J$21.9M target</small></div><div class="tile" style="background:linear-gradient(135deg,#D64545,#9E2B2B)"><small>Gap</small><b>−J$17.8M</b><small>behind target</small></div><div class="tile" style="background:linear-gradient(135deg,#7A4BD0,#573A9E)"><small>Margin</small><b>31.2%</b><small>+6.3 pts on LY</small></div><div class="tile" style="background:linear-gradient(135deg,#C98A1B,#8E5E0E)"><small>Customers</small><b>31 of 220</b><small>14% have bought</small></div></div></div>
+<div class="adf" style="display:none"></div></div></div>
+
+<div class="col"><div class="cap">4 · Orders as cards<small>Order number, status, customer, value and flags stacked. No clipped columns. Tap to open the order.</small></div>
+<div class="ph"><div class="in">
+<h1>Open orders</h1><div class="sub">Every order still to ship for All categories.</div>
+<div class="chips" style="overflow:hidden"><div class="chip blue">All open 9</div><div class="chip">Back order 2</div><div class="chip">Shipping 3</div><div class="chip">On hold</div></div>
+<div class="card"><div class="ord"><span class="id">212588</span><span class="pill mid">Back order</span></div><div class="meta"><b>Excel Wholesale</b> · Phobea W. · Kingston</div><div class="meta">3 lines · <b style="color:#1A2340">J$412,300</b> · 4 days open</div><span class="flag">1 line below cost</span></div>
+<div class="card"><div class="ord"><span class="id">213900</span><span class="pill ok">Shipping</span></div><div class="meta"><b>Island Grill 3</b> · Oniel C. · North West</div><div class="meta">6 lines · <b style="color:#1A2340">J$1.12M</b> · 1 day open</div></div>
+<div class="card"><div class="ord"><span class="id">214011</span><span class="pill bad">Credit hold</span></div><div class="meta"><b>Zida Wholesale 1</b> · Tudi-ann L. · South East</div><div class="meta">2 lines · <b style="color:#1A2340">J$286,900</b> · 2 days open</div><span class="flag">Waiting on stock</span></div>
+<div class="adf"><i></i></div></div></div></div>
+</body></html>
