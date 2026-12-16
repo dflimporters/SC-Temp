@@ -19,7 +19,7 @@ def read(name):
 
 
 css = read('styles.css')
-js = ''.join(read(f) + '\n' for f in ['core.js', 'ui.js', 'tabs2.js', 'today.js', 'sales.js', 'views.js', 'store.js','pen.js','stock.js','product.js','orders.js','margin.js','give.js','ask.js', 'app.js'])
+js = ''.join(read(f) + '\n' for f in ['core.js', 'ui.js', 'tabs2.js', 'today.js', 'sales.js', 'views.js', 'store.js','pen.js','stock.js','product.js','orders.js','margin.js','give.js','ask.js','mobile.js', 'app.js'])
 
 html = f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -40,9 +40,9 @@ html = f'''<!doctype html>
 <div class="wrap">
 <div class="topbar"><div class="grow"><h1>Category Manager Dashboard</h1><div class="sub" id="pgS"></div></div>
 <div class="tctl"><div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="gq" type="text" autocomplete="off" placeholder="Look up order, customer, product, rep" aria-label="Look up order, customer, product, rep"><kbd>/</kbd><div id="qres" hidden></div></div>
-<div class="scopebox" id="scope"></div></div></div>
+<div class="mfrow" id="mfrow"></div><div class="scopebox" id="scope"></div></div></div>
 <nav class="ptabs" id="nav" role="tablist" aria-label="Sections"></nav>
-<div class="asrow"><div class="asofline" id="asof"></div><button type="button" class="btn ghost sm" data-reload="1">↺ Refresh</button></div>
+<div class="asrow"><div class="asofline" id="asof"></div><button type="button" class="btn ghost sm" data-reload="1">↺<span class="rl"> Refresh</span></button></div>
 <div id="segs"></div><main id="app"></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/shared/supabase-client.js"></script>

@@ -987,3 +987,66 @@ body.askon .mback{padding-right:min(430px,100vw)}
 .tctl{flex-wrap:nowrap}.tctl .search{flex:1 1 260px}
 @media(max-width:900px){.tctl{flex-wrap:wrap}}
 .topbar{align-items:center}
+
+/* ===== v95 phone layout: only at 760px and narrower. Laptop and desktop screens are untouched. ===== */
+.msort,.mfrow,.bmtabs,.bmv,.bempty .mob,.board header p .mob{display:none}
+@media (max-width:760px){
+ /* header: one Filters chip instead of two stacked drop-downs */
+ .mfrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+ .mfrow span,.mfrow .mfb{all:unset;box-sizing:border-box;background:#fff;border:1px solid #D9E2F3;border-radius:999px;padding:8px 13px;font:600 12.5px var(--head);color:var(--navy);white-space:nowrap}
+ .mfrow .mfb{background:var(--blue-t);color:var(--blue);border-color:#C9DAF8;cursor:pointer;font-weight:700}
+ .mfrow .mfb.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+ .tctl{flex-direction:column;align-items:stretch}.tctl .search{flex:none;max-width:none}
+ .scopebox{display:none}body.mfopen .scopebox{display:flex}.scopebox label{flex:1 1 140px}.scopebox select{width:100%}
+ .asrow .btn .rl{display:none}.asrow .btn{padding:7px 12px}
+ /* Ask DFL: just the round logo */
+ .adf{right:14px;bottom:14px;padding:8px;width:54px;height:54px;justify-content:center}.adf .sep,.adf b{display:none}.adf img{width:34px;height:34px}
+ /* tables become cards */
+ .xscroll,.xboxi{overflow:visible}
+ .xr.h,.xcat.h,.xcu.h,.xpr.h,.xsp.h{display:none}
+ .msort{display:block;padding:10px 14px 2px}
+ .msort label{display:flex;align-items:center;gap:10px;font:700 11px var(--head);letter-spacing:.5px;text-transform:uppercase;color:var(--ink3)}
+ .msort select{flex:1;font:600 13.5px var(--body);color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px;text-transform:none;letter-spacing:0}
+ .xr:not(.h),.xcat:not(.h),.xcu:not(.h),.xpr:not(.h),.xsp:not(.h){display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 14px;min-width:0;padding:14px 16px;text-align:left}
+ .xr:not(.h)>*,.xcat:not(.h)>*,.xcu:not(.h)>*,.xpr:not(.h)>*,.xsp:not(.h)>*{flex:1 1 28%;min-width:0;text-align:left}
+ .xr:not(.h)>*:first-child,.xcat:not(.h)>*:first-child,.xcu:not(.h)>*:first-child,.xpr:not(.h)>*:first-child,.xsp:not(.h)>*:first-child{flex:1 1 100%}
+ .xr>[data-l]:not(:first-child)::before,.xcat>[data-l]:not(:first-child)::before,.xcu>[data-l]:not(:first-child)::before,.xpr>[data-l]:not(:first-child)::before,.xsp>[data-l]:not(:first-child)::before{content:attr(data-l);display:block;font:700 10px var(--head);letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);margin-bottom:2px}
+ .xscroll>.xr:not(.h){margin:0 12px 10px;border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(13,27,62,.04)}
+ .xscroll{padding-bottom:4px}
+ /* the reps card: avatar, name and status on one line, then the bar, then the numbers */
+ .xr1:not(.h)>:nth-child(1){flex:0 0 42px}
+ .xr1:not(.h)>:nth-child(2){flex:1 1 0}
+ .xr1:not(.h)>:nth-child(3){flex:0 0 auto}
+ .xr1:not(.h)>:nth-child(4){flex:1 1 100%}
+ .xr1>:nth-child(-n+4)::before{display:none!important}
+ /* pop-up becomes a bottom sheet with a tidy header */
+ .mback{align-items:end;padding:0}
+ .modal{width:100%;max-height:92vh;border-radius:22px 22px 0 0;border-top-width:5px}
+ .mhd{display:grid;grid-template-columns:44px minmax(0,1fr) 34px;gap:8px 12px;align-items:center;padding:16px 16px 10px}
+ .mhd>.ti{grid-column:1;grid-row:1}
+ .mht{display:contents}
+ .mht h3{grid-column:2;grid-row:1;margin:0;font-size:18px}
+ .mhd>.mx{grid-column:3;grid-row:1}
+ .mtags{grid-column:1/-1;grid-row:2;display:flex;flex-wrap:wrap;gap:6px}
+ .mam{grid-column:1/-1;grid-row:3;display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0;text-align:left}
+ /* review board: one list at a time, buttons instead of dragging */
+ .board header p .dsk,.bempty .dsk{display:none}.board header p .mob,.bempty .mob{display:inline}
+ .bmtabs{display:flex;background:#E6EAF2;border-radius:12px;padding:4px;margin:6px 14px 4px}
+ .bmtabs button{all:unset;box-sizing:border-box;flex:1;text-align:center;padding:9px 4px;border-radius:9px;font:700 12.5px var(--head);color:#6A7694;cursor:pointer}
+ .bmtabs button[aria-pressed=true]{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(13,27,62,.12)}
+ .bmtabs em{font-style:normal;color:#9AA4BC;margin-left:4px}
+ .bcol:not(.mshow){display:none}
+ .bcol{min-height:0}.bcol>header{display:none}
+ .bgrid{padding:4px 14px 0}
+ .bcard .grip{display:none}
+ .bmv{display:flex;gap:8px;margin-top:10px}
+ .bmv .bo,.bmv button{all:unset;box-sizing:border-box;flex:1;text-align:center;padding:10px 6px;border-radius:10px;font:700 12.5px var(--head);cursor:pointer;background:#fff;border:1px solid #D9E2F3;color:var(--blue)}
+ .bmv .bgo{background:var(--blue);border-color:var(--blue);color:#fff}
+ .bmv .bdone{background:#1E8E4E;border-color:#1E8E4E;color:#fff}
+ .xr:not(.h):not(.xr1)>.nm:not(:first-child){flex:1 1 46%}
+ .xr>.nm b,.xr>.nm small,.xsp>.nm b,.xsp>.nm small{white-space:normal;overflow:visible;text-overflow:clip}
+ .xov-h{display:none}
+ .xov-r{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}.xov-r .il{grid-column:1/-1}.xov .st{padding-left:0}
+ .xov-r .iv{grid-column:1}.xov-r .st{grid-column:2;grid-row:2}
+ .fbar .dd{flex:1 1 calc(50% - 6px)}
+}
