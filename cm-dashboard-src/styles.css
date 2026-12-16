@@ -1086,3 +1086,7 @@ body.askon .mback{padding-right:min(430px,100vw)}
  .modal table.ltab{display:block}
 }
 .ccf2 em.amb{color:#C47A1A}.ccf2 em.up{color:var(--green)}.ccf2 em.dn{color:var(--red)}
+
+/* v108: logo beside the page title */
+.ttl{display:flex;align-items:center;gap:12px}.ttl h1{margin:0}.tlogo{width:40px;height:40px;border-radius:10px;flex:none;object-fit:contain}
+@media (max-width:760px){.tlogo{width:32px;height:32px;border-radius:8px}.ttl{gap:10px}}
