@@ -1,0 +1,86 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;background:#E9EEF7;font-family:'Open Sans',Arial,sans-serif;color:#1A2340;padding:28px}
+h1{font:800 15px Montserrat,Arial;margin:0 0 4px;color:#0D1B3E}.cap{font-size:12px;color:#6B7894;margin:0 0 14px}
+.row{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.modal{background:#fff;border-radius:16px;width:760px;overflow:hidden;border:1px solid #D5DCEB}
+.modal.ph{width:340px}
+.mhd{background:var(--c);color:#fff;padding:16px 18px;display:flex;gap:12px;align-items:flex-start}
+.mhd .t{flex:1}.mhd small{opacity:.85;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.mhd h3{margin:3px 0 0;font:800 16px/1.25 Montserrat,Arial}.mhd .am{text-align:right}.mhd .am b{font:800 20px Montserrat;display:block}
+.bd{display:grid;grid-template-columns:1.7fr 1fr;gap:18px;padding:18px}.ph .bd{grid-template-columns:1fr}
+h5{margin:14px 0 8px;font:800 11px Montserrat;text-transform:uppercase;letter-spacing:.05em;color:#6B7894}h5:first-child{margin-top:0}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.ph .kpis{grid-template-columns:repeat(2,1fr)}
+.k{border-radius:10px;padding:9px 11px;color:#fff}.k small{display:block;font-size:10.5px;opacity:.9;font-weight:600}.k b{font:800 17px Montserrat}
+.k.b{background:#326BD3}.k.t{background:#127F8C}.k.a{background:#C47A1A}.k.g{background:#1A8F4C}.k.r{background:#D63B3B}.k.p{background:#7B4FD0}.k.n{background:#4B6584}
+table{width:100%;border-collapse:collapse;font-size:12.5px}th{font:700 10.5px Montserrat;text-transform:uppercase;color:#6B7894;text-align:center;padding:6px 6px;border-bottom:2px solid #E6EBF5}th:first-child,td:first-child{text-align:left}
+td{padding:8px 6px;border-bottom:1px solid #EEF1F8;text-align:center}td small{display:block;color:#6B7894;font-size:10.5px}.dn{color:#D63B3B;font-weight:700}.up{color:#1A8F4C;font-weight:700}
+.pill{display:inline-block;border-radius:99px;padding:2px 9px;font-size:10.5px;font-weight:700;color:#fff}.pill.g{background:#1A8F4C}.pill.a{background:#C47A1A}.pill.r{background:#D63B3B}.pill.b{background:#326BD3}
+.box{background:#F3F5FA;border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.45}
+.rs{display:grid;grid-template-columns:110px 1fr auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #EEF1F8;font-size:12.5px}.rs span:first-child{color:#6B7894}
+.btns{display:flex;gap:8px;margin-top:12px}.btn{border:1px solid #C9D2E6;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:700;background:#fff}
+.note{font-size:11.5px;color:#6B7894;margin-top:8px}
+</style></head><body>
+<h1>Concept: richer pop-ups on the Review board and Returns</h1>
+<p class="cap">Figures are real examples from your data (credit memo C093424, order 209396). Nothing is built yet.</p>
+<div class="row">
+
+<!-- A: Order to fix -->
+<div>
+<p class="cap"><b>A. Order to fix</b> (open order priced wrongly), desktop</p>
+<div class="modal" style="--c:#D63B3B"><div class="mhd"><div class="t"><small>Order to fix · ECOBOX</small><h3>209396 · Andy Chen Mobay is priced below cost</h3></div><div class="am"><small>At stake</small><b>J$275,628</b></div></div>
+<div class="bd"><div>
+<h5>On this order</h5>
+<div class="kpis"><div class="k b"><small>Cases on the order</small><b>85</b></div><div class="k t"><small>In stock now</small><b>903</b></div><div class="k n"><small>Order value</small><b>J$1.40M</b></div><div class="k a"><small>Waiting</small><b>13 days</b></div></div>
+<h5>Flagged line</h5>
+<table><thead><tr><th>Item</th><th>Cases</th><th>In stock</th><th>Price</th><th>Cost</th><th>GP %</th><th>Lost</th></tr></thead><tbody>
+<tr><td><b>Curry Goat Box B1 8x50</b><small>10003502</small></td><td>85</td><td class="up">903</td><td class="dn">J$0</td><td>J$3,243</td><td class="dn">−100%</td><td class="dn">−J$275,634</td></tr></tbody></table>
+<h5>What this customer usually pays</h5>
+<div class="rs"><span>Last 3 invoices</span><span>J$3,780 · J$3,780 · J$3,810 a case</span><span class="pill b">Usual J$3,780</span></div>
+<div class="rs"><span>This order</span><span>J$0 a case (no price entered)</span><span class="pill r">Missing</span></div>
+</div><div>
+<h5>What to do</h5><div class="box">The price looks missing, not discounted. Ask Rejene to correct the price before this ships. Stock is available, so it can ship today.</div>
+<div class="btns"><span class="btn">Send to rep</span><span class="btn">Copy as text</span></div>
+</div></div></div>
+</div>
+
+<!-- B: Return -->
+<div>
+<p class="cap"><b>B. Return</b> (credit memo), desktop. Same layout is used in the Returns tab</p>
+<div class="modal" style="--c:#7B4FD0"><div class="mhd"><div class="t"><small>Return · ECOBOX</small><h3>J$445,665 credit to Jian Pei Supermarket</h3></div><div class="am"><small>Credit</small><b>J$445,665</b></div></div>
+<div class="bd"><div>
+<h5>What came back</h5>
+<div class="kpis"><div class="k p"><small>Cases credited</small><b>25</b></div><div class="k b"><small>Cases invoiced</small><b>29</b></div><div class="k a"><small>Share of that order</small><b>86%</b></div><div class="k t"><small>Days after delivery</small><b>8</b></div></div>
+<h5>Matched to the invoice</h5>
+<table><thead><tr><th>Invoice</th><th>Date</th><th>Cases</th><th>Credited</th><th>Left with customer</th></tr></thead><tbody>
+<tr><td><b>1063965</b></td><td>3 Dec</td><td>29</td><td class="dn">25</td><td>4</td></tr></tbody></table>
+<h5>Why it came back (best we can tell)</h5>
+<div class="rs"><span>Recorded reason</span><span>None. Acumatica has no reason field on credit memos</span><span class="pill a">Not recorded</span></div>
+<div class="rs"><span>Looks like</span><span>Near-full return of one invoice line</span><span class="pill r">Order refused / cancelled</span></div>
+<div class="rs"><span>Repeat?</span><span>2nd credit on this product for this store in 90 days (29 cases in all)</span><span class="pill a">Repeat</span></div>
+<div class="rs"><span>Product stock</span><span>Back in stock: 1,240 cases on hand, 0 on back order</span><span class="pill g">Can resell</span></div>
+</div><div>
+<h5>What to do</h5><div class="box">Ask the rep why it was refused. This is the second return of this product from the store in 90 days. Then record the reason below so it is on file.</div>
+<h5>Reason (you fill in)</h5>
+<div class="box" style="background:#fff;border:1px solid #C9D2E6">Damaged · Wrong item · Over-ordered · Price dispute · Late delivery · Other…</div>
+<div class="btns"><span class="btn">Send to rep</span><span class="btn">Copy as text</span></div>
+</div></div></div>
+</div>
+
+<!-- phone -->
+<div>
+<p class="cap"><b>C. Return</b>, phone</p>
+<div class="modal ph" style="--c:#7B4FD0"><div class="mhd"><div class="t"><small>Return · ECOBOX</small><h3>J$445,665 credit to Jian Pei Supermarket</h3></div></div>
+<div class="bd"><div>
+<div class="kpis"><div class="k p"><small>Cases credited</small><b>25</b></div><div class="k b"><small>Invoiced</small><b>29</b></div><div class="k a"><small>Share of order</small><b>86%</b></div><div class="k t"><small>Days after delivery</small><b>8</b></div></div>
+<h5>Matched invoice</h5><div class="rs" style="grid-template-columns:70px 1fr auto"><span>1063965</span><span>3 Dec · 29 cases</span><span class="pill r">25 back</span></div>
+<h5>Why (best we can tell)</h5>
+<div class="rs" style="grid-template-columns:80px 1fr"><span>Recorded</span><span>No reason in Acumatica</span></div>
+<div class="rs" style="grid-template-columns:80px 1fr"><span>Looks like</span><span>Order refused: 86% of one invoice</span></div>
+<div class="rs" style="grid-template-columns:80px 1fr"><span>Repeat</span><span>2nd credit in 90 days</span></div>
+<div class="box" style="margin-top:12px"><b>What to do:</b> ask the rep why it was refused, then log the reason.</div>
+<div class="btns"><span class="btn">Send to rep</span><span class="btn">Copy as text</span></div>
+</div></div></div>
+</div>
+</div>
+<p class="note" style="max-width:900px">Also planned for the other Review types: <b>Out of stock</b> and <b>Back orders</b> get cases waiting, which customers and orders are waiting, weeks of cover and anything due in; <b>Slipped through</b> gets cases on the invoice, the customer's usual price and who entered it; <b>Store/Product down</b> already has trend data.</p>
+</body></html>
