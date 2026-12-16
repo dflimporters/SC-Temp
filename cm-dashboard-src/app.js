@@ -79,6 +79,8 @@ document.addEventListener('click',e=>{
   if(d.info){UI.info[d.info]=!UI.info[d.info];render();return;}
   if(d.dexp){const k=d.dexp;if(k.startsWith('pen:')){const p=k.slice(4);UI.pen.exp[p]=!UI.pen.exp[p];}else if(k.startsWith('rep:')){const p=k.slice(4);UI.reps.exp[p]=!UI.reps.exp[p];}else{const o=UI.decl.open||(UI.decl.open={});o[k]=!o[k];}render();return;}
   if(d.reppng){repPng(d.reppng).catch(()=>toast('Could not make the picture. Use Copy as text instead.'));return;}
+  if(d.copyret){copyText(retText(d.copyret),'Copied. Paste it into WhatsApp.');return;}
+  if(d.sendret){retPng(d.sendret).catch(()=>toast('Could not make the picture. Use Copy as text instead.'));return;}
   if(d.copyord){copyText(omText(d.copyord),'Copied. Paste it into WhatsApp.');return;}
   if(d.sendord){omPng(d.sendord).catch(()=>toast('Could not make the picture. Use Copy as text instead.'));return;}
   if(d.copysk){copyText(skText(d.copysk),'Copied. Paste it into WhatsApp.');return;}
