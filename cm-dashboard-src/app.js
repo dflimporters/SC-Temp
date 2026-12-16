@@ -181,3 +181,6 @@ document.addEventListener('focusin',e=>{const el=find(e.target);if(el)show(el);}
 document.addEventListener('focusout',hide);
 document.addEventListener('click',e=>{const el=find(e.target);if(el&&el.matches&&el.matches('.xmore'))show(el);else hide();},true);
 })();
+
+/* loading screen: a friendly line that changes while the data loads */
+{const L=['Bringing you all the good stuff','Crunching the numbers','Lining up your categories','Almost there'];let i=0;setInterval(()=>{const h=document.getElementById('ldrH'),l=document.getElementById('ldr');if(h&&l){if(l.hidden){i=0;h.textContent=L[0];}else{i=Math.min(i+1,L.length-1);h.textContent=L[i];}}},3500);}

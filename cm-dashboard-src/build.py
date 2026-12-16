@@ -36,7 +36,7 @@ html = f'''<!doctype html>
 <style>
 {css}
 </style></head><body>
-<div class="ldr" id="ldr"><div><div class="spin"></div><p id="ldrMsg">Loading…</p></div></div>
+<div class="ldr" id="ldr"><div class="lbox"><div class="lring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="55" fill="none" stroke="#C9D6F2" stroke-width="3" stroke-dasharray="1 9" stroke-linecap="round"/><circle class="lspin" cx="60" cy="60" r="55" fill="none" stroke="#3B63D4" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/></svg><img src="/icon-192x192.png" alt="DFL"></div><h2 id="ldrH">Bringing you all the good stuff</h2><p id="ldrMsg">Loading…</p></div></div>
 <div class="wrap">
 <div class="topbar"><div class="grow"><h1>Category Manager Dashboard</h1><div class="sub" id="pgS"></div></div>
 <div class="tctl"><div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="gq" type="text" autocomplete="off" placeholder="Look up order, customer, product, rep" aria-label="Look up order, customer, product, rep"><kbd>/</kbd><div id="qres" hidden></div></div>
