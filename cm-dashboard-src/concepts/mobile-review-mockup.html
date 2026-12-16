@@ -1,0 +1,72 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{background:#DDE3EE;font-family:'Open Sans',system-ui,sans-serif;color:#1A2340;padding:28px 24px 24px;display:flex;gap:26px;align-items:flex-start;width:max-content}
+.col{display:flex;flex-direction:column;gap:12px;width:390px}
+.cap{font:700 15px 'Montserrat',system-ui,sans-serif;color:#0D1B3E}.cap small{display:block;font:400 12.5px 'Open Sans',system-ui;color:#4A5578;margin-top:2px}
+.ph{width:390px;height:780px;background:#F5F7FA;border-radius:34px;border:9px solid #0D1B3E;overflow:hidden;position:relative}
+.in{padding:16px;height:100%;overflow:hidden}
+h1{font:800 21px 'Montserrat',system-ui,sans-serif;color:#0D1B3E;letter-spacing:-.01em}
+.sub{color:#8A95B0;font-size:12.5px;margin-top:2px}
+.srch{margin-top:12px;background:#fff;border:1px solid #E1E6EF;border-radius:12px;padding:11px 14px;color:#8A95B0;font-size:14px;display:flex;justify-content:space-between}
+.chips{display:flex;gap:8px;margin-top:10px}
+.chip{white-space:nowrap;background:#fff;border:1px solid #D9E2F3;border-radius:999px;padding:8px 12px;font-size:12.5px;font-weight:600;color:#0D1B3E;display:flex;gap:6px;align-items:center}
+.chip.blue{background:#E8F0FC;color:#326BD3;border-color:#C9DAF8}
+.tabs{margin-top:12px;background:#E6EAF2;border-radius:12px;padding:4px;display:flex;gap:2px;font:700 13px 'Montserrat',system-ui;color:#6A7694}
+.tabs span{padding:9px 12px;border-radius:9px;white-space:nowrap}.tabs .on{background:#fff;color:#0D1B3E;box-shadow:0 1px 3px #0001}
+.card{background:#fff;border-radius:16px;padding:14px;margin-top:12px;border:1px solid #E8ECF4}
+.rep{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center}
+.av{width:40px;height:40px;border-radius:50%;color:#fff;font:800 13px 'Montserrat';display:grid;place-items:center}
+.nm{font:700 15px 'Montserrat',system-ui}.ar{font-size:12px;color:#8A95B0}
+.pill{font:800 10.5px 'Montserrat',system-ui;letter-spacing:.04em;padding:5px 10px;border-radius:999px;text-transform:uppercase;white-space:nowrap}
+.bad{background:#FDE4E4;color:#C03030}.mid{background:#FDF0D5;color:#B7791F}.ok{background:#DDF3E4;color:#1E8E4E}.nt{background:#EEF1F7;color:#4A5578}
+.bar{height:9px;background:#E8ECF4;border-radius:9px;position:relative;margin:12px 0 8px}.bar b{position:absolute;left:0;top:0;bottom:0;border-radius:9px}.bar s{position:absolute;top:-4px;bottom:-4px;width:3px;background:#51648C;border-radius:2px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);font-size:12px;color:#8A95B0}.nums div:nth-child(2){text-align:center}.nums div:nth-child(3){text-align:right}.nums b{display:block;font:700 14px 'Montserrat';color:#1A2340}.nums b.r{color:#C03030}
+.sortrow{display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:12.5px;color:#4A5578}
+.adf{position:absolute;right:14px;bottom:14px;width:54px;height:54px;border-radius:50%;background:#fff;border:1px solid #D9E2F3;box-shadow:0 8px 24px #0D1B3E33;display:grid;place-items:center}
+.adf i{width:26px;height:12px;border:3px solid #326BD3;border-radius:3px;transform:skewX(-20deg)}
+.tile{border-radius:14px;padding:12px;color:#fff}.tile small{display:block;font-size:11.5px;opacity:.85}.tile b{font:800 20px 'Montserrat'}
+.tg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.hd{display:flex;align-items:center;gap:12px}.hd .x{margin-left:auto;width:34px;height:34px;border-radius:50%;background:#EEF1F7;display:grid;place-items:center;color:#4A5578;font-size:15px}
+.sheet{position:absolute;left:0;right:0;bottom:0;top:42px;background:#fff;border-radius:22px 22px 0 0;padding:16px;overflow:hidden;box-shadow:0 -10px 30px #0D1B3E33}
+.dim{position:absolute;inset:0;background:#0D1B3E55}
+.stab{display:flex;gap:18px;border-bottom:1px solid #E1E6EF;margin-top:14px;font:700 13.5px 'Montserrat';color:#6A7694}.stab span{padding:9px 0}.stab .on{color:#326BD3;border-bottom:3px solid #326BD3}
+.ord{display:flex;justify-content:space-between;align-items:center}.ord .id{font:800 16px 'Montserrat'}
+.meta{font-size:12.5px;color:#4A5578;margin-top:4px}.flag{display:inline-block;margin-top:8px;font-size:11.5px;font-weight:700;color:#C03030;background:#FDE4E4;border-radius:8px;padding:3px 8px}
+.btnrow{display:flex;gap:8px;margin-top:12px}.btn{flex:1;text-align:center;background:#fff;border:1px solid #D9E2F3;border-radius:11px;padding:10px;font-weight:700;font-size:13px;color:#326BD3}
+.bt{display:flex;gap:8px;margin-top:10px}.bt div{flex:1;text-align:center;border-radius:10px;padding:9px 6px;font-weight:700;font-size:12.5px}
+.go{background:#326BD3;color:#fff}.ghost{background:#fff;border:1px solid #D9E2F3;color:#326BD3}.donebtn{background:#1E8E4E;color:#fff}
+.rc{background:#fff;border-radius:14px;padding:12px;margin-top:10px;border:1px solid #E8ECF4;border-left:4px solid #D64545}
+.rc .t{display:flex;justify-content:space-between;font:800 10.5px Montserrat;letter-spacing:.05em;color:#C03030}.rc .t b{font-size:14px}
+.rc p{font:700 14px Montserrat;margin:6px 0 8px;line-height:1.35}
+.cat{display:inline-block;font:800 10.5px Montserrat;border:1px solid #D9B16A;color:#B7791F;border-radius:999px;padding:3px 9px}.cat.p{border-color:#B79AE6;color:#7A4BD0}
+.stabs{display:flex;background:#E6EAF2;border-radius:12px;padding:4px;margin-top:12px}.stabs div{flex:1;text-align:center;padding:9px 4px;border-radius:9px;font:700 12.5px Montserrat;color:#6A7694}.stabs .on{background:#fff;color:#0D1B3E;box-shadow:0 1px 3px #0001}.stabs em{font-style:normal;color:#9AA4BC;margin-left:4px}
+img.real{width:372px;display:block}
+</style></head><body>
+
+
+<div class="col"><div class="cap">Today · Review board as it is now<small>Three long lists stacked one under another. You scroll past all of "To review" to reach the other two, and "drag a card" does not work well with a thumb.</small></div>
+<div class="ph"><div class="in" style="padding:0"><img class="real" src="review-now.png" style="margin:0 auto"></div></div></div>
+
+<div class="col"><div class="cap">Review board on a phone: one list at a time<small>Switch between To review, In progress and Done. Each card has a button to move it, so no dragging. Category and Type fold into one Filters chip.</small></div>
+<div class="ph"><div class="in">
+<div style="display:flex;gap:10px;align-items:center"><div style="width:38px;height:38px;border-radius:11px;background:#FDE4E4;display:grid;place-items:center;color:#C03030">☑</div><div><div style="font:800 17px Montserrat">Review board</div><div class="sub" style="margin:0">Work through these, then mark them done. Done clears tomorrow.</div></div></div>
+<div class="chips"><div class="chip blue">⚙ Filters</div><div class="chip">All categories</div><div class="chip">All types</div></div>
+<div class="stabs"><div class="on">To review<em>18</em></div><div>In progress<em>0</em></div><div>Done<em>0</em></div></div>
+<div class="rc"><div class="t"><span>ORDER TO FIX</span><b>−J$31K</b></div><p>212095 · D &amp; Y Supermarket Wholesale is priced below cost</p><span class="cat p">PAPER</span>
+<div class="bt"><div class="ghost">Open</div><div class="go">Start →</div></div></div>
+<div class="rc"><div class="t"><span>ORDER TO FIX</span><b>−J$31K</b></div><p>212455 · Hi-Lo Food Stores 3 is priced below cost</p><span class="cat p">PAPER</span>
+<div class="bt"><div class="ghost">Open</div><div class="go">Start →</div></div></div>
+<div class="rc"><div class="t"><span>ORDER TO FIX</span><b>−J$25K</b></div><p>212588 · Excellence Resorts is priced below cost</p><span class="cat">CLEARPACK</span>
+<div class="bt"><div class="ghost">Open</div><div class="go">Start →</div></div></div>
+<div class="adf"><i></i></div></div></div></div>
+
+<div class="col"><div class="cap">Moving a card along<small>Tapping Start moves it to In progress. There it offers Mark done, or Back to review. Done items clear tomorrow, as they do now.</small></div>
+<div class="ph"><div class="in">
+<div style="display:flex;gap:10px;align-items:center"><div style="width:38px;height:38px;border-radius:11px;background:#FDE4E4;display:grid;place-items:center;color:#C03030">☑</div><div><div style="font:800 17px Montserrat">Review board</div><div class="sub" style="margin:0">Work through these, then mark them done. Done clears tomorrow.</div></div></div>
+<div class="chips"><div class="chip blue">⚙ Filters</div><div class="chip">All categories</div><div class="chip">All types</div></div>
+<div class="stabs"><div>To review<em>17</em></div><div class="on">In progress<em>1</em></div><div>Done<em>0</em></div></div>
+<div class="rc" style="border-left-color:#326BD3"><div class="t" style="color:#326BD3"><span>ORDER TO FIX</span><b style="color:#C03030">−J$31K</b></div><p>212095 · D &amp; Y Supermarket Wholesale is priced below cost</p><span class="cat p">PAPER</span>
+<div class="bt"><div class="ghost">Open</div><div class="ghost">← Back</div><div class="donebtn">✓ Done</div></div></div>
+<div style="text-align:center;color:#8A95B0;font-size:12.5px;margin-top:22px">Nothing else in progress.<br>Start a card from To review.</div>
+<div class="adf"><i></i></div></div></div></div>
+</body></html>
