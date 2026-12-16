@@ -45,9 +45,9 @@ function retRows(c){const r=[],i=c.i;
   if(c.prior)r.push({l:'Repeat',v:`${c.prior} other credit${c.prior===1?'':'s'} for this store on this product in the last 90 days (${NF(c.priorQ)} cases)`,p:['amber','Repeat']});
   if(c.oh!=null)r.push({l:'Stock now',v:`${NF(c.oh)} cases on hand`,p:c.oh>0?['green','Can resell']:['red','None in stock']});
   return r;}
-function retModal(ref,sku){
+function retModal(ref,sku,item){
   const c=retCalc(ref,sku);if(!c)return'';const l=c.l,col=COL[c.code?c.g[1]:'grey']||COL.grey,tone=c.code?c.g[1]:'grey';
-  const id='rt|'+ref+'|'+(l.sku||''),note=NOTES()[id]||'',rf=esc(ref+'|'+(l.sku||''));
+  const id=item?item.id:'rt|'+ref+'|'+(l.sku||''),note=NOTES()[id]||'',st=item?statOf(item,TICKS(),BSTAT()):null,rf=esc(ref+'|'+(l.sku||''));
   const tiles=[['Credit',J(c.amt),`${esc(ref)} · ${fmtD(String(l.dt).slice(0,10))}`,'#7B4FD0'],['Cases credited',NF(c.qty),c.invQ!=null?`of ${NF(c.invQ)} invoiced`:'on the credit memo','#3B63D4'],['Share of that line',c.share==null?'–':P(c.share,0),c.share==null?'no invoice found':c.share>=.95?'the whole line came back':'part of the line','#C47A1A'],['Credited after',c.days==null?'–':c.days+(c.days===1?' day':' days'),c.i&&c.i.inv_date?'invoiced '+fmtD(String(c.i.inv_date).slice(0,10)):'','#127F8C']];
   const others=c.ls.filter(x=>x!==l);
   const oth=others.length?`<h5>Other lines on this credit memo</h5><div class="xboxi">${others.slice(0,6).map(x=>`<div class="xsp xol" role="button" tabindex="0" data-open="rt|${esc(ref)}|${esc(x.sku||'')}"><span class="nm"><b>${esc(shortName(x.d))}</b><small>${esc(x.sku||'')} · ${esc(x.c)}</small></span><span class="n">${NF(Math.abs(N(x.qty)))}</span><span class="n"><b class="dn">${J(Math.abs(N(x.amt)))}</b></span><span></span><span></span><span></span></div>`).join('')}</div>`:'';
@@ -58,7 +58,7 @@ function retModal(ref,sku){
     <h5>Why it came back</h5><div class="irows">${rows}</div>${oth}</div>
     <div class="mcol side"><h5>What to do</h5><p class="mtxt todo">${esc(c.todo)}</p><h5>Your notes</h5><textarea class="mnote" data-note="${esc(id)}" placeholder="Add a note, for example what the rep said">${esc(note)}</textarea>
      <div class="xbtns"><button type="button" class="lnk big" data-sendret="${rf}">Send to rep</button><button type="button" class="lnk big ghostl" data-copyret="${rf}">Copy as text</button></div><small class="mhint">Send makes a picture to attach in WhatsApp for ${esc((l.rep||'the rep').split(' ')[0])}.</small>
-     <a class="lnk big ghostl" style="margin-top:10px;text-align:center" href="${ACU}?ScreenId=AR301000&DocType=CRM&RefNbr=${encodeURIComponent(ref)}" target="_blank" rel="noopener">Open credit memo in Acumatica ↗</a></div></div></div></div>`;
+     <a class="lnk big ghostl" style="margin-top:10px;text-align:center" href="${ACU}?ScreenId=AR301000&DocType=CRM&RefNbr=${encodeURIComponent(ref)}" target="_blank" rel="noopener">Open credit memo in Acumatica ↗</a></div></div>${item?`<div class="mft"><span class="mf">Status</span><div class="mseg">${COLS.map(([k,lb,cc])=>`<button type="button" data-mstat="${k}" aria-pressed="${st===k}" style="--sc:${cc}"><i></i>${lb}</button>`).join('')}</div></div>`:''}</div></div>`;
 }
 function retText(key){const[ref,...s]=String(key).split('|'),c=retCalc(ref,s.join('|'));if(!c)return'';const l=c.l,L=[];
   L.push(`*Credit ${ref}* · ${tc(l.cn)} · ${fmtD(String(l.dt).slice(0,10))}`);
