@@ -1,469 +1,226 @@
-From c4ea033f60625e0e64339cddf32b5126fa9fbf44 Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
-Date: Wed, 23 Dec 2026 18:34:20 +0000
-Subject: [PATCH] Short shipments: page, card on Sales Centre Today, read-only
- data function
-
-The card takes the place of the low-margin price checks on Today (still under GP & returns, Margin).
-
-Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01Q4FnmD155gfoyvdCp7j9gQ
----
- CLAUDE.md                                   |   2 +
- _staging/sql/2026-12-23_short_shipments.sql | 117 ++++++++++++++++
- management/sales-centre.html                |  47 ++++---
- management/short-shipments.html             |  34 +++++
- shared/routes.js                            |   1 +
- shared/short-shipments.js                   | 144 ++++++++++++++++++++
- shared/side-nav.js                          |   1 +
- 7 files changed, 325 insertions(+), 21 deletions(-)
- create mode 100644 _staging/sql/2026-12-23_short_shipments.sql
- create mode 100644 management/short-shipments.html
- create mode 100644 shared/short-shipments.js
-
-diff --git a/CLAUDE.md b/CLAUDE.md
-index a50c4e2..75a4357 100644
---- a/CLAUDE.md
-+++ b/CLAUDE.md
-@@ -325,3 +325,5 @@ The rep and merch apps use their own palettes and fonts intentionally. Unifying
- **"What's new" popup** — `shared/whats-new.js`, loaded by `/index.html` and `/merch.html` (app picked from `window.DFL_SECTION`). To announce a change, add an entry to the top of `DFL_UPDATES` in that file (`id` never reused, `date`, `apps: ['sales'|'merch']`, optional `roles`, `title`, `items`). No `roles` = everyone in that app (in merch that includes TLs); `roles: ['tl']` = team_leader + tl_merch, `['ba']` = BAs/relief (both groups include manager/admin). Seen ids are kept per device in localStorage `dfl_whats_new_seen`; a first visit on a device only shows the last 14 days. No-ops when framed.
- 
- **Supplier portal** (2026-11-23, `_staging/sql/2026-11-23_supplier_portal.sql`) — `/supplier/index.html` replaces the monthly stock & sales report suppliers ask for; first supplier ANSA McAL (Clean & White bleach, `suppliers.id = 'ansamcal'`). **Outside logins:** role `supplier` (listed-only in `routes.js`, home `/supplier/index.html`), provisioned by `handle_new_user()` step 2b from `supplier_users` (email → supplier) — after the admin list and staff roster, so a DFL email can never become a supplier, and `supplier_user_add` refuses DFL emails. They sign in on `/login.html?supplier=1` (or the "Supplier partner?" link) with an emailed OTP (`signInWithOtp({email})` / `verifyOtp type:'email'`); the email also carries a magic link back to `/login.html`. Whether the email shows a typed code depends on the Supabase Magic Link template containing `{{ .Token }}`. **Data:** one SECURITY DEFINER call, `supplier_dashboard(p_supplier)` — `supplier_resolve()` takes the supplier from the login for role `supplier` (argument ignored) and from `?s=` for staff (`supplier_staff_viewer()`: admin, manager, management, rep_management — keep in step with `DFL_PAGE_ROLES`). Returns items, monthly sales by SKU/channel (customer class)/area, outlets, like-for-like MTD comparisons (`sales_mtd_prior`), 180 days of `stock_snapshots`, deliveries detected from stock (on-hand rise + that day's sales ≥ 250 cases) and the shipment log. Never returns cost, margin or customer/rep names. **`supplier_items.rollup_to` / `units_per_case`:** by-the-bottle "MOQ" codes are invoiced per unit, not per case, so they roll into their case SKU (quantity ÷ units per case) — add the same for any new supplier's unit codes or totals inflate. **Shipments:** `supplier_shipments` + `_lines`, kept by staff in the page (`supplier_shipment_save/_delete`, `supplier_staff_editor()`: admin, manager, rep_management); Acumatica purchase receipts are not synced yet. Logins managed on the page's Access tab (`supplier_users_list/_user_add/_user_remove`; remove also deactivates the profile). All five tables: RLS on, no client grants. New supplier = a `suppliers` row + its `supplier_items` (+ rollups) + logins.
-+
-+**Short shipments** (2026-12-23, `_staging/sql/2026-12-23_short_shipments.sql`) — what the Logistics Hub recorded short, Key and Chain (`customers.segment`) first. One component, `shared/short-shipments.js` (`DFL_SHORTS.mount(el, {rpc, compact})`): `compact` is the card on the Sales Centre's Today tab, under the figures, where the low-margin price checks used to be (those stay under GP & returns, Margin), otherwise the full `/management/short-shipments.html`. To add it to another hub, load the script and mount it with an `rpc` that calls `short_ship_data`. Data: `short_ship_data('floor'|'summary'|'lines', p)` — "floor" = picker/checker counts below the shipment quantity on unconfirmed loads; the rest = `check_lines` on confirmed loads. **Who may see it is `can_view_short_shipments()`** (today `is_price_approver()`); opening it to sales support or reps also means `routes.js`/`side-nav.js`. No email alert yet: Resend has no verified domain.
-diff --git a/_staging/sql/2026-12-23_short_shipments.sql b/_staging/sql/2026-12-23_short_shipments.sql
-new file mode 100644
-index 0000000..2988c19
---- /dev/null
-+++ b/_staging/sql/2026-12-23_short_shipments.sql
-@@ -0,0 +1,117 @@
-+-- Short shipments: what the Logistics Hub picked / checked short, for Key + Chain customers first.
-+-- Read-only. Re-runnable. Who may see it is decided in ONE place: can_view_short_shipments().
-+
-+create or replace function public.can_view_short_shipments()
-+returns boolean language sql stable security definer set search_path to 'public'
-+as $$ select public.is_price_approver() $$;
-+
-+create or replace function public.short_ship_data(p_part text, p jsonb default '{}'::jsonb)
-+returns jsonb language plpgsql stable security definer set search_path to 'public', 'pg_temp'
-+as $$
-+declare
-+  v_today date := (now() at time zone 'America/Jamaica')::date;
-+  v_days  int  := least(greatest(coalesce((p->>'days')::int, 7), 1), 92);
-+  v_from  date;
-+  v_out   jsonb;
-+begin
-+  if not public.can_view_short_shipments() then
-+    raise exception 'not allowed' using errcode = '42501';
-+  end if;
-+  v_from := v_today - (v_days - 1);
-+
-+  if p_part = 'floor' then
-+    -- Loads not yet confirmed: the checker's count wins over the picker's. Only lines somebody has recorded.
-+    with l as (
-+      select id, load_nbr, load_date, check_status from public.loads
-+       where env = 'live' and load_date >= v_today - 3 and closed_at is null and released_at is null
-+         and coalesce(check_status, '') not in ('confirmed', 'partial')
-+    ), need as (
-+      select l.id load_id, sl.inventory_id, max(sl.description) description, max(sl.uom) uom,
-+             sum(sl.shipped_qty) need, max(sl.unit_price) price,
-+             jsonb_agg(jsonb_build_object('name', s.customer_name, 'qty', sl.shipped_qty, 'seg', c.segment,
-+                        'order', sl.order_nbr, 'key', coalesce(c.segment in ('Key','Chain'), false))
-+                       order by coalesce(c.segment in ('Key','Chain'), false) desc, s.customer_name) custs,
-+             bool_or(coalesce(c.segment in ('Key','Chain'), false)) is_key
-+        from l
-+        join public.load_shipments ls on ls.load_id = l.id
-+        join public.shipment_lines sl on sl.env = 'live' and sl.shipment_nbr = ls.shipment_nbr and sl.shipped_qty > 0
-+        left join public.shipments s on s.shipment_nbr = ls.shipment_nbr
-+        left join public.customers c on c.customer_id = s.customer_id
-+       where not exists (select 1 from public.load_gone_shipments g where g.load_id = l.id and g.shipment_nbr = ls.shipment_nbr)
-+       group by l.id, sl.inventory_id
-+    ), short as (
-+      select n.*, l.load_nbr, l.load_date, coalesce(ci.checked_qty, pl.picked_qty) got,
-+             case when ci.checked_qty is not null then 'checked' else 'picked' end stage
-+        from need n
-+        join l on l.id = n.load_id
-+        left join public.pick_lines pl on pl.load_id = n.load_id and pl.inventory_id = n.inventory_id
-+        left join public.check_items ci on ci.load_id = n.load_id and ci.inventory_id = n.inventory_id
-+       where coalesce(ci.checked_qty, pl.picked_qty) < n.need
-+    )
-+    select coalesce(jsonb_agg(jsonb_build_object('load', load_nbr, 'date', load_date, 'sku', inventory_id,
-+             'item', description, 'uom', uom, 'need', need, 'got', got, 'stage', stage, 'key', is_key,
-+             'value', round((need - got) * coalesce(price, 0)), 'customers', custs)
-+             order by is_key desc, (need - got) * coalesce(price, 0) desc), '[]'::jsonb)
-+      into v_out from short;
-+    return v_out;
-+  end if;
-+
-+  if p_part not in ('summary', 'lines') then
-+    raise exception 'unknown part %', p_part;
-+  end if;
-+
-+  -- Confirmed loads: every line that left short.
-+  with x as (
-+    select ck.shipment_nbr, ck.line_nbr, ck.inventory_id, l.load_nbr, l.load_date,
-+           sl.description, sl.uom, sl.order_type, sl.order_nbr, sl.order_line_nbr,
-+           ck.shipped_qty planned, ck.final_qty went, ck.note,
-+           (ck.shipped_qty - ck.final_qty) * coalesce(sl.unit_price, 0) value,
-+           ck.shipped_qty * coalesce(sl.unit_price, 0) planned_value,
-+           coalesce(s.customer_name, so.customer_name, 'Unknown customer') customer,
-+           c.segment, coalesce(c.segment in ('Key','Chain'), false) is_key
-+      from public.check_lines ck
-+      join public.loads l on l.id = ck.load_id and l.env = 'live' and l.check_status in ('confirmed', 'partial')
-+      left join public.shipment_lines sl on sl.env = 'live' and sl.shipment_nbr = ck.shipment_nbr
-+                                         and sl.line_nbr = ck.line_nbr and sl.inventory_id = ck.inventory_id
-+      left join public.shipments s on s.shipment_nbr = ck.shipment_nbr
-+      left join public.sales_orders so on so.order_nbr = sl.order_nbr and so.order_type = sl.order_type
-+      left join public.customers c on c.customer_id = coalesce(s.customer_id, so.customer)
-+     where l.load_date >= v_from
-+  )
-+  select case when p_part = 'lines' then
-+    (select coalesce(jsonb_agg(jsonb_build_object('sku', x.inventory_id, 'item', x.description, 'uom', x.uom,
-+              'planned', x.planned, 'went', x.went, 'value', round(x.value), 'note', x.note,
-+              'order', x.order_nbr, 'open', i.open_qty) order by x.value desc), '[]'::jsonb)
-+       from x
-+       left join public.so_ordered_items i on i.order_type = x.order_type and i.order_nbr = x.order_nbr
-+                                          and i.line_nbr = x.order_line_nbr
-+      where x.shipment_nbr = p->>'shipment' and x.went < x.planned)
-+  else jsonb_build_object(
-+    'from', v_from, 'to', v_today,
-+    'totals', (select jsonb_agg(t) from (
-+        select is_key, count(distinct shipment_nbr) shipments,
-+               count(distinct shipment_nbr) filter (where went < planned) short_shipments,
-+               round(coalesce(sum(value) filter (where went < planned), 0)) short_value,
-+               round(coalesce(sum(planned_value), 0)) planned_value
-+          from x group by is_key) t),
-+    'shipments', (select coalesce(jsonb_agg(t order by t.is_key desc, t.value desc), '[]'::jsonb) from (
-+        select shipment_nbr shipment, max(load_date) date, max(load_nbr) load, max(order_nbr) "order",
-+               max(customer) customer, max(segment) segment, bool_or(is_key) is_key,
-+               count(*) lines, count(*) filter (where went < planned) short_lines,
-+               round(coalesce(sum(value) filter (where went < planned), 0)) value,
-+               round(sum(planned_value)) planned_value
-+          from x group by shipment_nbr
-+        having count(*) filter (where went < planned) > 0) t
-+        where t.is_key or coalesce((p->>'all')::boolean, false)),
-+    'items', (select coalesce(jsonb_agg(t order by t.times desc, t.value desc), '[]'::jsonb) from (
-+        select inventory_id sku, max(description) item, count(*) times,
-+               count(*) filter (where is_key) key_times, round(sum(value)) value
-+          from x where went < planned group by inventory_id order by count(*) desc, sum(value) desc limit 25) t)
-+  ) end into v_out;
-+  return v_out;
-+end $$;
-+
-+revoke all on function public.can_view_short_shipments() from public, anon;
-+revoke all on function public.short_ship_data(text, jsonb) from public, anon;
-+grant execute on function public.can_view_short_shipments() to authenticated;
-+grant execute on function public.short_ship_data(text, jsonb) to authenticated;
 diff --git a/management/sales-centre.html b/management/sales-centre.html
-index 12620ec..0a11259 100644
+index 0a11259..a7006a1 100644
 --- a/management/sales-centre.html
 +++ b/management/sales-centre.html
-@@ -659,6 +659,7 @@ h3.sub{font-family:var(--head);font-size:12px;font-weight:700;letter-spacing:.8p
- <script src="/shared/routes.js"></script>
- <script src="/shared/auth-guard.js"></script>
- <script src="/shared/side-nav.js"></script>
-+<script src="/shared/short-shipments.js"></script>
- <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
- <script>window.DFL_PAGE_TITLE = 'DFL Sales Centre';</script>
- <script>
-@@ -1819,7 +1820,6 @@ const hic = (col, ic) => `<span class="hic" style="--hc:${col}">${icon(ic, 2)}</
- const famOf = (t) => (TFAM.find((f) => f[2].includes(t)) || [])[0];
- const tRank = (i) => (i.t === 'gone' ? 1e13 : i.imp);
- const TSUF = { fix: 'GP lost', slip: 'GP lost' };  /* small caption under the amount on price flags */
--const PRICE_T = [['fix', 'Orders to fix'], ['slip', 'Sold below cost']];
- function areaRows() {
-   const areas = AREA_ORDER.map((a) => { const rs = D.reps.filter((r) => r.area === a), tg = rs.reduce((s, r) => s + r.target, 0), sa = rs.reduce((s, r) => s + r.sales, 0); return { a, tg, sa, ach: tg > 0 ? Math.round(sa / tg * 100) : null }; }).filter((x) => x.tg > 0);
-   areas.sort((x, y) => (x.sa / x.tg) - (y.sa / y.tg));
-@@ -1891,27 +1891,31 @@ function scorecard() {
-     sub('Area performance vs target', 'reps', 'Reps') + areaRows() + sub('Category performance vs target &middot; managed categories', 'cats', 'All categories') + catBoxes() + sub('Sales rep performance vs target', 'reps', 'Reps tab') +
-     '<div class="slim">' + dt('todayreps', cols, reps, { def: { id: 'ach', dir: -1 }, open: (r) => 'rep:' + r.name, minw: 720 }) + '</div>';
+@@ -626,6 +626,17 @@ h3.sub{font-family:var(--head);font-size:12px;font-weight:700;letter-spacing:.8p
+ @media (max-width:760px){.content{padding-left:14px;padding-right:14px}}
+ @media (max-width:520px){.row{grid-template-columns:minmax(0,1fr) auto}.row .bt{grid-column:1/-1;order:3}}
+ @media (prefers-reduced-motion:reduce){.drawer,.scrim{transition:none}}
++/* Today: short shipments slot and the review board rows */
++#shortsSlot{margin-bottom:18px}
++.rbh,.rbr{box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) 160px 110px;gap:14px;align-items:center;width:100%;padding:11px 18px}
++.rbh{background:#FAFBFD;font-family:var(--head);font-size:10px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;color:var(--ink3)}
++.rbh span:nth-child(2){text-align:center}.rbh span:nth-child(3){text-align:right}
++.rbr{background:none;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
++.rbr:hover{background:#E8F0FC}
++.rbr>span:first-child{min-width:0}.rbr b{display:block;font-weight:600;font-size:13px}.rbr small{display:block;font-size:12px;color:var(--ink3)}
++.rbr>span:nth-child(2){text-align:center}.rbr i{font-style:normal}.rbr>span:last-child{text-align:right;font-weight:700}
++.rbr .rbm{display:none}
++@media (max-width:640px){.rbh,.rbr{grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:11px 12px}.rbh span:nth-child(2),.rbr>span:nth-child(2){display:none}.rbr .rbm{display:inline-block;margin-top:5px}}
+ </style>
+ </head>
+ <body style="visibility:hidden">
+@@ -1896,7 +1907,7 @@ function scorecard() {
+ let shortsEl = null, shortsCard = null;
+ function placeShorts() {
+   const slot = $('shortsSlot'); if (!slot || !window.DFL_SHORTS) return;
+-  if (!shortsEl) { shortsEl = document.createElement('div'); shortsEl.style.marginTop = '16px';
++  if (!shortsEl) { shortsEl = document.createElement('div'); shortsEl.style.marginTop = '18px';
+     shortsCard = DFL_SHORTS.mount(shortsEl, { compact: true, rpc: async (part, p) => { const r = await sb.rpc('short_ship_data', { p_part: part, p }); if (r.error) throw r.error; return r.data; } }); }
+   slot.appendChild(shortsEl);
  }
-+/* Short shipments sits where the price checks were (23 Dec 2026). The card is built once and moved back into place on each
-+   redraw, so it keeps its place and does not reload every time something else on the page does. Price checks: GP & returns > Margin. */
-+let shortsEl = null, shortsCard = null;
-+function placeShorts() {
-+  const slot = $('shortsSlot'); if (!slot || !window.DFL_SHORTS) return;
-+  if (!shortsEl) { shortsEl = document.createElement('div'); shortsEl.style.marginTop = '16px';
-+    shortsCard = DFL_SHORTS.mount(shortsEl, { compact: true, rpc: async (part, p) => { const r = await sb.rpc('short_ship_data', { p_part: part, p }); if (r.error) throw r.error; return r.data; } }); }
-+  slot.appendChild(shortsEl);
-+}
- function vToday() {
--  const mm = needMoney('margin'), rr = needMoney('returns'), ss = needStock(), cs = needCash(), dd = needMoney('dl_returns'), dv = needDlv();
--  const everything = todayItems(); everything.forEach((i) => { i.fam = famOf(i.t); });
--  const isSmall = (i) => i.fam === 'price' && i.imp < TODAY_T.priceMin, nSmall = everything.filter(isSmall).length, all = S.todaySmall ? everything : everything.filter((i) => !isSmall(i));
--  if (S.todayImp !== 'all') S.todayImp = 'price';
--  const imp = S.todayImp, byImp = all.filter((i) => imp === 'all' || i.fam === 'price'), nFlag = all.filter((i) => i.fam === 'price').length;
--  let fam = S.todayFam; const okFam = imp === 'all' ? TFAM.map((f) => f[0]) : PRICE_T.map((f) => f[0]); if (fam !== 'all' && !okFam.includes(fam)) fam = S.todayFam = 'all';
--  const cntF = (k) => byImp.filter((i) => k === 'all' || (imp === 'all' ? i.fam === k : i.t === k)).length;
--  const list = byImp.filter((i) => fam === 'all' || (imp === 'all' ? i.fam === fam : i.t === fam)).sort((a, b) => tRank(b) - tRank(a));
-+  const rr = needMoney('returns'), ss = needStock(), cs = needCash(), dd = needMoney('dl_returns'), dv = needDlv();
-+  const all = todayItems().filter((i) => { i.fam = famOf(i.t); return i.fam !== 'price'; });
-+  const fams = TFAM.filter((f) => f[0] !== 'price');
-+  let fam = S.todayFam; if (fam !== 'all' && !fams.some((f) => f[0] === fam)) fam = S.todayFam = 'all';
-+  const cntF = (k) => all.filter((i) => k === 'all' || i.fam === k).length;
-+  const list = all.filter((i) => fam === 'all' || i.fam === fam).sort((a, b) => tRank(b) - tRank(a));
+@@ -1909,13 +1920,16 @@ function vToday() {
+   const list = all.filter((i) => fam === 'all' || i.fam === fam).sort((a, b) => tRank(b) - tRank(a));
    const max = S.todayAll ? 999 : TODAY_T.show, shown = list.slice(0, max);
--  const waiting = (mm.loading || rr.loading || ss.loading || cs.loading || dd.loading || dv.loading) ? '<p class="dnote" style="padding:0 20px 10px;margin:0">Still checking margin, returns, stock, cash and deliveries. More may appear in a moment.</p>' : (mm.err || rr.err || ss.err || cs.err || dd.err || dv.err) ? '<div class="err" style="margin:0 20px 12px">Could not check everything. Press Refresh to try again.</div>' : '';
--  const seg = `<div class="hseg" role="group" aria-label="What to show"><button type="button" data-set="todayImp:price" aria-pressed="${imp === 'price'}">Low margin <span>${nFlag}</span></button><button type="button" data-set="todayImp:all" aria-pressed="${imp === 'all'}">Everything <span>${all.length}</span></button></div>`;
--  const chipDefs = imp === 'all' ? TFAM.map((f) => [f[0], f[1]]) : PRICE_T;
--  const chipsRow = `<div class="filters">${gxPills('todayFam', [['all', 'All', cntF('all')]].concat(chipDefs.filter((f) => cntF(f[0]) > 0 || fam === f[0]).map((f) => [f[0], f[1], cntF(f[0])])))}</div>`;
--  const row = (r) => `<button type="button" class="tcard" data-open="${esc(r.open)}" title="${esc(String(r.why).replace(/<[^>]*>/g, ''))}" style="--ac:${COL[TT[r.t][1]]}"><span class="ti">${icon(TICO[r.t], 2)}</span><span class="tm"><span class="t1"><span class="ty">${TT[r.t][0]}</span><span class="tn">${r.head}</span></span><span class="tw">${r.why}</span></span><span class="amt">${r.imp ? M(r.imp) + (TSUF[r.t] ? `<small>${TSUF[r.t]}</small>` : '') : ''}</span></button>`;
-+  const waiting = (rr.loading || ss.loading || cs.loading || dd.loading || dv.loading) ? '<p class="dnote" style="padding:0 20px 10px;margin:0">Still checking returns, stock, cash and deliveries. More may appear in a moment.</p>' : (rr.err || ss.err || cs.err || dd.err || dv.err) ? '<div class="err" style="margin:0 20px 12px">Could not check everything. Press Refresh to try again.</div>' : '';
-+  const chipsRow = `<div class="filters">${gxPills('todayFam', [['all', 'All', cntF('all')]].concat(fams.filter((f) => cntF(f[0]) > 0 || fam === f[0]).map((f) => [f[0], f[1], cntF(f[0])])))}</div>`;
-+  const row = (r) => `<button type="button" class="tcard" data-open="${esc(r.open)}" title="${esc(String(r.why).replace(/<[^>]*>/g, ''))}" style="--ac:${COL[TT[r.t][1]]}"><span class="ti">${icon(TICO[r.t], 2)}</span><span class="tm"><span class="t1"><span class="ty">${TT[r.t][0]}</span><span class="tn">${r.head}</span></span><span class="tw">${r.why}</span></span><span class="amt">${r.imp ? M(r.imp) : ''}</span></button>`;
-   const moreBtn = list.length > TODAY_T.show ? `<button type="button" class="btn ghost" data-set="todayAll:${S.todayAll ? '' : '1'}">${S.todayAll ? 'Show fewer' : 'Show all ' + list.length}</button>` : '';
--  const smallBtn = nSmall ? `<button type="button" class="btn ghost" data-set="todaySmall:${S.todaySmall ? '' : '1'}">${S.todaySmall ? 'Hide the small ones' : 'Show ' + nSmall + ' smaller (under ' + M(TODAY_T.priceMin) + ')'}</button>` : '';
--  const more = moreBtn || smallBtn ? `<div class="smore">${moreBtn}${smallBtn}</div>` : '';
--  const empty = !list.length ? `<div class="empty" style="margin:0 20px 16px">${imp === 'price' ? 'Nothing is being sold under the margin floor right now.' : 'Nothing in this group today.'}</div>` : '';
--  return todayCard() +
--    `<section class="card"><header><div class="ht">${hic('#D63B3B', 'gp')}<div><h2>${'Review board'}</h2><p>${imp === 'price' ? 'Orders and sales priced under the margin floor, biggest GP loss first. Tap a card to open it.' : 'Everything to look at, biggest first. Tap a card to open it.'}</p></div></div>${seg}</header>${chipsRow}${waiting}<div class="tgrid">${shown.map(row).join('')}</div>${empty}${more}</section>`;
-+  const more = moreBtn ? `<div class="smore">${moreBtn}</div>` : '';
-+  const empty = !list.length ? '<div class="empty" style="margin:0 20px 16px">Nothing in this group today.</div>' : '';
-+  return todayCard() + '<div id="shortsSlot"></div>' +
-+    `<section class="card"><header><div class="ht">${hic('#D63B3B', 'orders')}<div><h2>Review board</h2><p>Everything else to look at, biggest first. Tap a card to open it.</p></div></div></header>${chipsRow}${waiting}<div class="tgrid">${shown.map(row).join('')}</div>${empty}${more}</section>`;
+   const waiting = (rr.loading || ss.loading || cs.loading || dd.loading || dv.loading) ? '<p class="dnote" style="padding:0 20px 10px;margin:0">Still checking returns, stock, cash and deliveries. More may appear in a moment.</p>' : (rr.err || ss.err || cs.err || dd.err || dv.err) ? '<div class="err" style="margin:0 20px 12px">Could not check everything. Press Refresh to try again.</div>' : '';
+-  const chipsRow = `<div class="filters">${gxPills('todayFam', [['all', 'All', cntF('all')]].concat(fams.filter((f) => cntF(f[0]) > 0 || fam === f[0]).map((f) => [f[0], f[1], cntF(f[0])])))}</div>`;
+-  const row = (r) => `<button type="button" class="tcard" data-open="${esc(r.open)}" title="${esc(String(r.why).replace(/<[^>]*>/g, ''))}" style="--ac:${COL[TT[r.t][1]]}"><span class="ti">${icon(TICO[r.t], 2)}</span><span class="tm"><span class="t1"><span class="ty">${TT[r.t][0]}</span><span class="tn">${r.head}</span></span><span class="tw">${r.why}</span></span><span class="amt">${r.imp ? M(r.imp) : ''}</span></button>`;
+-  const moreBtn = list.length > TODAY_T.show ? `<button type="button" class="btn ghost" data-set="todayAll:${S.todayAll ? '' : '1'}">${S.todayAll ? 'Show fewer' : 'Show all ' + list.length}</button>` : '';
+-  const more = moreBtn ? `<div class="smore">${moreBtn}</div>` : '';
+-  const empty = !list.length ? '<div class="empty" style="margin:0 20px 16px">Nothing in this group today.</div>' : '';
++  const moreBtn = list.length > TODAY_T.show ? `<button type="button" class="btn ghost sm" data-set="todayAll:${S.todayAll ? '' : '1'}">${S.todayAll ? 'Show fewer' : 'Show all ' + list.length}</button>` : '';
++  /* set out like the Sales pages: title, filters, then the blue band sitting on the table */
++  const blue = '#2F5FD0';
++  const stat = (f, label) => { const x = all.filter((i) => i.fam === f), v = x.reduce((t, i) => t + num(i.imp), 0); return [label, x.length, v ? M(v) : '']; };
++  const head = gxHead(blue, 'RB', 'Flags to look at', 'Biggest first &middot; click a row to open it', [['All flags', all.length, ''], stat('cash', 'Cash'), stat('orders', 'Orders'), stat('rtn', 'Returns')]);
++  const row = (r) => { const k = TT[r.t][1]; return `<button type="button" class="rbr" data-open="${esc(r.open)}"><span><b>${r.head}</b><small>${r.why}</small><i class="pill ${k} rbm">${TT[r.t][0]}</i></span><span><i class="pill ${k}">${TT[r.t][0]}</i></span><span class="num">${r.imp ? M(r.imp) : ''}</span></button>`; };
++  const table = list.length ? '<div class="rbh"><span>What happened</span><span>Type</span><span>Value</span></div>' + shown.map(row).join('') : '<div class="empty" style="margin:16px">Nothing in this group today.</div>';
++  const pills = gxPills('todayFam', [['all', 'All', cntF('all')]].concat(fams.filter((f) => cntF(f[0]) > 0 || fam === f[0]).map((f) => [f[0], f[1], cntF(f[0])])));
+   return todayCard() + '<div id="shortsSlot"></div>' +
+-    `<section class="card"><header><div class="ht">${hic('#D63B3B', 'orders')}<div><h2>Review board</h2><p>Everything else to look at, biggest first. Tap a card to open it.</p></div></div></header>${chipsRow}${waiting}<div class="tgrid">${shown.map(row).join('')}</div>${empty}${more}</section>`;
++    sxPage(head, pills, waiting + table + (moreBtn ? `<div class="sxmore">${moreBtn}</div>` : ''), '', '', sxTop(blue, 'sup', 'Review board', 'Everything else to look at'));
  }
  
  
-@@ -2424,6 +2428,7 @@ function render() {
-   if (!D.loaded) { $('view').innerHTML = '<div class="empty">Loading the latest figures…</div>'; return; }
-   $('view').innerHTML = t === 'sup' ? vSup() : t === 'reps' ? vReps() : t === 'orders' ? vOrders() : t === 'cats' ? vCats() : t === 'stores' ? vStores() : t === 'sto' ? vSto() : t === 'prod' ? vProd() : t === 'pen' ? vPen() : t === 'gp' ? vGP() : t === 'today' ? vToday() : t === 'stock' ? vStock() : t === 'cash' ? vCash() : t === 'deliv' ? vDeliv() : vBO();
-   tidyIntro(); heroify();
-+  if (t === 'today') placeShorts();
- }
- 
- /* ---------- side panel ---------- */
-@@ -2999,7 +3004,7 @@ document.addEventListener('input', (e) => { const q = e.target.getAttribute && e
- $('snapTop').addEventListener('click', () => openSnapModal(S.snapRep || undefined));
- async function reload(manual) {
-   const btn = $('refreshBtn'); btn.disabled = true;
--  try { if (manual) { Object.keys(MONEY).forEach((k) => { delete MONEY[k]; }); GX.t = {}; GX.prep = null; SXSKU = {}; } await loadAll(); header(); renderTabs(); render(); if (manual) toast('Refreshed.'); }
-+  try { if (manual) { Object.keys(MONEY).forEach((k) => { delete MONEY[k]; }); GX.t = {}; GX.prep = null; SXSKU = {}; } await loadAll(); header(); renderTabs(); render(); if (manual) { if (shortsCard) shortsCard.reload(); toast('Refreshed.'); } }
-   catch (e) { if (!D.loaded) { D.error = /42501|not allowed/.test(String((e && (e.message || e.code)) || '')) ? 'The Sales Centre is not open to you.' : 'Could not load the figures. Reload the page; if it keeps happening, tell Scott.'; render(); } else if (manual) toast('Could not refresh. Try again.'); }
-   finally { btn.disabled = false; $('ldr').classList.add('off'); }
- }
-@@ -3012,7 +3017,7 @@ function start() {
-   const h = location.hash.replace('#', ''); if (TABS.some((t) => t[0] === h)) S.tab = h;
-   renderTabs(); reload(false);
-   // orders and back orders change all day: look again every 10 minutes while the page is open and visible
--  setInterval(() => { if (!document.hidden && D.loaded) reload(false); }, 10 * 60000);
-+  setInterval(() => { if (!document.hidden && D.loaded) { reload(false); if (shortsCard) shortsCard.reload(); } }, 10 * 60000);
- }
- document.addEventListener('dfl-auth-ready', start);
- if (window.DFL_PROFILE) start();
 diff --git a/management/short-shipments.html b/management/short-shipments.html
-new file mode 100644
-index 0000000..042fe75
---- /dev/null
+index 042fe75..838a3f9 100644
+--- a/management/short-shipments.html
 +++ b/management/short-shipments.html
-@@ -0,0 +1,34 @@
-+<!doctype html>
-+<html lang="en">
-+<head>
-+<meta charset="utf-8">
-+<meta name="viewport" content="width=device-width, initial-scale=1">
-+<title>Short Shipments — DFL Importers</title>
-+<style>
-+body{visibility:hidden;margin:0;background:#F3F5F9;color:#1A2340;font-family:'Open Sans',system-ui,'Segoe UI',Arial,sans-serif;font-size:14px;line-height:1.45}
-+.content{padding:0 16px 48px}
-+.content>*{max-width:1000px;margin-left:auto;margin-right:auto}
-+h1{font-size:22px;font-weight:800;margin:0;padding:20px 0 12px}
-+</style>
-+</head>
-+<body>
-+<div class="content portal">
-+  <h1>Short shipments</h1>
-+  <div id="shorts"></div>
-+</div>
-+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-+<script src="/shared/supabase-client.js"></script>
-+<script src="/shared/routes.js"></script>
-+<script src="/shared/auth-guard.js"></script>
-+<script src="/shared/side-nav.js"></script>
-+<script src="/shared/short-shipments.js"></script>
-+<script>window.DFL_PAGE_TITLE = 'Short Shipments';</script>
-+<script>
-+document.addEventListener('dfl-auth-ready', () => {
-+  DFL_SHORTS.mount(document.getElementById('shorts'), {
-+    rpc: async (part, p) => { const r = await sb.rpc('short_ship_data', { p_part: part, p }); if (r.error) throw r.error; return r.data; }
-+  });
-+}, { once: true });
-+</script>
-+</body>
-+</html>
-diff --git a/shared/routes.js b/shared/routes.js
-index 4c5ad03..e8207ff 100644
---- a/shared/routes.js
-+++ b/shared/routes.js
-@@ -182,6 +182,7 @@ const DFL_PAGE_ROLES = {
-   // DFL Sales Centre (Scott's one page for the day): sales_hub_data() checks is_price_approver() itself, so Scott only.
-   // Side-nav: approverOnly.
-   '/management/sales-centre.html':             ['admin'],
-+  '/management/short-shipments.html':          ['admin'],
-   '/management/stock-outage-tracker.html':  ['manager', 'admin'],
-   // `fleet` can view, search, export and print. Document upload/approve still
-   // needs is_manager() in Postgres, so those actions fail for her by design.
+@@ -4,11 +4,12 @@
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>Short Shipments — DFL Importers</title>
++<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;600;700&display=swap">
+ <style>
+ body{visibility:hidden;margin:0;background:#F3F5F9;color:#1A2340;font-family:'Open Sans',system-ui,'Segoe UI',Arial,sans-serif;font-size:14px;line-height:1.45}
+ .content{padding:0 16px 48px}
+ .content>*{max-width:1000px;margin-left:auto;margin-right:auto}
+-h1{font-size:22px;font-weight:800;margin:0;padding:20px 0 12px}
++h1{font-family:Montserrat,system-ui,Arial,sans-serif;font-size:22px;font-weight:800;margin:0;padding:20px 0 12px}
+ </style>
+ </head>
+ <body>
 diff --git a/shared/short-shipments.js b/shared/short-shipments.js
-new file mode 100644
-index 0000000..edff3ff
---- /dev/null
+index edff3ff..a822912 100644
+--- a/shared/short-shipments.js
 +++ b/shared/short-shipments.js
-@@ -0,0 +1,144 @@
-+/* Short shipments: one component for any hub. Data: short_ship_data() (who may see it: can_view_short_shipments()).
-+
-+     DFL_SHORTS.mount(el, { rpc: (part, p) => Promise<data>, compact: true })
-+
-+   compact: a "today" card (still on the floor + gone short today) with a link to the full page.
-+   otherwise: the full screen (on the floor, short shipments, repeat items).
-+   Styles and data attributes are all prefixed dflss- so a host page's handlers never catch them. */
-+(function () {
-+  'use strict';
-+  const PAGE = '/management/short-shipments.html';
-+  const CSS = `
-+.dflss{--n:#0D1B3E;--b:#326BD3;--l:#E1E6EF;--i:#1A2340;--i2:#4A5578;--i3:#8A95B0;--r:#D63B3B;--a:#C47A1A;color:var(--i);font-size:13px;margin:0 auto 16px}
-+.dflss *{box-sizing:border-box}
-+.dflss>.dflss-tiles{padding:0}
-+.dflss-card{background:#fff;border:1px solid var(--l);border-radius:12px;box-shadow:0 1px 2px rgba(13,27,62,.06),0 4px 14px rgba(13,27,62,.06);overflow:hidden;margin-bottom:16px}
-+.dflss-h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap;padding:14px 18px 10px}
-+.dflss-h h2{margin:0;font-size:15px;font-weight:800}
-+.dflss-h p{margin:2px 0 0;font-size:12px;color:var(--i3)}
-+.dflss-h a{font-size:12px;font-weight:700;color:var(--b);text-decoration:none;white-space:nowrap}
-+.dflss-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0 18px 12px}
-+.dflss-tile{border:1px solid var(--l);border-top:4px solid var(--r);border-radius:10px;padding:10px 12px}
-+.dflss-tile.a{border-top-color:var(--a)}
-+.dflss-tile span{display:block;font-size:11.5px;color:var(--i2)}
-+.dflss-tile b{display:block;font-size:22px;line-height:1.25;font-variant-numeric:tabular-nums}
-+.dflss-tile small{color:var(--i3);font-size:11.5px}
-+.dflss-sec{padding:8px 18px;background:#F7F9FC;border-top:1px solid var(--l);font-size:10.5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--i3)}
-+.dflss-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--l);padding:9px 18px;font:inherit;color:inherit}
-+button.dflss-row{cursor:pointer}
-+button.dflss-row:hover{background:#E8F0FC}
-+.dflss-row b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-+.dflss-row small{display:block;color:var(--i3);font-size:12px}
-+.dflss-num{font-variant-numeric:tabular-nums;font-weight:700;text-align:right;white-space:nowrap}
-+.dflss-pill{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;border-radius:12px;padding:3px 8px;background:#E8F0FC;color:var(--b);white-space:nowrap}
-+.dflss-pill.r{background:#FBE9E9;color:var(--r)}
-+.dflss-lines{background:#F4F6FA;border-top:1px solid var(--l);padding:4px 0}
-+.dflss-lines .dflss-row{border-top:0;padding:6px 18px 6px 34px}
-+.dflss-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
-+.dflss-bar button{font-family:inherit;font-size:12px;font-weight:600;border:1px solid var(--l);background:#fff;color:var(--i2);border-radius:16px;padding:6px 14px;cursor:pointer}
-+.dflss-bar button[aria-pressed=true]{background:var(--n);border-color:var(--n);color:#fff}
-+.dflss-bar i{width:12px}
-+.dflss-empty{padding:12px 18px;color:var(--i2);border-top:1px solid var(--l)}
-+@media (max-width:640px){.dflss-tiles{grid-template-columns:minmax(0,1fr)}.dflss-row{grid-template-columns:minmax(0,1fr) auto}.dflss-row .dflss-pill{display:none}}
-+`;
-+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-+  const num = (v) => Number(v || 0);
-+  const money = (v) => { v = num(v); return v >= 1e6 ? 'J$' + (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? 'J$' + Math.round(v / 1e3) + 'K' : 'J$' + Math.round(v); };
-+  const day = (d) => new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-+  const qty = (v) => num(v).toLocaleString('en-US');
-+
-+  function totals(sum, keyOnly) {
-+    const rows = ((sum && sum.totals) || []).filter((t) => !keyOnly || t.is_key);
-+    const add = (k) => rows.reduce((a, t) => a + num(t[k]), 0);
-+    const planned = add('planned_value'), short = add('short_value');
-+    return { ships: add('shipments'), shortShips: add('short_shipments'), short, pct: planned ? Math.round(short / planned * 100) : 0 };
-+  }
-+  const tile = (label, big, small, cls) => `<div class="dflss-tile ${cls || ''}"><span>${label}</span><b>${big}</b><small>${small}</small></div>`;
-+
-+  function floorRow(f) {
-+    const keys = f.customers.filter((c) => c.key);
-+    const names = [...new Set((keys.length ? keys : f.customers).map((c) => c.name))];
-+    return `<div class="dflss-row"><span><b>${esc(f.item || f.sku)}</b><small>${esc(names.slice(0, 3).join(', '))}${names.length > 3 ? ' +' + (names.length - 3) + ' more' : ''} &middot; load ${esc(f.load)}, ${esc(day(f.date))}</small></span>` +
-+      `<span class="dflss-pill${f.key ? ' r' : ''}">${num(f.got) === 0 ? 'none' : 'short'} &middot; ${esc(f.stage)}</span>` +
-+      `<span class="dflss-num">${qty(f.got)} of ${qty(f.need)}<small>${money(f.value)} short</small></span></div>`;
-+  }
-+  const shipRow = (s) => `<button type="button" class="dflss-row" data-dflss-ship="${esc(s.shipment)}" aria-expanded="false"><span><b>${esc(s.customer)}</b><small>${esc(day(s.date))} &middot; order ${esc(s.order)} &middot; shipment ${esc(s.shipment)}</small></span>` +
-+    `<span class="dflss-pill${s.is_key ? ' r' : ''}">${s.short_lines} of ${s.lines} lines short</span><span class="dflss-num">${money(s.value)}</span></button><div class="dflss-lines" hidden></div>`;
-+  const lineRow = (l) => `<div class="dflss-row"><span><b>${esc(l.item || l.sku)}</b><small>order ${esc(l.order)}${l.open == null ? '' : num(l.open) > 0 ? ' &middot; ' + qty(l.open) + ' still open on the order' : ' &middot; no longer open on the order'}${l.note ? ' &middot; ' + esc(l.note) : ''}</small></span>` +
-+    `<span></span><span class="dflss-num">${qty(l.went)} of ${qty(l.planned)}<small>${money(l.value)}</small></span></div>`;
-+
-+  function mount(el, opts) {
-+    if (!document.getElementById('dflss-css')) {
-+      const st = document.createElement('style'); st.id = 'dflss-css'; st.textContent = CSS; document.head.appendChild(st);
-+    }
-+    const compact = !!opts.compact;
-+    const S = { days: compact ? 1 : 7, all: false, view: 'ships', floor: null, sum: null, seq: 0 };
-+    el.classList.add('dflss');
-+
-+    async function load() {
-+      const seq = ++S.seq;
-+      el.innerHTML = '<div class="dflss-card"><div class="dflss-empty">Checking for short shipments…</div></div>';
-+      try {
-+        const [floor, sum] = await Promise.all([opts.rpc('floor', {}), opts.rpc('summary', { days: S.days, all: S.all })]);
-+        if (seq !== S.seq) return;
-+        S.floor = floor || []; S.sum = sum; draw();
-+      } catch (e) {
-+        if (seq !== S.seq) return;
-+        /* A failed load must never read as "nothing short". */
-+        el.innerHTML = '<div class="dflss-card"><div class="dflss-empty">Could not load short shipments. <button type="button" data-dflss-retry>Try again</button></div></div>';
-+      }
-+    }
-+
-+    function draw() {
-+      const floor = S.all ? S.floor : S.floor.filter((f) => f.key), t = totals(S.sum, !S.all), who = S.all ? '' : 'Key &amp; Chain ';
-+      const floorV = floor.reduce((a, f) => a + num(f.value), 0), ships = S.sum.shipments || [];
-+      const when = S.days === 1 ? 'today' : 'last ' + S.days + ' days';
-+      const tiles = '<div class="dflss-tiles">' +
-+        tile('Short on the floor now', floor.length, floor.length ? money(floorV) + ' · items not yet confirmed, can still be fixed' : 'nothing recorded short', 'a') +
-+        tile(who + 'shipments gone short, ' + when, t.shortShips, 'of ' + t.ships + ' confirmed') +
-+        tile('Value left off, ' + when, money(t.short), t.pct + '% of what was due to ship') + '</div>';
-+      const floorHTML = (list) => list.map(floorRow).join('') || '<div class="dflss-empty">Nothing recorded short on loads waiting to be confirmed.</div>';
-+      const shipHTML = (list) => list.map(shipRow).join('') || '<div class="dflss-empty">No confirmed shipments left short in this period.</div>';
-+
-+      if (compact) {
-+        el.innerHTML = `<section class="dflss-card"><div class="dflss-h"><div><h2>Short shipments</h2><p>Key and Chain customers, from the Logistics Hub</p></div><a href="${PAGE}">See all &rarr;</a></div>` +
-+          tiles + (floor.length ? '<div class="dflss-sec">Can still be fixed</div>' + floor.slice(0, 4).map(floorRow).join('') : '') +
-+          '<div class="dflss-sec">Biggest gone short today</div>' + shipHTML(ships.slice(0, 4)) + '</section>';
-+        return;
-+      }
-+      const btn = (attr, val, label, on) => `<button type="button" data-dflss-${attr}="${val}" aria-pressed="${on}">${label}</button>`;
-+      const bar = '<div class="dflss-bar">' + [[1, 'Today'], [7, '7 days'], [30, '30 days']].map((d) => btn('days', d[0], d[1], S.days === d[0])).join('') +
-+        '<i></i>' + btn('all', '0', 'Key &amp; Chain', !S.all) + btn('all', '1', 'All customers', S.all) +
-+        '<i></i>' + btn('view', 'ships', 'Shipments', S.view === 'ships') + btn('view', 'items', 'Repeat items', S.view === 'items') + '</div>';
-+      let body;
-+      if (S.view === 'items') {
-+        const items = (S.sum.items || []).map((i) => `<div class="dflss-row"><span><b>${esc(i.item || i.sku)}</b><small>${esc(i.sku)} &middot; ${i.key_times} of these on Key &amp; Chain</small></span><span class="dflss-pill">short ${i.times} times</span><span class="dflss-num">${money(i.value)}</span></div>`).join('');
-+        body = `<section class="dflss-card"><div class="dflss-h"><div><h2>Items to count</h2><p>Most often short, all customers. If the system keeps showing stock that isn't there, count these.</p></div></div>${items || '<div class="dflss-empty">Nothing short in this period.</div>'}</section>`;
-+      } else {
-+        body = `<section class="dflss-card"><div class="dflss-h"><div><h2>Still on the floor</h2><p>Picked or checked short, load not yet confirmed. Find stock or call the customer now.</p></div></div>${floorHTML(floor)}</section>` +
-+          `<section class="dflss-card"><div class="dflss-h"><div><h2>Gone short</h2><p>Confirmed loads, biggest value first. Click a shipment for the items.</p></div></div>${shipHTML(ships)}</section>`;
-+      }
-+      el.innerHTML = bar + tiles + body;
-+    }
-+
-+    el.addEventListener('click', async (e) => {
-+      const b = e.target.closest('button'); if (!b || !el.contains(b)) return;
-+      const d = b.dataset;
-+      if (d.dflssRetry !== undefined) return load();
-+      if (d.dflssDays) { S.days = Number(d.dflssDays); return load(); }
-+      if (d.dflssAll !== undefined) { S.all = d.dflssAll === '1'; return load(); }
-+      if (d.dflssView) { S.view = d.dflssView; return draw(); }
-+      if (d.dflssShip) {
-+        const box = b.nextElementSibling, open = box.hidden;
-+        box.hidden = !open; b.setAttribute('aria-expanded', String(open));
-+        if (!open || box.dataset.loaded) return;
-+        box.innerHTML = '<div class="dflss-empty">Loading items…</div>';
-+        try { box.innerHTML = (await opts.rpc('lines', { days: S.days, shipment: d.dflssShip })).map(lineRow).join(''); box.dataset.loaded = '1'; }
-+        catch (err) { box.innerHTML = '<div class="dflss-empty">Could not load the items. Click again to retry.</div>'; }
-+      }
-+    });
-+    load();
-+    return { reload: load };
-+  }
-+  window.DFL_SHORTS = { mount };
-+})();
-diff --git a/shared/side-nav.js b/shared/side-nav.js
-index 3b12ba4..7974c62 100644
---- a/shared/side-nav.js
-+++ b/shared/side-nav.js
-@@ -126,6 +126,7 @@
-         { label: 'Head of Sales', href: '/management/head-of-sales.html', icon: '⭐', approverOnly: true },
-         // approverOnly: Scott only (sales_hub_data checks the same).
-         { label: 'DFL Sales Centre', href: '/management/sales-centre.html', icon: '🧭', approverOnly: true },
-+        { label: 'Short Shipments', href: '/management/short-shipments.html', icon: '📉', approverOnly: true },
-         // chainHub: Andrea Skelton (chain KAM) and the price approver (Scott) only.
-         { label: 'Chain Store Hub', href: '/management/chain-hub.html', icon: '🏪', chainHub: true },
-         // keyHub: Shallet Marsh (key KAM) and the price approver (Scott) only.
--- 
-2.43.0
-
+@@ -8,38 +8,55 @@
+ (function () {
+   'use strict';
+   const PAGE = '/management/short-shipments.html';
++  /* The look of the Sales Centre's Sales pages (sxcard + gxHead), copied here so it is the same in any hub. */
+   const CSS = `
+-.dflss{--n:#0D1B3E;--b:#326BD3;--l:#E1E6EF;--i:#1A2340;--i2:#4A5578;--i3:#8A95B0;--r:#D63B3B;--a:#C47A1A;color:var(--i);font-size:13px;margin:0 auto 16px}
++.dflss{--b:#2F5FD0;--l:#E1E6EF;--i:#1A2340;--i2:#4A5578;--i3:#8A95B0;--r:#D63B3B;--head:'Montserrat',system-ui,'Segoe UI',Arial,sans-serif;color:var(--i);font-size:13px;margin:0 auto 16px;font-family:'Open Sans',system-ui,'Segoe UI',Arial,sans-serif}
+ .dflss *{box-sizing:border-box}
+-.dflss>.dflss-tiles{padding:0}
+-.dflss-card{background:#fff;border:1px solid var(--l);border-radius:12px;box-shadow:0 1px 2px rgba(13,27,62,.06),0 4px 14px rgba(13,27,62,.06);overflow:hidden;margin-bottom:16px}
+-.dflss-h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap;padding:14px 18px 10px}
+-.dflss-h h2{margin:0;font-size:15px;font-weight:800}
+-.dflss-h p{margin:2px 0 0;font-size:12px;color:var(--i3)}
+-.dflss-h a{font-size:12px;font-weight:700;color:var(--b);text-decoration:none;white-space:nowrap}
+-.dflss-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0 18px 12px}
+-.dflss-tile{border:1px solid var(--l);border-top:4px solid var(--r);border-radius:10px;padding:10px 12px}
+-.dflss-tile.a{border-top-color:var(--a)}
+-.dflss-tile span{display:block;font-size:11.5px;color:var(--i2)}
+-.dflss-tile b{display:block;font-size:22px;line-height:1.25;font-variant-numeric:tabular-nums}
+-.dflss-tile small{color:var(--i3);font-size:11.5px}
+-.dflss-sec{padding:8px 18px;background:#F7F9FC;border-top:1px solid var(--l);font-size:10.5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--i3)}
+-.dflss-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--l);padding:9px 18px;font:inherit;color:inherit}
++.dflss-card{background:#fff;border:1px solid #E8ECF3;border-radius:16px;box-shadow:inset 0 4px 0 var(--b),0 1px 2px rgba(13,27,62,.06),0 4px 14px rgba(13,27,62,.06);padding:0 20px 20px;display:flex;flex-direction:column;gap:14px;min-width:0}
++.dflss-hd{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding-top:22px}
++.dflss-ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;color:var(--b);background:#E6ECF9}
++.dflss-ic svg{width:18px;height:18px}
++.dflss-hd>div{flex:1 1 200px;min-width:0}
++.dflss-hd h2{margin:0;font-family:var(--head);font-size:14.5px;font-weight:800}
++.dflss-hd p{margin:2px 0 0;font-size:12px;color:var(--i3)}
++.dflss-more{font-family:var(--head);font-size:12px;font-weight:700;color:var(--b);background:#fff;border:1px solid var(--l);border-radius:10px;padding:8px 13px;text-decoration:none;white-space:nowrap}
++.dflss-bar{display:flex;gap:12px;flex-wrap:wrap}
++.dflss-seg{display:inline-flex;flex-wrap:wrap;gap:2px;background:#EEF1F8;border-radius:14px;padding:4px;max-width:100%}
++.dflss-seg button{border:0;background:none;border-radius:11px;padding:8px 14px;font-family:var(--head);font-size:13px;font-weight:700;color:var(--i2);cursor:pointer}
++.dflss-seg button[aria-pressed=true]{background:#fff;color:var(--i);box-shadow:0 1px 3px rgba(13,27,62,.12)}
++.dflss-box{border:1px solid #E8ECF3;border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(13,27,62,.06)}
++.dflss-band{display:flex;align-items:center;flex-wrap:wrap;gap:14px;padding:16px 22px;color:#fff;background:linear-gradient(135deg,var(--b),#22448F)}
++.dflss-vi{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.2);display:grid;place-items:center;font-family:var(--head);font-weight:800;font-size:13px;flex:none}
++.dflss-band h3{margin:0;font-family:var(--head);font-weight:800;font-size:17px;color:#fff}
++.dflss-band p{margin:2px 0 0;font-size:12.5px;opacity:.9}
++.dflss-st{margin-left:auto;display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
++.dflss-st span{display:flex;flex-direction:column;gap:1px;min-width:112px;padding:9px 14px;border-radius:12px;background:rgba(255,255,255,.14)}
++.dflss-st small{font-size:10.5px;letter-spacing:.6px;font-weight:700;text-transform:uppercase;opacity:.85}
++.dflss-st b{font-family:var(--head);font-size:20px;font-weight:800;line-height:1.15}
++.dflss-st em{font-style:normal;font-size:12px;font-weight:600}
++.dflss-sec{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding:14px 18px 10px;border-top:1px solid var(--l)}
++.dflss-band+.dflss-sec{border-top:0}
++.dflss-sec h4{margin:0;font-family:var(--head);font-weight:800;font-size:13.5px}
++.dflss-sec span{font-size:12px;color:var(--i3)}
++.dflss-row,.dflss-th{display:grid;grid-template-columns:minmax(0,1fr) 150px 120px;gap:14px;align-items:center;width:100%;padding:11px 18px;border:0;border-top:1px solid var(--l);text-align:left}
++.dflss-th{background:#FAFBFD;padding-block:9px;font-family:var(--head);font-size:10px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;color:var(--i3)}
++.dflss-th span:nth-child(2){text-align:center}
++.dflss-th span:nth-child(3){text-align:right}
++.dflss-row{background:none;font:inherit;color:inherit}
+ button.dflss-row{cursor:pointer}
+ button.dflss-row:hover{background:#E8F0FC}
++.dflss-row>span:nth-child(2){justify-self:center}
+ .dflss-row b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+-.dflss-row small{display:block;color:var(--i3);font-size:12px}
++.dflss-row small{display:block;color:var(--i3);font-size:12px;font-weight:400}
+ .dflss-num{font-variant-numeric:tabular-nums;font-weight:700;text-align:right;white-space:nowrap}
+-.dflss-pill{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;border-radius:12px;padding:3px 8px;background:#E8F0FC;color:var(--b);white-space:nowrap}
++.dflss-pill{font-family:var(--head);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;border-radius:12px;padding:3px 9px;background:#E8F0FC;color:var(--b);white-space:nowrap}
+ .dflss-pill.r{background:#FBE9E9;color:var(--r)}
+ .dflss-lines{background:#F4F6FA;border-top:1px solid var(--l);padding:4px 0}
+ .dflss-lines .dflss-row{border-top:0;padding:6px 18px 6px 34px}
+-.dflss-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+-.dflss-bar button{font-family:inherit;font-size:12px;font-weight:600;border:1px solid var(--l);background:#fff;color:var(--i2);border-radius:16px;padding:6px 14px;cursor:pointer}
+-.dflss-bar button[aria-pressed=true]{background:var(--n);border-color:var(--n);color:#fff}
+-.dflss-bar i{width:12px}
+-.dflss-empty{padding:12px 18px;color:var(--i2);border-top:1px solid var(--l)}
+-@media (max-width:640px){.dflss-tiles{grid-template-columns:minmax(0,1fr)}.dflss-row{grid-template-columns:minmax(0,1fr) auto}.dflss-row .dflss-pill{display:none}}
++.dflss-empty{padding:14px 18px;color:var(--i2);border-top:1px solid var(--l)}
++.dflss-card>.dflss-empty{border:0;padding-top:20px}
++@media (max-width:640px){.dflss-card{padding:0 10px 12px}.dflss-band{padding:14px}.dflss-st{margin-left:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.dflss-st span{min-width:0;padding:8px 10px}.dflss-st b{font-size:17px}
++.dflss-row,.dflss-th{grid-template-columns:minmax(0,1fr) auto;gap:10px;padding-inline:12px}.dflss-row>span:nth-child(2),.dflss-th span:nth-child(2){display:none}}
+ `;
+   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+   const num = (v) => Number(v || 0);
+@@ -53,7 +70,12 @@ button.dflss-row:hover{background:#E8F0FC}
+     const planned = add('planned_value'), short = add('short_value');
+     return { ships: add('shipments'), shortShips: add('short_shipments'), short, pct: planned ? Math.round(short / planned * 100) : 0 };
+   }
+-  const tile = (label, big, small, cls) => `<div class="dflss-tile ${cls || ''}"><span>${label}</span><b>${big}</b><small>${small}</small></div>`;
++  /* a section heading and its column names, like the tables on the Sales pages */
++  const sec = (title, note) => `<div class="dflss-sec"><h4>${title}</h4>${note ? `<span>${note}</span>` : ''}</div>`;
++  const th = (a, b, c) => `<div class="dflss-th"><span>${a}</span><span>${b}</span><span>${c}</span></div>`;
++  const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h12v10H2zM14 9h4.5L22 12.5V16h-8"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/></svg>';
++  const head = (desc, extra) => `<header class="dflss-hd"><span class="dflss-ic">${ICON}</span><div><h2>Short shipments</h2><p>${desc}</p></div>${extra || ''}</header>`;
++  const band = (title, sub, stats) => `<div class="dflss-band"><span class="dflss-vi">SS</span><div><h3>${title}</h3><p>${sub}</p></div><div class="dflss-st">${stats.map(([l, v, n]) => `<span><small>${l}</small><b>${v}</b><em>${n}</em></span>`).join('')}</div></div>`;
+ 
+   function floorRow(f) {
+     const keys = f.customers.filter((c) => c.key);
+@@ -90,35 +112,39 @@ button.dflss-row:hover{background:#E8F0FC}
+     }
+ 
+     function draw() {
+-      const floor = S.all ? S.floor : S.floor.filter((f) => f.key), t = totals(S.sum, !S.all), who = S.all ? '' : 'Key &amp; Chain ';
++      const floor = S.all ? S.floor : S.floor.filter((f) => f.key), t = totals(S.sum, !S.all);
+       const floorV = floor.reduce((a, f) => a + num(f.value), 0), ships = S.sum.shipments || [];
+       const when = S.days === 1 ? 'today' : 'last ' + S.days + ' days';
+-      const tiles = '<div class="dflss-tiles">' +
+-        tile('Short on the floor now', floor.length, floor.length ? money(floorV) + ' · items not yet confirmed, can still be fixed' : 'nothing recorded short', 'a') +
+-        tile(who + 'shipments gone short, ' + when, t.shortShips, 'of ' + t.ships + ' confirmed') +
+-        tile('Value left off, ' + when, money(t.short), t.pct + '% of what was due to ship') + '</div>';
+-      const floorHTML = (list) => list.map(floorRow).join('') || '<div class="dflss-empty">Nothing recorded short on loads waiting to be confirmed.</div>';
+-      const shipHTML = (list) => list.map(shipRow).join('') || '<div class="dflss-empty">No confirmed shipments left short in this period.</div>';
++      const stats = [
++        ['On the floor', floor.length, floor.length ? money(floorV) + ' to fix' : 'nothing short'],
++        ['Gone short', t.shortShips, 'of ' + t.ships + ' shipments'],
++        ['Left off', money(t.short), t.pct + '% of value']];
++      const whoLong = S.all ? 'All customers' : 'Key and Chain customers';
++      const top = (title) => band(title, `${when.charAt(0).toUpperCase() + when.slice(1)} &middot; from the Logistics Hub`, stats);
++      const floorHTML = (list) => list.length ? th('Item and customer', 'Status', 'Picked') + list.map(floorRow).join('') : '<div class="dflss-empty">Nothing recorded short on loads waiting to be confirmed.</div>';
++      const shipHTML = (list) => list.length ? th('Customer', 'Lines', 'Value short') + list.map(shipRow).join('') : '<div class="dflss-empty">No confirmed shipments left short in this period.</div>';
+ 
+       if (compact) {
+-        el.innerHTML = `<section class="dflss-card"><div class="dflss-h"><div><h2>Short shipments</h2><p>Key and Chain customers, from the Logistics Hub</p></div><a href="${PAGE}">See all &rarr;</a></div>` +
+-          tiles + (floor.length ? '<div class="dflss-sec">Can still be fixed</div>' + floor.slice(0, 4).map(floorRow).join('') : '') +
+-          '<div class="dflss-sec">Biggest gone short today</div>' + shipHTML(ships.slice(0, 4)) + '</section>';
++        el.innerHTML = `<section class="dflss-card">${head('What was ordered but did not go on the truck', `<a class="dflss-more" href="${PAGE}">See all &rarr;</a>`)}` +
++          `<div class="dflss-box">${top(whoLong)}` +
++          (floor.length ? sec('Can still be fixed', 'load not yet confirmed') + floorHTML(floor.slice(0, 4)) : '') +
++          sec('Biggest gone short today') + shipHTML(ships.slice(0, 4)) + '</div></section>';
+         return;
+       }
+       const btn = (attr, val, label, on) => `<button type="button" data-dflss-${attr}="${val}" aria-pressed="${on}">${label}</button>`;
+-      const bar = '<div class="dflss-bar">' + [[1, 'Today'], [7, '7 days'], [30, '30 days']].map((d) => btn('days', d[0], d[1], S.days === d[0])).join('') +
+-        '<i></i>' + btn('all', '0', 'Key &amp; Chain', !S.all) + btn('all', '1', 'All customers', S.all) +
+-        '<i></i>' + btn('view', 'ships', 'Shipments', S.view === 'ships') + btn('view', 'items', 'Repeat items', S.view === 'items') + '</div>';
++      const seg = (inner) => `<div class="dflss-seg">${inner}</div>`;
++      const bar = '<div class="dflss-bar">' + seg([[1, 'Today'], [7, '7 days'], [30, '30 days']].map((d) => btn('days', d[0], d[1], S.days === d[0])).join('')) +
++        seg(btn('all', '0', 'Key &amp; Chain', !S.all) + btn('all', '1', 'All customers', S.all)) +
++        seg(btn('view', 'ships', 'Shipments', S.view === 'ships') + btn('view', 'items', 'Repeat items', S.view === 'items')) + '</div>';
+       let body;
+       if (S.view === 'items') {
+         const items = (S.sum.items || []).map((i) => `<div class="dflss-row"><span><b>${esc(i.item || i.sku)}</b><small>${esc(i.sku)} &middot; ${i.key_times} of these on Key &amp; Chain</small></span><span class="dflss-pill">short ${i.times} times</span><span class="dflss-num">${money(i.value)}</span></div>`).join('');
+-        body = `<section class="dflss-card"><div class="dflss-h"><div><h2>Items to count</h2><p>Most often short, all customers. If the system keeps showing stock that isn't there, count these.</p></div></div>${items || '<div class="dflss-empty">Nothing short in this period.</div>'}</section>`;
++        body = sec('Items to count', 'most often short, all customers') + (items ? th('Item', 'How often', 'Value short') + items : '<div class="dflss-empty">Nothing short in this period.</div>');
+       } else {
+-        body = `<section class="dflss-card"><div class="dflss-h"><div><h2>Still on the floor</h2><p>Picked or checked short, load not yet confirmed. Find stock or call the customer now.</p></div></div>${floorHTML(floor)}</section>` +
+-          `<section class="dflss-card"><div class="dflss-h"><div><h2>Gone short</h2><p>Confirmed loads, biggest value first. Click a shipment for the items.</p></div></div>${shipHTML(ships)}</section>`;
++        body = sec('Still on the floor', 'load not yet confirmed: find stock or call the customer') + floorHTML(floor) +
++          sec('Gone short', 'biggest value first, click a shipment for the items') + shipHTML(ships);
+       }
+-      el.innerHTML = bar + tiles + body;
++      el.innerHTML = `<section class="dflss-card">${head('What was ordered but did not go on the truck')}${bar}<div class="dflss-box">${top(whoLong)}${body}</div></section>`;
+     }
+ 
+     el.addEventListener('click', async (e) => {
