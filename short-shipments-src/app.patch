@@ -1,26 +1,28 @@
-From a1ff358f29f0b1deebf1a023a43b60c513693642 Mon Sep 17 00:00:00 2001
+From c4ea033f60625e0e64339cddf32b5126fa9fbf44 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
-Date: Wed, 23 Dec 2026 17:50:27 +0000
-Subject: [PATCH] Short shipments: page, Sales Centre card and read-only data
- function
+Date: Wed, 23 Dec 2026 18:34:20 +0000
+Subject: [PATCH] Short shipments: page, card on Sales Centre Today, read-only
+ data function
+
+The card takes the place of the low-margin price checks on Today (still under GP & returns, Margin).
 
 Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01Q4FnmD155gfoyvdCp7j9gQ
 ---
  CLAUDE.md                                   |   2 +
  _staging/sql/2026-12-23_short_shipments.sql | 117 ++++++++++++++++
- management/sales-centre.html                |   8 +-
+ management/sales-centre.html                |  47 ++++---
  management/short-shipments.html             |  34 +++++
  shared/routes.js                            |   1 +
  shared/short-shipments.js                   | 144 ++++++++++++++++++++
  shared/side-nav.js                          |   1 +
- 7 files changed, 306 insertions(+), 1 deletion(-)
+ 7 files changed, 325 insertions(+), 21 deletions(-)
  create mode 100644 _staging/sql/2026-12-23_short_shipments.sql
  create mode 100644 management/short-shipments.html
  create mode 100644 shared/short-shipments.js
 
 diff --git a/CLAUDE.md b/CLAUDE.md
-index a50c4e2..2d1b0e4 100644
+index a50c4e2..75a4357 100644
 --- a/CLAUDE.md
 +++ b/CLAUDE.md
 @@ -325,3 +325,5 @@ The rep and merch apps use their own palettes and fonts intentionally. Unifying
@@ -28,7 +30,7 @@ index a50c4e2..2d1b0e4 100644
  
  **Supplier portal** (2026-11-23, `_staging/sql/2026-11-23_supplier_portal.sql`) — `/supplier/index.html` replaces the monthly stock & sales report suppliers ask for; first supplier ANSA McAL (Clean & White bleach, `suppliers.id = 'ansamcal'`). **Outside logins:** role `supplier` (listed-only in `routes.js`, home `/supplier/index.html`), provisioned by `handle_new_user()` step 2b from `supplier_users` (email → supplier) — after the admin list and staff roster, so a DFL email can never become a supplier, and `supplier_user_add` refuses DFL emails. They sign in on `/login.html?supplier=1` (or the "Supplier partner?" link) with an emailed OTP (`signInWithOtp({email})` / `verifyOtp type:'email'`); the email also carries a magic link back to `/login.html`. Whether the email shows a typed code depends on the Supabase Magic Link template containing `{{ .Token }}`. **Data:** one SECURITY DEFINER call, `supplier_dashboard(p_supplier)` — `supplier_resolve()` takes the supplier from the login for role `supplier` (argument ignored) and from `?s=` for staff (`supplier_staff_viewer()`: admin, manager, management, rep_management — keep in step with `DFL_PAGE_ROLES`). Returns items, monthly sales by SKU/channel (customer class)/area, outlets, like-for-like MTD comparisons (`sales_mtd_prior`), 180 days of `stock_snapshots`, deliveries detected from stock (on-hand rise + that day's sales ≥ 250 cases) and the shipment log. Never returns cost, margin or customer/rep names. **`supplier_items.rollup_to` / `units_per_case`:** by-the-bottle "MOQ" codes are invoiced per unit, not per case, so they roll into their case SKU (quantity ÷ units per case) — add the same for any new supplier's unit codes or totals inflate. **Shipments:** `supplier_shipments` + `_lines`, kept by staff in the page (`supplier_shipment_save/_delete`, `supplier_staff_editor()`: admin, manager, rep_management); Acumatica purchase receipts are not synced yet. Logins managed on the page's Access tab (`supplier_users_list/_user_add/_user_remove`; remove also deactivates the profile). All five tables: RLS on, no client grants. New supplier = a `suppliers` row + its `supplier_items` (+ rollups) + logins.
 +
-+**Short shipments** (2026-12-23, `_staging/sql/2026-12-23_short_shipments.sql`) — what the Logistics Hub recorded short, Key and Chain (`customers.segment`) first. One component, `shared/short-shipments.js` (`DFL_SHORTS.mount(el, {rpc, compact})`): `compact` is the card at the top of the Sales Centre's Pulse tab, otherwise the full `/management/short-shipments.html`. To add it to another hub, load the script and mount it with an `rpc` that calls `short_ship_data`. Data: `short_ship_data('floor'|'summary'|'lines', p)` — "floor" = picker/checker counts below the shipment quantity on unconfirmed loads; the rest = `check_lines` on confirmed loads. **Who may see it is `can_view_short_shipments()`** (today `is_price_approver()`); opening it to sales support or reps also means `routes.js`/`side-nav.js`. No email alert yet: Resend has no verified domain.
++**Short shipments** (2026-12-23, `_staging/sql/2026-12-23_short_shipments.sql`) — what the Logistics Hub recorded short, Key and Chain (`customers.segment`) first. One component, `shared/short-shipments.js` (`DFL_SHORTS.mount(el, {rpc, compact})`): `compact` is the card on the Sales Centre's Today tab, under the figures, where the low-margin price checks used to be (those stay under GP & returns, Margin), otherwise the full `/management/short-shipments.html`. To add it to another hub, load the script and mount it with an `rpc` that calls `short_ship_data`. Data: `short_ship_data('floor'|'summary'|'lines', p)` — "floor" = picker/checker counts below the shipment quantity on unconfirmed loads; the rest = `check_lines` on confirmed loads. **Who may see it is `can_view_short_shipments()`** (today `is_price_approver()`); opening it to sales support or reps also means `routes.js`/`side-nav.js`. No email alert yet: Resend has no verified domain.
 diff --git a/_staging/sql/2026-12-23_short_shipments.sql b/_staging/sql/2026-12-23_short_shipments.sql
 new file mode 100644
 index 0000000..2988c19
@@ -153,18 +155,10 @@ index 0000000..2988c19
 +grant execute on function public.can_view_short_shipments() to authenticated;
 +grant execute on function public.short_ship_data(text, jsonb) to authenticated;
 diff --git a/management/sales-centre.html b/management/sales-centre.html
-index a3dea21..d42d566 100644
+index 12620ec..0a11259 100644
 --- a/management/sales-centre.html
 +++ b/management/sales-centre.html
-@@ -296,6 +296,7 @@ label.l{font-family:var(--head);font-size:10px;font-weight:700;letter-spacing:.9
-   <nav class="ptabs" id="tabs" aria-label="Sales Centre sections" role="tablist"></nav>
-   <div class="asofline" id="asof"></div>
-   <div id="strip"></div>
-+  <div id="shorts" hidden></div>
-   <main id="view"><div class="empty">Loading the latest figures…</div></main>
- </div>
- <div class="scrim" id="scrim"></div>
-@@ -308,6 +309,7 @@ label.l{font-family:var(--head);font-size:10px;font-weight:700;letter-spacing:.9
+@@ -659,6 +659,7 @@ h3.sub{font-family:var(--head);font-size:12px;font-weight:700;letter-spacing:.8p
  <script src="/shared/routes.js"></script>
  <script src="/shared/auth-guard.js"></script>
  <script src="/shared/side-nav.js"></script>
@@ -172,26 +166,90 @@ index a3dea21..d42d566 100644
  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
  <script>window.DFL_PAGE_TITLE = 'DFL Sales Centre';</script>
  <script>
-@@ -439,6 +441,10 @@ function header() {
-   $('asof').innerHTML = `<span>Day ${num(p.wd_done)} of ${num(p.wd_total)} working days, ${left} left</span><span class="dot"></span><span>${num(p.cal_days)} calendar days in ${mon}</span>`;
+@@ -1819,7 +1820,6 @@ const hic = (col, ic) => `<span class="hic" style="--hc:${col}">${icon(ic, 2)}</
+ const famOf = (t) => (TFAM.find((f) => f[2].includes(t)) || [])[0];
+ const tRank = (i) => (i.t === 'gone' ? 1e13 : i.imp);
+ const TSUF = { fix: 'GP lost', slip: 'GP lost' };  /* small caption under the amount on price flags */
+-const PRICE_T = [['fix', 'Orders to fix'], ['slip', 'Sold below cost']];
+ function areaRows() {
+   const areas = AREA_ORDER.map((a) => { const rs = D.reps.filter((r) => r.area === a), tg = rs.reduce((s, r) => s + r.target, 0), sa = rs.reduce((s, r) => s + r.sales, 0); return { a, tg, sa, ach: tg > 0 ? Math.round(sa / tg * 100) : null }; }).filter((x) => x.tg > 0);
+   areas.sort((x, y) => (x.sa / x.tg) - (y.sa / y.tg));
+@@ -1891,27 +1891,31 @@ function scorecard() {
+     sub('Area performance vs target', 'reps', 'Reps') + areaRows() + sub('Category performance vs target &middot; managed categories', 'cats', 'All categories') + catBoxes() + sub('Sales rep performance vs target', 'reps', 'Reps tab') +
+     '<div class="slim">' + dt('todayreps', cols, reps, { def: { id: 'ach', dir: -1 }, open: (r) => 'rep:' + r.name, minw: 720 }) + '</div>';
  }
- function renderTabs() {
-+  /* Short shipments card: first thing on Pulse. Mounted once, then only shown or hidden. */
-+  $('shorts').hidden = S.tab !== 'pulse';
-+  if (!S.shorts && window.DFL_SHORTS && D.loaded) S.shorts = DFL_SHORTS.mount($('shorts'), { compact: true,
-+    rpc: async (part, p) => { const r = await sb.rpc('short_ship_data', { p_part: part, p }); if (r.error) throw r.error; return r.data; } });
-   const held = D.orders.filter((o) => o.st === 'credit' || o.st === 'hold').length;
-   $('tabs').innerHTML = TABS.map((t) => `<button type="button" role="tab" data-tab="${t[0]}" aria-selected="${S.tab === t[0]}">${icon(t[0])}<span>${t[1]}</span>${t[0] === 'orders' && held ? `<span class="ct">${held}</span>` : ''}</button>`).join('');
++/* Short shipments sits where the price checks were (23 Dec 2026). The card is built once and moved back into place on each
++   redraw, so it keeps its place and does not reload every time something else on the page does. Price checks: GP & returns > Margin. */
++let shortsEl = null, shortsCard = null;
++function placeShorts() {
++  const slot = $('shortsSlot'); if (!slot || !window.DFL_SHORTS) return;
++  if (!shortsEl) { shortsEl = document.createElement('div'); shortsEl.style.marginTop = '16px';
++    shortsCard = DFL_SHORTS.mount(shortsEl, { compact: true, rpc: async (part, p) => { const r = await sb.rpc('short_ship_data', { p_part: part, p }); if (r.error) throw r.error; return r.data; } }); }
++  slot.appendChild(shortsEl);
++}
+ function vToday() {
+-  const mm = needMoney('margin'), rr = needMoney('returns'), ss = needStock(), cs = needCash(), dd = needMoney('dl_returns'), dv = needDlv();
+-  const everything = todayItems(); everything.forEach((i) => { i.fam = famOf(i.t); });
+-  const isSmall = (i) => i.fam === 'price' && i.imp < TODAY_T.priceMin, nSmall = everything.filter(isSmall).length, all = S.todaySmall ? everything : everything.filter((i) => !isSmall(i));
+-  if (S.todayImp !== 'all') S.todayImp = 'price';
+-  const imp = S.todayImp, byImp = all.filter((i) => imp === 'all' || i.fam === 'price'), nFlag = all.filter((i) => i.fam === 'price').length;
+-  let fam = S.todayFam; const okFam = imp === 'all' ? TFAM.map((f) => f[0]) : PRICE_T.map((f) => f[0]); if (fam !== 'all' && !okFam.includes(fam)) fam = S.todayFam = 'all';
+-  const cntF = (k) => byImp.filter((i) => k === 'all' || (imp === 'all' ? i.fam === k : i.t === k)).length;
+-  const list = byImp.filter((i) => fam === 'all' || (imp === 'all' ? i.fam === fam : i.t === fam)).sort((a, b) => tRank(b) - tRank(a));
++  const rr = needMoney('returns'), ss = needStock(), cs = needCash(), dd = needMoney('dl_returns'), dv = needDlv();
++  const all = todayItems().filter((i) => { i.fam = famOf(i.t); return i.fam !== 'price'; });
++  const fams = TFAM.filter((f) => f[0] !== 'price');
++  let fam = S.todayFam; if (fam !== 'all' && !fams.some((f) => f[0] === fam)) fam = S.todayFam = 'all';
++  const cntF = (k) => all.filter((i) => k === 'all' || i.fam === k).length;
++  const list = all.filter((i) => fam === 'all' || i.fam === fam).sort((a, b) => tRank(b) - tRank(a));
+   const max = S.todayAll ? 999 : TODAY_T.show, shown = list.slice(0, max);
+-  const waiting = (mm.loading || rr.loading || ss.loading || cs.loading || dd.loading || dv.loading) ? '<p class="dnote" style="padding:0 20px 10px;margin:0">Still checking margin, returns, stock, cash and deliveries. More may appear in a moment.</p>' : (mm.err || rr.err || ss.err || cs.err || dd.err || dv.err) ? '<div class="err" style="margin:0 20px 12px">Could not check everything. Press Refresh to try again.</div>' : '';
+-  const seg = `<div class="hseg" role="group" aria-label="What to show"><button type="button" data-set="todayImp:price" aria-pressed="${imp === 'price'}">Low margin <span>${nFlag}</span></button><button type="button" data-set="todayImp:all" aria-pressed="${imp === 'all'}">Everything <span>${all.length}</span></button></div>`;
+-  const chipDefs = imp === 'all' ? TFAM.map((f) => [f[0], f[1]]) : PRICE_T;
+-  const chipsRow = `<div class="filters">${gxPills('todayFam', [['all', 'All', cntF('all')]].concat(chipDefs.filter((f) => cntF(f[0]) > 0 || fam === f[0]).map((f) => [f[0], f[1], cntF(f[0])])))}</div>`;
+-  const row = (r) => `<button type="button" class="tcard" data-open="${esc(r.open)}" title="${esc(String(r.why).replace(/<[^>]*>/g, ''))}" style="--ac:${COL[TT[r.t][1]]}"><span class="ti">${icon(TICO[r.t], 2)}</span><span class="tm"><span class="t1"><span class="ty">${TT[r.t][0]}</span><span class="tn">${r.head}</span></span><span class="tw">${r.why}</span></span><span class="amt">${r.imp ? M(r.imp) + (TSUF[r.t] ? `<small>${TSUF[r.t]}</small>` : '') : ''}</span></button>`;
++  const waiting = (rr.loading || ss.loading || cs.loading || dd.loading || dv.loading) ? '<p class="dnote" style="padding:0 20px 10px;margin:0">Still checking returns, stock, cash and deliveries. More may appear in a moment.</p>' : (rr.err || ss.err || cs.err || dd.err || dv.err) ? '<div class="err" style="margin:0 20px 12px">Could not check everything. Press Refresh to try again.</div>' : '';
++  const chipsRow = `<div class="filters">${gxPills('todayFam', [['all', 'All', cntF('all')]].concat(fams.filter((f) => cntF(f[0]) > 0 || fam === f[0]).map((f) => [f[0], f[1], cntF(f[0])])))}</div>`;
++  const row = (r) => `<button type="button" class="tcard" data-open="${esc(r.open)}" title="${esc(String(r.why).replace(/<[^>]*>/g, ''))}" style="--ac:${COL[TT[r.t][1]]}"><span class="ti">${icon(TICO[r.t], 2)}</span><span class="tm"><span class="t1"><span class="ty">${TT[r.t][0]}</span><span class="tn">${r.head}</span></span><span class="tw">${r.why}</span></span><span class="amt">${r.imp ? M(r.imp) : ''}</span></button>`;
+   const moreBtn = list.length > TODAY_T.show ? `<button type="button" class="btn ghost" data-set="todayAll:${S.todayAll ? '' : '1'}">${S.todayAll ? 'Show fewer' : 'Show all ' + list.length}</button>` : '';
+-  const smallBtn = nSmall ? `<button type="button" class="btn ghost" data-set="todaySmall:${S.todaySmall ? '' : '1'}">${S.todaySmall ? 'Hide the small ones' : 'Show ' + nSmall + ' smaller (under ' + M(TODAY_T.priceMin) + ')'}</button>` : '';
+-  const more = moreBtn || smallBtn ? `<div class="smore">${moreBtn}${smallBtn}</div>` : '';
+-  const empty = !list.length ? `<div class="empty" style="margin:0 20px 16px">${imp === 'price' ? 'Nothing is being sold under the margin floor right now.' : 'Nothing in this group today.'}</div>` : '';
+-  return todayCard() +
+-    `<section class="card"><header><div class="ht">${hic('#D63B3B', 'gp')}<div><h2>${'Review board'}</h2><p>${imp === 'price' ? 'Orders and sales priced under the margin floor, biggest GP loss first. Tap a card to open it.' : 'Everything to look at, biggest first. Tap a card to open it.'}</p></div></div>${seg}</header>${chipsRow}${waiting}<div class="tgrid">${shown.map(row).join('')}</div>${empty}${more}</section>`;
++  const more = moreBtn ? `<div class="smore">${moreBtn}</div>` : '';
++  const empty = !list.length ? '<div class="empty" style="margin:0 20px 16px">Nothing in this group today.</div>' : '';
++  return todayCard() + '<div id="shortsSlot"></div>' +
++    `<section class="card"><header><div class="ht">${hic('#D63B3B', 'orders')}<div><h2>Review board</h2><p>Everything else to look at, biggest first. Tap a card to open it.</p></div></div></header>${chipsRow}${waiting}<div class="tgrid">${shown.map(row).join('')}</div>${empty}${more}</section>`;
  }
-@@ -1007,7 +1013,7 @@ document.addEventListener('input', (e) => { const q = e.target.getAttribute && e
+ 
+ 
+@@ -2424,6 +2428,7 @@ function render() {
+   if (!D.loaded) { $('view').innerHTML = '<div class="empty">Loading the latest figures…</div>'; return; }
+   $('view').innerHTML = t === 'sup' ? vSup() : t === 'reps' ? vReps() : t === 'orders' ? vOrders() : t === 'cats' ? vCats() : t === 'stores' ? vStores() : t === 'sto' ? vSto() : t === 'prod' ? vProd() : t === 'pen' ? vPen() : t === 'gp' ? vGP() : t === 'today' ? vToday() : t === 'stock' ? vStock() : t === 'cash' ? vCash() : t === 'deliv' ? vDeliv() : vBO();
+   tidyIntro(); heroify();
++  if (t === 'today') placeShorts();
+ }
+ 
+ /* ---------- side panel ---------- */
+@@ -2999,7 +3004,7 @@ document.addEventListener('input', (e) => { const q = e.target.getAttribute && e
  $('snapTop').addEventListener('click', () => openSnapModal(S.snapRep || undefined));
  async function reload(manual) {
    const btn = $('refreshBtn'); btn.disabled = true;
--  try { await loadAll(); header(); renderTabs(); render(); if (manual) toast('Refreshed.'); }
-+  try { await loadAll(); header(); renderTabs(); render(); if (manual) { if (S.shorts) S.shorts.reload(); toast('Refreshed.'); } }
+-  try { if (manual) { Object.keys(MONEY).forEach((k) => { delete MONEY[k]; }); GX.t = {}; GX.prep = null; SXSKU = {}; } await loadAll(); header(); renderTabs(); render(); if (manual) toast('Refreshed.'); }
++  try { if (manual) { Object.keys(MONEY).forEach((k) => { delete MONEY[k]; }); GX.t = {}; GX.prep = null; SXSKU = {}; } await loadAll(); header(); renderTabs(); render(); if (manual) { if (shortsCard) shortsCard.reload(); toast('Refreshed.'); } }
    catch (e) { if (!D.loaded) { D.error = /42501|not allowed/.test(String((e && (e.message || e.code)) || '')) ? 'The Sales Centre is not open to you.' : 'Could not load the figures. Reload the page; if it keeps happening, tell Scott.'; render(); } else if (manual) toast('Could not refresh. Try again.'); }
-   finally { btn.disabled = false; }
+   finally { btn.disabled = false; $('ldr').classList.add('off'); }
  }
+@@ -3012,7 +3017,7 @@ function start() {
+   const h = location.hash.replace('#', ''); if (TABS.some((t) => t[0] === h)) S.tab = h;
+   renderTabs(); reload(false);
+   // orders and back orders change all day: look again every 10 minutes while the page is open and visible
+-  setInterval(() => { if (!document.hidden && D.loaded) reload(false); }, 10 * 60000);
++  setInterval(() => { if (!document.hidden && D.loaded) { reload(false); if (shortsCard) shortsCard.reload(); } }, 10 * 60000);
+ }
+ document.addEventListener('dfl-auth-ready', start);
+ if (window.DFL_PROFILE) start();
 diff --git a/management/short-shipments.html b/management/short-shipments.html
 new file mode 100644
 index 0000000..042fe75
@@ -246,7 +304,7 @@ index 4c5ad03..e8207ff 100644
    // needs is_manager() in Postgres, so those actions fail for her by design.
 diff --git a/shared/short-shipments.js b/shared/short-shipments.js
 new file mode 100644
-index 0000000..a8252d8
+index 0000000..edff3ff
 --- /dev/null
 +++ b/shared/short-shipments.js
 @@ -0,0 +1,144 @@
@@ -287,7 +345,7 @@ index 0000000..a8252d8
 +.dflss-lines{background:#F4F6FA;border-top:1px solid var(--l);padding:4px 0}
 +.dflss-lines .dflss-row{border-top:0;padding:6px 18px 6px 34px}
 +.dflss-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
-+.dflss-bar button{font:600 12px inherit;border:1px solid var(--l);background:#fff;color:var(--i2);border-radius:16px;padding:6px 14px;cursor:pointer}
++.dflss-bar button{font-family:inherit;font-size:12px;font-weight:600;border:1px solid var(--l);background:#fff;color:var(--i2);border-radius:16px;padding:6px 14px;cursor:pointer}
 +.dflss-bar button[aria-pressed=true]{background:var(--n);border-color:var(--n);color:#fff}
 +.dflss-bar i{width:12px}
 +.dflss-empty{padding:12px 18px;color:var(--i2);border-top:1px solid var(--l)}
